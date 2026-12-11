@@ -147,8 +147,8 @@ The five reviews are numbered in the Review column. A task is ticked only when i
   the AI's reports.
 - **AI:** [`AI_SETUP_GUIDE.md`](AI_SETUP_GUIDE.md) — the setup procedure, phase by phase, with the checks that prove
   each phase is done.
-- **Everyone:** [`infographic.html`](infographic.html) — this starter map as one illustrated page. Open it in a
-  browser.
+- **Everyone:** [the infographic](https://real-sma11.github.io/Engineering_template/infographic.html) — this starter
+  map as one illustrated page.
 
 The details are in the two guides.
 

@@ -15,6 +15,7 @@ project (renaming `dot-claude/` → `.claude/`, `dot-github/` → `.github/`, `C
 | `START_PROMPT.md` | stays in the template | The messages the owner pastes to start or resume setup |
 | `MANIFEST.md` | stays in the template | This list |
 | `LICENSE` | stays in the template | The MIT license the template is published under |
+| `.nojekyll` | stays in the template | Empty. Tells GitHub Pages to publish the files as they are, so `infographic.html` opens as a page (the README links it there) |
 | `infographic.html` | stays in the template | One-page picture of the roles, the nine setup steps, the authority stack and the loop. `README.md` carries the same text: change both together |
 | `grok_implement.md` | stays in the template | Reference only, not used by setup: a comparison of what would have to change for the installed kit to run under Grok instead of Claude Code. Nothing in it has been applied to the kit |
 | `grok_implement.html` | stays in the template | A readable copy of `grok_implement.md` for a browser. The `.md` is the source |
