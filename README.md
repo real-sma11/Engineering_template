@@ -147,12 +147,10 @@ The five reviews are numbered in the Review column. A task is ticked only when i
   the AI's reports.
 - **AI:** [`AI_SETUP_GUIDE.md`](AI_SETUP_GUIDE.md) — the setup procedure, phase by phase, with the checks that prove
   each phase is done.
+- **Everyone:** [`infographic.html`](infographic.html) — this starter map as one illustrated page. Open it in a
+  browser.
 
 The details are in the two guides.
-
-## License
-
-MIT. See `LICENSE`.
 
 ## What is in the folder
 
@@ -173,3 +171,7 @@ MIT. See `LICENSE`.
 | `global/` | Machine and account checks; optional per-user skills | Skills copied by the setup AI to `~/.claude/skills/`, only with the owner's yes |
 
 `MANIFEST.md` lists every file with its installed path and purpose.
+
+## License
+
+MIT. See `LICENSE`.
