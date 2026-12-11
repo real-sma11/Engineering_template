@@ -10,7 +10,7 @@ project (renaming `dot-claude/` → `.claude/`, `dot-github/` → `.github/`, `C
 |---|---|---|
 | `README.md` | stays in the template | What the folder is, the five-minute start, the starter map (the text of `infographic.html`), the folder contents |
 | `HUMAN_GUIDE.md` | stays in the template | The owner's guide: setup steps, interview, owner-only tasks, daily work |
-| `HUMAN_GUIDE.html` | stays in the template | A readable copy of `HUMAN_GUIDE.md` for a browser, linked from `infographic.html`. The `.md` is the source: after editing it, re-render this file or delete it |
+| `HUMAN_GUIDE.html` | stays in the template | A readable copy of `HUMAN_GUIDE.md` for a browser, linked from `infographic.html` and from `README.md` (through GitHub Pages). The `.md` is the source: after editing it, re-render this file or delete it |
 | `AI_SETUP_GUIDE.md` | stays in the template | The setup procedure the AI follows, phase 0–9 |
 | `START_PROMPT.md` | stays in the template | The messages the owner pastes to start or resume setup |
 | `MANIFEST.md` | stays in the template | This list |

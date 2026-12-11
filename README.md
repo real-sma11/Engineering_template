@@ -143,8 +143,8 @@ The five reviews are numbered in the Review column. A task is ticked only when i
 
 ### 7. Where to go next
 
-- **Owner:** [`HUMAN_GUIDE.md`](HUMAN_GUIDE.md) — what you will be asked, what you must set yourself, and how to read
-  the AI's reports.
+- **Owner:** [the owner's guide](https://real-sma11.github.io/Engineering_template/HUMAN_GUIDE.html) — what you will
+  be asked, what you must set yourself, and how to read the AI's reports.
 - **AI:** [`AI_SETUP_GUIDE.md`](AI_SETUP_GUIDE.md) — the setup procedure, phase by phase, with the checks that prove
   each phase is done.
 - **Everyone:** [the infographic](https://real-sma11.github.io/Engineering_template/infographic.html) — this starter
