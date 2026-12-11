@@ -8,14 +8,14 @@ project (renaming `dot-claude/` → `.claude/`, `dot-github/` → `.github/`, `C
 
 | Template path | Installed path | Purpose |
 |---|---|---|
-| `README.md` | stays in the template | What the folder is, the five-minute start |
+| `README.md` | stays in the template | What the folder is, the five-minute start, the starter map (the text of `infographic.html`), the folder contents |
 | `HUMAN_GUIDE.md` | stays in the template | The owner's guide: setup steps, interview, owner-only tasks, daily work |
 | `HUMAN_GUIDE.html` | stays in the template | A readable copy of `HUMAN_GUIDE.md` for a browser, linked from `infographic.html`. The `.md` is the source: after editing it, re-render this file or delete it |
 | `AI_SETUP_GUIDE.md` | stays in the template | The setup procedure the AI follows, phase 0–9 |
 | `START_PROMPT.md` | stays in the template | The messages the owner pastes to start or resume setup |
 | `MANIFEST.md` | stays in the template | This list |
 | `LICENSE` | stays in the template | The MIT license the template is published under |
-| `infographic.html` | stays in the template | One-page picture of the roles, the nine setup steps, the authority stack and the loop |
+| `infographic.html` | stays in the template | One-page picture of the roles, the nine setup steps, the authority stack and the loop. `README.md` carries the same text: change both together |
 | `grok_implement.md` | stays in the template | Reference only, not used by setup: a comparison of what would have to change for the installed kit to run under Grok instead of Claude Code. Nothing in it has been applied to the kit |
 | `grok_implement.html` | stays in the template | A readable copy of `grok_implement.md` for a browser. The `.md` is the source |
 | `install.mjs` | stays in the template | Copies `root/` into the project; never overwrites (writes `<name>.new` instead); appends missing `.gitignore` lines; prints an `installer-run:` line for the setup log and refuses a second run once that line is there (unless `--force`) |

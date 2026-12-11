@@ -11,26 +11,6 @@ records that survive between sessions. It works for a new, empty project and for
 - **The setup AI** — a Claude Code session that interviews the owner, writes the project's law, installs the kit and
   proves it works. It follows `AI_SETUP_GUIDE.md`.
 
-## What is in the folder
-
-| Folder or file | What it is | Installed where |
-|---|---|---|
-| `README.md`, `HUMAN_GUIDE.md`, `AI_SETUP_GUIDE.md`, `START_PROMPT.md`, `MANIFEST.md` | The guides and the file list | Stay in this folder |
-| `infographic.html` | A one-page picture of the model and the nine setup steps (open it in a browser) | Stays in this folder |
-| `grok_implement.md` (+ `.html`) | Reference only: what would change to run the kit under Grok instead of Claude Code. Setup does not use it | Stays in this folder |
-| `authority_interview/` | The question bank, the protocol the AI uses to interview the owner, and the survey that scans an existing project to prefill facts and sort its old documents | Stays in this folder |
-| `install.mjs` | The installer: copies `root/` into the project, never overwriting the owner's files | Stays in this folder |
-| `root/CLAUDE.template.md` | The project's standing instructions for the AI | `CLAUDE.md` at the project root |
-| `root/docs/` | The authority documents (the law), templates and record files | `docs/` |
-| `root/dot-claude/` | Agent roles, skills (step-by-step protocols), hooks and settings | `.claude/` |
-| `root/dot-github/` | The CI workflow and the pull request template | `.github/` |
-| `root/scripts/eng/` | Plan lint, next plan number, close-out guard, drift check | `scripts/eng/` |
-| `root/gitignore.append.txt` | Lines the project's `.gitignore` must contain | Appended to `.gitignore` by `install.mjs` (only the missing lines) |
-| `memory_seed/` | Standing rules for the AI's file memory | Copied by the setup AI into Claude Code's memory folder for this project |
-| `global/` | Machine and account checks; optional per-user skills | Skills copied by the setup AI to `~/.claude/skills/`, only with the owner's yes |
-
-`MANIFEST.md` lists every file with its installed path and purpose.
-
 ## Five-minute start
 
 1. Install what `global/GLOBAL_SETUP.md` lists if you do not have it yet: git, the GitHub CLI, Node.js, Claude Code.
@@ -47,12 +27,6 @@ If the session stops before setup is finished (a usage limit, a closed window), 
 folder and paste the second box from `START_PROMPT.md`. Progress is saved in
 `docs/gate-reports/authority-setup/setup_log.md`.
 
-## Where to read next
-
-- Owner: `HUMAN_GUIDE.md` (about 30 minutes), then open `infographic.html`.
-- AI: `AI_SETUP_GUIDE.md`, whole, from phase 0.
-- Anyone curious what goes where: `MANIFEST.md`.
-
 ## When setup is finished
 
 The setup ends with its own pull request merged (carrying the ruled work order and the first handoff), then plan 001
@@ -61,6 +35,141 @@ project no longer needs this folder: everything it installs lives in `CLAUDE.md`
 `scripts/eng/` and the AI's memory. The setup AI offers to delete `engineering_template/`; keep a copy elsewhere if
 you want to start another project with it. The folder is never committed to the project's repository.
 
+## Start a new project on an AI-run engineering process
+
+*Engineering template · starter map*
+
+One owner who decides product questions. One AI orchestrator that plans, delegates, checks and merges. Written law the
+AI cannot change, and a fixed loop every piece of work goes through. The sections below show the setup, the documents
+and the loop.
+
+### 1. Who does what
+
+**Owner (you): decides, never reads code**
+
+- Answers the setup interview
+- Rules on product questions from short briefs
+- Sets secrets, branch protection, dashboards
+- Deploys
+
+**Orchestrator (main AI session): runs the loop**
+
+- Writes briefs, starts agents, checks their work
+- Re-runs every gate itself
+- Opens, readies and merges pull requests
+- Records rulings, state and handoffs
+
+**Agents (sub-sessions): one job each**
+
+- **planner** drafts and revises plans
+- **design-reviewer**, **reviewer** try to refute
+- **implementer**, **integrator** build
+- **fixer**, **mechanic**, **project-map**
+
+### 2. Setup in nine steps
+
+Steps marked **Owner** need the owner. The AI does the others from `AI_SETUP_GUIDE.md`.
+
+| Step | Who | What happens | Where |
+|---|---|---|---|
+| 1. Check the machine and accounts | **Owner** | git, Node, Claude Code. You create the empty GitHub repository and a token for it, then sign the GitHub CLI in. | `global/GLOBAL_SETUP.md` |
+| 2. Drop the folder in, paste the start prompt | **Owner** | Put `engineering_template/` at the project root and give the AI the text in `START_PROMPT.md`. | `START_PROMPT.md` |
+| 3. The AI reads what exists | AI | Code, stack and CI. In an existing project it also surveys the rules the code already enforces and your old documents, so it confirms what it found instead of asking. | `authority_interview/` |
+| 4. Interview: fill the authority documents | **Owner** | Batches of up to four plain questions, each with options and a recommendation. An old document is adopted (its text carried in word for word), merged or archived, by your choice. You always sign the new document, and the original is kept in `docs/archive/`. | `QUESTION_BANK.md` |
+| 5. Read-back and sign-off | **Owner** | The AI summarises each document in plain language. You confirm. From here they are read-only law, and any gap between them and existing code becomes an early plan. | `FILLING_PROTOCOL.md` |
+| 6. Install the operating system | AI | `node engineering_template/install.mjs`, then fill the project's placeholders. The installer never overwrites a file you already have. | `CLAUDE.md` · `.claude/` · `scripts/eng/` · `docs/` |
+| 7. Seed memory and global skills | AI | Standing rules the AI keeps between sessions; optional helper skills per user. | `memory_seed/` · `global/skills/` |
+| 8. Protect the default branch | **Owner** | Pull requests only, required checks: drift check and the CI gate. Free for a public repository; a private one needs a paid GitHub plan. | GitHub settings (owner) |
+| 9. Rule the work order, draft plan 001 | AI | The work order merges with the setup itself. Plan 001 is drafted next, and the loop starts. | `docs/plan_sequence.md` · `docs/plans/` |
+
+### 3. The authority stack
+
+Highest wins. Code that conflicts with a higher level stops and is flagged; the AI never resolves it and never edits
+these without your ruling.
+
+| Level | Document | What it holds | What you are asked |
+|---|---|---|---|
+| 1 | **Invariant registry**<br>`docs/authority/invariant_registry.json` | Rules a machine can check. Each has an id, where it is enforced and how it is tested. | What must never happen, even once? What would make you take the product offline? Who must never see whose data? |
+| 2 | **System constitution**<br>`docs/authority/system_constitution.md` | The product contract and its laws: data, roles, how state may change, what AI features may do. | What is the one promise to users? Who owns the data and what happens when they leave? Who may do what? What may the product never do without a person confirming? |
+| 3 | **Architecture**<br>`docs/authority/architecture.md` | Scope, components, data, interfaces, providers behind interfaces, performance targets. | What is in and out of scope for version one? Where does it run? Which outside services does it depend on? How fast must it feel, for how many people? |
+| 4 | **Build sequence**<br>`docs/authority/build_sequence.md` | Order of work and what each milestone must prove. Grants no scope. | What must exist before the first real user? What can wait? What depends on what? |
+| 5 | **Implementation specs and registries**<br>`docs/implementation/` · `docs/authority/registries/` | Per-area blueprints; error codes, limits and configurable variables as JSON that code imports. | Which numbers are hard limits, and who may raise them? The AI writes the rest per area as plans need it; you confirm the product-facing parts. |
+
+### 4. The loop every piece of work goes through
+
+The five reviews are numbered in the Review column. A task is ticked only when its acceptance check passes.
+
+| Order | Step | Review | What happens |
+|---|---|---|---|
+| 1 | Plan | | Numbered file, fixed format, at most 20,000 words and 30 tasks. Open questions are written as markers. |
+| 2 | Design review | Review 1 | Two reviewers side by side: design, and security · authority · tests. At most two rounds. |
+| 3 | Check of the fixes | Review 2 | After every revision: each finding closed, nothing new broken. |
+| 4 | Build in stages | | Own worktree, tests first, full gates after every stage. |
+| 5 | Stage check | Review 3 | The orchestrator re-runs build, tests and drift check itself. |
+| 6 | Pre-merge verifier | Review 4 | A different agent, own clone, breaks the code to prove the tests catch it. |
+| 7 | Draft pull request + CI | | Diagram in the description. CI runs on the draft's final commit, then it is marked ready. One ready pull request at a time. |
+| 8 | Acceptance review | Review 5 · optional | User-visible behaviour judged against a written record. |
+| 9 | Squash merge + records | | Gate report, follow-ups, manual checks, launch list, memory, handoff. |
+
+### 5. What the kit installs
+
+| Where | What | Why it has to be there |
+|---|---|---|
+| `CLAUDE.md` | The project's standing instructions | Loaded every session: the authority stack, plan format, roles, git workflow, forbidden patterns |
+| `docs/authority/` | Constitution, architecture, build sequence, invariant registry, registries, glossary | The law the AI works under and cannot change |
+| `.claude/agents/` | Eight role files | Each agent's job, tools, model tier and hard rules |
+| `.claude/skills/` | Sixteen step-by-step protocols | Orchestration, change control, plan authoring, design review, build stage, verifier, gates, briefs, handoff |
+| `.claude/hooks/` + `settings.json` | A command guard and a session-start reminder | A backstop that blocks the best-known commands that lose work, and points a new session at the handoff. It is not a guarantee. |
+| `scripts/eng/` | Plan lint, next plan number, close-out guard, drift check | Rules enforced by a script instead of remembered: plan format, every test in CI, the database setup script matching the migrations, access rules on every table |
+| `.github/workflows/ci.yml` | Drift check, build and test, integration tests on a database built from the setup script, a gate job | Every kind of test runs before a merge; a skipped job can never show green |
+| `docs/templates/` and shells | Plan, brief, findings, gate report, handoff; follow-ups, manual checks, launch list, plan sequence | Every record has one place and one shape |
+| AI memory (per user) | Standing rules and rulings, one fact per file | Decisions survive between sessions |
+
+### 6. Rules that keep it safe
+
+- The AI never invents a rule, raises a limit or edits an authority document on its own.
+- Every finding from a review is fixed. Nothing is waved through as "minor".
+- The builder never checks its own work: a different agent does.
+- Tests are written first and shown failing for the stated reason. A run that tested nothing is a failure, and every
+  kind of test runs in CI before a merge.
+- Every database change is also written into one setup script that builds the database from nothing; CI builds its
+  test database from it, twice.
+- Agents build in their own worktree, never in the main checkout.
+- One pull request is ready at a time; CI runs on the draft's final commit before it is marked ready.
+- A failed check is diagnosed and recorded. It is never re-run just to get a green.
+- Questions for the owner come as short briefs: context, options, a recommendation.
+- Every ruling and every defect found is written down the same day.
+- Secrets, production data and deployments stay with the owner.
+
+### 7. Where to go next
+
+- **Owner:** [`HUMAN_GUIDE.md`](HUMAN_GUIDE.md) — what you will be asked, what you must set yourself, and how to read
+  the AI's reports.
+- **AI:** [`AI_SETUP_GUIDE.md`](AI_SETUP_GUIDE.md) — the setup procedure, phase by phase, with the checks that prove
+  each phase is done.
+
+The details are in the two guides.
+
 ## License
 
 MIT. See `LICENSE`.
+
+## What is in the folder
+
+| Folder or file | What it is | Installed where |
+|---|---|---|
+| `README.md`, `HUMAN_GUIDE.md`, `AI_SETUP_GUIDE.md`, `START_PROMPT.md`, `MANIFEST.md` | The guides and the file list | Stay in this folder |
+| `infographic.html` | A one-page picture of the model and the nine setup steps (open it in a browser; the same content is in this README) | Stays in this folder |
+| `grok_implement.md` (+ `.html`) | Reference only: what would change to run the kit under Grok instead of Claude Code. Setup does not use it | Stays in this folder |
+| `authority_interview/` | The question bank, the protocol the AI uses to interview the owner, and the survey that scans an existing project to prefill facts and sort its old documents | Stays in this folder |
+| `install.mjs` | The installer: copies `root/` into the project, never overwriting the owner's files | Stays in this folder |
+| `root/CLAUDE.template.md` | The project's standing instructions for the AI | `CLAUDE.md` at the project root |
+| `root/docs/` | The authority documents (the law), templates and record files | `docs/` |
+| `root/dot-claude/` | Agent roles, skills (step-by-step protocols), hooks and settings | `.claude/` |
+| `root/dot-github/` | The CI workflow and the pull request template | `.github/` |
+| `root/scripts/eng/` | Plan lint, next plan number, close-out guard, drift check | `scripts/eng/` |
+| `root/gitignore.append.txt` | Lines the project's `.gitignore` must contain | Appended to `.gitignore` by `install.mjs` (only the missing lines) |
+| `memory_seed/` | Standing rules for the AI's file memory | Copied by the setup AI into Claude Code's memory folder for this project |
+| `global/` | Machine and account checks; optional per-user skills | Skills copied by the setup AI to `~/.claude/skills/`, only with the owner's yes |
+
+`MANIFEST.md` lists every file with its installed path and purpose.
