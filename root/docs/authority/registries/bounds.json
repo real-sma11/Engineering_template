@@ -1,0 +1,28 @@
+{
+  "_instructions": [
+    "Every numeric limit the product enforces or promises (sizes, counts, rates, timeouts, retention windows, performance targets, plan limits) is one bound here. Code imports the generated constant and never writes the number itself.",
+    "Fill through the authority interview (filling protocol section 4.3). Every collection the product stores needs a maximum; a default the owner accepted without a firm view carries provisional: true.",
+    "name: UPPER_SNAKE, unique. value: a number. unit: bytes, items, ms, seconds, days, requests_per_minute, percent, money_minor_units, ... why: the reason in plain words plus the interview question id. applies_to: the area or component it limits.",
+    "may_be_raised_by: who may change the value: owner_ruling (only an explicit owner ruling), plan (differs per plan; a pricing ruling changes it), operator_setting (an admin screen within a range the owner set; give the range in 'range'). An agent never raises a bound to make something pass.",
+    "Every bound used by code needs an at-limit test and an over-limit test. Delete the entry marked _example before sign-off. After sign-off, changes follow may_be_raised_by; bump registry_version."
+  ],
+  "registry_version": "0.1",
+  "status": "draft",
+  "approved_by": "{{OWNER_NAME}}",
+  "approved_on": "{{TODAY}}",
+  "bounds": [
+    {
+      "_example": true,
+      "name": "MAX_UPLOAD_BYTES",
+      "value": 26214400,
+      "unit": "bytes",
+      "why": "Largest single file a user may upload (25 MiB). Question S-04; default accepted.",
+      "applies_to": "file upload",
+      "may_be_raised_by": "owner_ruling",
+      "provisional": true,
+      "source_refs": [
+        { "doc": "architecture.md", "section": "6" }
+      ]
+    }
+  ]
+}

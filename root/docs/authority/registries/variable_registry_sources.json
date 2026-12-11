@@ -1,0 +1,35 @@
+{
+  "_instructions": [
+    "Lists the ONLY places where an operator- or user-configurable value may be declared: provider selectors, feature flags, plan limits, user preferences, admin-editable settings. A configurable value declared anywhere else (a free-floating constant in code) is a review finding, and a drift-check failure once the project adds that check.",
+    "This file lists sources, not values. A generator may read these sources and write a reference page (output_path); a drift check can keep it current once the project adds one (the shipped drift-check.mjs has no such check).",
+    "Each source: id (snake_case), kind (env_schema, registry_json, settings_migration, typed_settings_export), path (repository path or glob), scope (platform = operator-wide, account, team, user), owns (which kinds of variables belong here), secrets (true if the source names secret settings; values are never written in any file), change_authority (who may change values: owner_ruling, operator_setting, user).",
+    "Fill through the authority interview (filling protocol section 4.5): every provider selector in architecture.md section 6 and every plan limit must belong to a source listed here.",
+    "Delete the entry marked _example before sign-off. Adding a new source needs an owner ruling and, if the generator reads it, an extractor for its kind."
+  ],
+  "registry_version": "0.1",
+  "status": "draft",
+  "approved_by": "{{OWNER_NAME}}",
+  "approved_on": "{{TODAY}}",
+  "output_path": "docs/reference/variable_registry.md",
+  "sources": [
+    {
+      "_example": true,
+      "id": "env_schema",
+      "kind": "env_schema",
+      "path": "src/config/env.ts",
+      "scope": "platform",
+      "owns": "Provider selectors (for example the database or email provider selector) and infrastructure settings read at startup.",
+      "secrets": true,
+      "change_authority": "owner_ruling"
+    },
+    {
+      "id": "bounds_registry",
+      "kind": "registry_json",
+      "path": "docs/authority/registries/bounds.json",
+      "scope": "platform",
+      "owns": "Every numeric limit, including per-plan limits.",
+      "secrets": false,
+      "change_authority": "owner_ruling"
+    }
+  ]
+}

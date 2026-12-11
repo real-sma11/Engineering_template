@@ -1,0 +1,369 @@
+# Owner's guide
+
+For the person who owns the product and decides what it does. You do not need to be an engineer or to read code.
+This guide explains what the setup asks of you, what only you can do, and how to work with the AI afterwards.
+
+---
+
+## 1. The idea in half a page
+
+Four parts work together:
+
+1. **Written law.** A small set of documents (the *authority documents*) says what the product is, what it must never
+   do, who may do what, its limits and the order of work. You decide their content in an interview; the AI writes
+   them; you approve them. After that the AI may not change them on its own. If code and the law disagree, the AI
+   stops and asks you.
+2. **A fixed loop.** Every piece of work is a numbered *plan* with a checklist. Each item says how to prove it is
+   done. The plan is reviewed before any code is written, built in small stages with tests, attacked by a separate
+   reviewer before it merges, and recorded.
+3. **An AI orchestrator.** The main AI session runs the loop. It writes briefs for helper agents (a planner,
+   reviewers, builders), checks their work itself, and merges finished work.
+4. **You decide.** Product, price and law questions come to you as short *decision briefs*: a little context, the
+   options, a recommendation. You answer with a letter. Everything else the AI does between your answers.
+
+The point: the AI moves fast, but it cannot quietly change the rules, skip a check or mark something done without
+proof.
+
+## 2. Your role
+
+**You do:**
+
+- Answer the setup interview and approve the documents it produces.
+- Answer decision briefs (usually a few a week).
+- Create the project's GitHub repository (when it has none yet) and the access token the AI uses (section 3).
+- Hold every password, key and account; enter secrets yourself.
+- Set the GitHub branch protection and any dashboard settings.
+- Deploy to production (unless you rule otherwise).
+- Approve, or refuse, any tool the AI wants installed.
+- Run the few checks only a human can do (a real phone, a real payment, a sign-in), listed for you in one file.
+
+**You never have to:**
+
+- Read or write code, or judge whether code is good.
+- Remember the process: it is written into the project and enforced by scripts.
+- Chase the AI for status: it tells you after each merge and whenever it needs you.
+
+---
+
+## 3. Before you start
+
+### Accounts and tools
+
+| You need | Why | How the AI checks it |
+|---|---|---|
+| A GitHub account and a repository for this project. If the project is not on GitHub yet, you create the repository yourself, empty (below); the AI cannot | Code, pull requests, CI | `gh repo view` prints the repository name (setup step 3) |
+| git | Version history | `git --version` |
+| GitHub CLI (`gh`), signed in with a fine-grained token for this one repository | The AI opens and merges pull requests | `gh auth status` shows your account |
+| Node.js (current LTS) | The kit's scripts run on it, whatever language the product uses | `node --version` |
+| Claude Code, signed in with your account | The AI itself | `claude --version`; you type `/model` to list models |
+| A choice of CI runner: GitHub's (default) or your own machine | Where the automatic checks run | The first pull request's checks start |
+
+`engineering_template/global/GLOBAL_SETUP.md` has the details. Do these three things in this order.
+
+**1. Decide: public or private.** Branch protection (the rule that stops anything reaching the main branch without
+passing the checks, section 6) **is not available for private repositories on GitHub Free**. Choose one:
+
+- **(a) Public.** Protection is free. Anyone can read the code and the project's records.
+- **(b) Private, on a paid GitHub plan** (Pro for a personal account, Team for an organisation). Protection works.
+- **(c) Private and unprotected, on GitHub Free.** Nothing on GitHub enforces the checks; the AI's command guard is
+  the only backstop (it catches the common destructive git commands, not everything), and turning protection on goes
+  on the launch list.
+
+The AI asks you to confirm this choice in setup step 3. Visibility can be changed later in the repository settings.
+
+**2. Create the repository** (only if the project is not on GitHub yet). On github.com: the **+** at the top right →
+**New repository**; pick the owner and a name; choose the visibility from point 1; **leave "Add a README file",
+".gitignore" and "license" all unset** (the repository must be empty); click **Create repository**. Copy the address
+it shows (`https://github.com/<you>/<name>.git`) for the AI. The AI connects your project folder to it and, with your
+yes, sends the code there. It never creates a repository itself.
+
+**3. Make the token and sign `gh` in.** The token can only be made for a repository that exists, so this comes
+after point 2.
+
+- On github.com: your picture → **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained
+  tokens** → **Generate new token**.
+- **Expiration:** pick one (for example 90 days). Tell the AI the date; it records the renewal in
+  `docs/follow_ups.md` and in its memory, so the token does not lapse unnoticed.
+- **Repository access:** "Only select repositories" → this repository.
+- **Repository permissions:** Contents, Pull requests and **Workflows**: read and write (without Workflows, GitHub
+  refuses every push that adds or changes the CI file); Actions: read and write (to start and re-run CI runs);
+  Checks, Commit statuses and Metadata: read. Never Administration (branch protection stays yours), Secrets or
+  Environments.
+- In a terminal, run `gh auth login` and answer its questions: **GitHub.com** → **HTTPS** → "Authenticate Git with
+  your GitHub credentials?" **Yes** → "How would you like to authenticate?" **Paste an authentication token** → paste
+  the token. Done when `gh auth status` shows your account.
+
+Never paste a token into the chat.
+
+### What it costs (in general terms)
+
+- **AI usage.** The interview is light (mostly your reading and answering). Writing the documents, the setup pull
+  request and the first plan's review use a noticeable part of a usage window, so setup may span two sessions. In
+  normal work, reviews and builds are the heavy part; the AI saves cost by sending small, focused briefs, never by
+  skipping a review.
+- **Build minutes.** Each pull request gets two full CI runs at the end (one on the finished draft, one when it is
+  marked ready); other draft pushes run only a quick check. GitHub's free
+  minutes for private repositories are limited per month; a self-hosted runner avoids that.
+- **Services.** Hosting, database and other providers are chosen in the interview against the budget you give.
+  Free tiers before launch are fine and are listed for upgrade before the first real users.
+
+---
+
+## 4. The nine setup steps
+
+| # | Step | What happens | What you do | Typical time | Done when |
+|---|---|---|---|---|---|
+| 1 | Check the machine and accounts | The AI checks git, `gh`, Node, Claude Code and asks your CI runner choice | Install what it says is missing; decide public or private, create the empty repository if the project has none, then the token, and sign `gh` in (section 3) | 15–60 min | The AI reports every required item OK |
+| 2 | Drop the folder in, paste the start prompt | — | Copy `engineering_template/` to the project root, start Claude Code there, paste `START_PROMPT.md` | 5 min | The AI says it has read the guide and starts at phase 0 (it may do this before step 1 is finished: it checks step 1 for you) |
+| 3 | The AI reads what exists | It reads your code (if any): stack, commands, CI, repository; it connects the folder to the GitHub repository. In an existing project it also writes an as-built survey: what the code does, the rules it already enforces, and your existing documents | Confirm or correct its "Repository facts" list and survey summary; confirm public or private; say yes to the first push | 5–15 min (longer for a large existing project) | You said yes to the facts |
+| 4 | Interview: fill the authority documents | Batches of up to four questions. What the survey or your documents already answer comes as "what I found" for you to confirm or correct | Answer each batch; choose, per existing document, adopt, merge or archive | 2–4 hours, over one or more sittings (less when much is found) | No required question left open |
+| 5 | Read-back and sign-off | One plain summary per document, each part marked with where it came from (you, an old document, the code). In an existing project, then a list of where your code differs from what you signed | Reply "approved" or say what to change; for each difference, "fix the code" or "change the rule" | 30–60 min | Every document approved; the AI says they are now read-only |
+| 6 | Install the operating system | The AI runs the installer, fills every blank, sets up checks and hooks | Decide on hooks (recommended: on); restart the session when asked | 30–90 min of AI work | The AI reports the drift check with 0 failures and the hook test passed |
+| 7 | Seed memory and global skills | The AI writes its standing rules into its memory for this project | Say yes to writing the memory folder; yes or no to optional helpers | 10–20 min | The AI confirms the memory is loaded |
+| 8 | Protect the default branch | The setup itself goes through a draft pull request; its first checks run | Set branch protection (section 6) when the AI says the checks exist | 10 min of clicking, plus CI time | The AI has confirmed the protection (or recorded choice (c)) |
+| 9 | Rule the work order, draft plan 001 | The AI proposes the order of the first plans. Your ruling, the setup log and the first handoff are added to the setup pull request, which then merges; after the merge the AI drafts and reviews plan 001 on its own branch | Rule the order; answer any brief | 1–3 hours of AI work | You receive the "setup finished" summary |
+
+At the end the AI tells you what is done, what you still owe, and offers to delete `engineering_template/`.
+
+---
+
+## 5. The interview
+
+### The twelve stages
+
+| Stage | Example question |
+|---|---|
+| 0 Governance | Who has the final say on what this product does? |
+| 1 Product and users | In one sentence, what does it do and for whom? |
+| 2 The product contract and non-negotiables | If the product could keep only one promise to its users, what would it be? |
+| 3 Data and its sensitivity | When a user deletes something, is it gone at once, recoverable for a while, or kept but hidden? |
+| 4 Who may do what | May anything from one customer ever be visible to another, except what they chose to share? |
+| 5 Scale and limits | How much may one user do per minute before the product slows them down? |
+| 6 Money and plans | Will the product charge money: subscriptions, one-off payments, usage-based, or free? |
+| 7 AI features | Which of these may AI do without the user confirming: read, suggest, change, send? |
+| 8 Integrations and outside apps | If an outside service stops working, does that feature switch off, or does the product stop? |
+| 9 Stack and hosting | Where should it run in production? Any provider you already pay for or must avoid? |
+| 10 Release and launch posture | Is anyone using the product today? If not, when do you expect the first real users? |
+| 11 Order of work | What is the smallest version that would be worth showing to someone? |
+
+Stages that do not apply are skipped (no money → stage 6 skipped; no AI features → stage 7 skipped).
+
+### How to answer
+
+Each question comes as a small brief with lettered options and a recommendation. Answer briefly, numbered by
+question: **"1a; 2 yes; 3 b but keep deleted items for 90 days; 4 I don't know."** Your own words are always fine.
+The AI repeats each answer in one line in its next message; correct it there if it misunderstood.
+
+### "I don't know"
+
+The AI offers a sensible default and says what it commits you to and what changing it later would cost. If you
+accept, it is written as **provisional**: usable now, listed for you to revisit before launch. If you decline and the
+question can wait, it is written as an open question that blocks only the work that depends on it. A few questions
+are required; for those the AI asks again later.
+
+### Read-back, sign-off, and why the documents become read-only
+
+When a document is finished you get one screen in plain words: what it says, what was decided by default, what is
+still open. You reply "approved" or say what to change. When every document is approved, they are signed in your
+name and dated.
+
+From then on they are **read-only**: no agent may edit them on its own. This is what makes the AI safe to leave
+running. A builder cannot "fix" a rule it finds inconvenient, and a disagreement between code and law always comes
+to you. You can still change them at any time (section 12).
+
+---
+
+## 6. Things only you can do
+
+### The repository and the token (setup step 1)
+
+Section 3, points 1–3: choose public or private, create the empty repository if the project is not on GitHub yet,
+then make the token and sign `gh` in. Renew the token before the date you chose; the AI reminds you.
+
+### Branch protection (setup step 8)
+
+The AI tells you when the two checks have run once on the setup pull request (they only appear in GitHub's list
+after that). Then:
+
+1. Open the repository on github.com and click **Settings** (top tabs).
+2. In the left sidebar, under "Code and automation", click **Branches**.
+3. Click **Add branch protection rule** (it may read "Add classic branch protection rule").
+4. **Branch name pattern:** your default branch name, usually `main`.
+5. Tick **Require a pull request before merging**. Leave "Require approvals" off: you are the only person, and the AI
+   cannot approve its own work.
+6. Tick **Require status checks to pass before merging**, then **Require branches to be up to date before merging**.
+   In the search box type `Drift Check` and select it; type `CI gate` and select it. Do not add "Build and Test":
+   GitHub counts a skipped check as passed, and the `CI gate` check exists to close that gap.
+7. Leave **Allow force pushes** and **Allow deletions** off. Optionally tick "Do not allow bypassing the above
+   settings" so the rule also holds for you.
+8. Click **Create**.
+9. Back in **Settings → General**, section "Pull Requests": tick **Allow squash merging**. You may untick the other
+   two merge methods.
+
+Newer GitHub pages offer **Settings → Rules → Rulesets → New branch ruleset** instead; the same choices apply. Branch
+protection is not available for private repositories on GitHub Free: with choice (c) from section 3 you skip this
+step, and the AI puts "turn on branch protection" on the launch list.
+
+### What the setup records say about you
+
+The setup keeps a record of every interview question and your answer
+(`docs/gate-reports/authority-setup/interview_record.md`), and it is committed to the repository with the setup.
+On a **public** repository anyone can read it. Before committing it there, the AI asks you: keep the record out of
+the repository (only on your machine), or commit it with sensitive answers (budget, pricing, legal matters) left out.
+
+### Secrets
+
+The AI tells you the *name* of each secret (for example the setting that holds a payment key) and where it goes. You
+enter the value yourself: in the hosting provider's dashboard, in GitHub (Settings → Secrets and variables →
+Actions) if CI needs it, or in a local settings file on your own machine that is never committed. The AI never asks
+for a secret's value and never writes one into a file.
+
+### Dashboards, deploys and installs
+
+- **Dashboards:** provider settings (hosting, database, email, payments) are yours. The AI writes the exact steps.
+- **Deploys:** you put new versions into production, unless you ruled otherwise in the interview. Merging does not
+  deploy.
+- **Installs:** the AI never downloads or installs a tool without your yes. When it asks, it says what the tool does,
+  what it costs and what happens without it.
+
+---
+
+## 7. A normal day after setup
+
+1. The AI takes the next plan from `docs/plan_sequence.md` (the work order you ruled).
+2. The plan is reviewed by two reviewers; findings are fixed; questions only you can answer come as decision briefs.
+3. Builders write tests first, then code, in stages; the orchestrator re-runs every check after each stage.
+4. A separate verifier tries to break the finished work; everything it finds is fixed.
+5. The full CI runs on the finished draft; once it is green the pull request is marked ready, its final CI run
+   passes, it merges, and you get one or two plain sentences: what changed for users.
+
+**Answering briefs:** "1a; 2 yes" is enough. If you are unsure, ask the AI to explain an option further.
+
+**Where to look:**
+
+| File | What it tells you |
+|---|---|
+| `docs/plan_sequence.md` | The work order, what is in progress, what merged |
+| `docs/follow_ups.md` | Decisions you still owe |
+| `docs/manual_smoke_check.md` | Checks only you can run, step by step (pending and done) |
+| `docs/operations/things_to_do_at_launch.md` | What must happen before the first real users |
+| `docs/handoff/` (newest file) | Where the last session stopped and what comes next |
+
+You can also ask "where are we?" at any time.
+
+---
+
+## 8. Reading the AI's reports
+
+A good report has:
+
+- **What changed for users,** in plain words.
+- **The evidence:** which checks ran and their result (for example "412 tests passed, CI run green, verifier found 3
+  issues, all fixed").
+- **What was not checked,** and why.
+- **What failed** along the way and how it was resolved.
+- **What is next,** and **what waits on you**.
+
+Be wary of "should work", "looks good", a report with no numbers, or "I re-ran it and it passed" with no explanation
+of why it failed the first time.
+
+## 9. Keeping the AI honest
+
+- **Ask for the evidence:** "Show me the command and its result." A claim without a run is a guess.
+- **Ask for the "not checked" list:** "What did you not verify?" There is always something; a good answer names it.
+- **Failed checks are diagnosed, not re-run.** If a check fails, the AI must say why before running it again.
+- **Ask where a rule comes from:** "Which document says so?" Every rule should point to a written source or your
+  ruling.
+- **The builder never grades its own work.** If you hear "I built it and checked it myself", ask for the verifier's
+  findings.
+
+## 10. Usage limits
+
+AI usage is limited per period. The AI saves its state as it goes and writes a *handoff* before a long pause. If a
+session stops:
+
+- **During setup:** start Claude Code in the project root and paste the second box of `START_PROMPT.md`.
+- **After setup:** start Claude Code in the project root and say "Read your memory's project state and the handoff
+  it names, and continue." The session-start hook also points it there, and lists any handoff that so far exists
+  only on a plan branch. Always open Claude Code at the project root (the main checkout), not inside a worktree
+  folder: whether its memory follows a session opened in a worktree has not been verified. (A handoff reaches
+  `docs/handoff/` with the next pull request; until then the AI's memory records where it is.)
+
+When usage is tight the AI finishes what is in flight before starting anything new. It never skips a review to save
+usage.
+
+## 11. When something goes wrong
+
+- **The AI asks for a ruling.** Answer the brief. Work that does not depend on it continues.
+- **A check fails.** The AI diagnoses it and tells you what broke and what it means for users. You act only if it
+  needs a dashboard, a secret or a device.
+- **Code conflicts with the written law.** The AI stops that work and briefs you: usually (a) change the law, or (b)
+  change the plan to fit the law. Either is fine; the point is that you choose.
+- **Something is wrong in production.** You deploy the previous version (the procedure is in the architecture
+  document); the AI writes a plan for the fix.
+
+## 12. Changing the law later
+
+Tell the AI in plain words what you want to change. It writes a brief showing the exact change and what it affects.
+Your "yes" is the approval for exactly that change, nothing more. The edit goes through a plan and a pull request,
+the verifier checks the edit matches your words, and the document's change log records the date and your ruling.
+
+---
+
+## 13. Glossary
+
+| Word | Meaning |
+|---|---|
+| Authority documents | The written law of the project, in `docs/authority/`. Read-only after your sign-off. |
+| Invariant | A rule a machine can check every time (for example "one customer never sees another's data"). |
+| Registry | A file of exact values the law refers to: limits, error messages, invariants. Code reads them; nobody retypes them. |
+| Plan | A numbered file describing one piece of work, with a checklist; each item says how to prove it is done. |
+| Decision brief | A short question to you: context, options, recommendation. |
+| Gate | A check that must pass before work moves on (build, tests, type check, drift check). |
+| Drift check | A script that checks the documents and the code still agree: for example that every kind of test runs in CI before a merge, and that the database setup script matches the migrations. |
+| Worktree | A separate working copy of the code, so each builder works without disturbing another. |
+| Pull request | A proposed change, shown on GitHub, that must pass the checks before it merges. A *draft* is one not yet ready. |
+| CI | The automatic checks GitHub runs on each pull request. |
+| Squash merge | Merging a pull request as one tidy change in the history. |
+| Verifier | A separate AI agent that tries to break finished work before it merges. |
+| Handoff | A file describing where work stopped, so the next session continues without guessing. |
+
+## 14. FAQ
+
+**I already have a project with code. Does this still work?** Yes. The AI first scans the project (read-only) and
+writes an as-built survey: its parts, its data, the rules the code already enforces, its limits, error messages,
+outside services and tests. It then *prefills* what is a fact about the code (the parts, the data model, the
+interfaces, the services, the environments, CI) and shows you "here is what I found" to confirm or correct, instead
+of asking. What it cannot prefill on its own is product law: what the product promises, who may do what, the limit
+values, the order of work. A rule it finds in the code is only *proposed* to you, with where it found it; it becomes
+law when you say yes. It never overwrites your files: where a file already exists, it merges the new content in and
+asks you about any disagreement.
+
+**I already have spec documents (a PRD, architecture notes, rules files, an AI instructions file). What happens to
+them?** The AI lists them, checks a few of their claims against the code to see whether they are current, and asks
+you about each one: **adopt** it (its text is carried into the kit's document word for word, with the missing
+sections added), **merge** it (its content is carried in and rewritten to fit, usually the best choice), or
+**archive** it (nothing is carried; it is no longer the rules). Either way the kit's document is what you read back
+and sign, every claim carried over is checked against the code, and the original is kept in `docs/archive/`.
+Nothing is deleted. If two documents disagree, or a document disagrees with
+the code, you decide which is right.
+
+**What if my code does not follow the rules I sign?** After you sign, the AI lists every place where the code differs
+from the signed rules. For each one you choose: fix the code (it becomes one of the first plans) or change the rule.
+Neither wins by default.
+
+**Can I skip the interview?** Not entirely. The documents it produces are what lets the AI work alone safely. You
+can keep it short: answer the required questions, and say "I don't know" to the rest to accept sensible provisional
+defaults.
+
+**Can I use other AI tools?** The kit is written for Claude Code: its agent files, skills and hooks use Claude Code's
+formats. The documents, plans, scripts and CI work with any tool, but another tool would need its own setup and
+would not enforce the same rules automatically.
+
+**My product has no AI features, or no database.** That is fine. The interview skips those stages and the AI
+removes the parts of the kit that do not apply. The law, the plans, the separate verifier and the records stay.
+
+**Can I stop halfway through setup?** Yes. Progress is saved after every step; use the resume prompt.
+
+**Where is `engineering_template/` after setup?** The AI offers to delete it; nothing in the project depends on it.
+Keep a copy elsewhere to start another project.

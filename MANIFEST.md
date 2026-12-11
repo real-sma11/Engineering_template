@@ -1,0 +1,155 @@
+# Manifest
+
+Every file in `engineering_template/`, where it ends up, and what it is for. `install.mjs` copies only `root/` into the
+project (renaming `dot-claude/` → `.claude/`, `dot-github/` → `.github/`, `CLAUDE.template.md` → `CLAUDE.md`,
+`*.template.json` → `*.json`). Everything else stays in the template or is copied by the setup AI as noted.
+
+## Top level
+
+| Template path | Installed path | Purpose |
+|---|---|---|
+| `README.md` | stays in the template | What the folder is, the five-minute start |
+| `HUMAN_GUIDE.md` | stays in the template | The owner's guide: setup steps, interview, owner-only tasks, daily work |
+| `HUMAN_GUIDE.html` | stays in the template | A readable copy of `HUMAN_GUIDE.md` for a browser, linked from `infographic.html`. The `.md` is the source: after editing it, re-render this file or delete it |
+| `AI_SETUP_GUIDE.md` | stays in the template | The setup procedure the AI follows, phase 0–9 |
+| `START_PROMPT.md` | stays in the template | The messages the owner pastes to start or resume setup |
+| `MANIFEST.md` | stays in the template | This list |
+| `LICENSE` | stays in the template | The MIT license the template is published under |
+| `infographic.html` | stays in the template | One-page picture of the roles, the nine setup steps, the authority stack and the loop |
+| `grok_implement.md` | stays in the template | Reference only, not used by setup: a comparison of what would have to change for the installed kit to run under Grok instead of Claude Code. Nothing in it has been applied to the kit |
+| `grok_implement.html` | stays in the template | A readable copy of `grok_implement.md` for a browser. The `.md` is the source |
+| `install.mjs` | stays in the template | Copies `root/` into the project; never overwrites (writes `<name>.new` instead); appends missing `.gitignore` lines; prints an `installer-run:` line for the setup log and refuses a second run once that line is there (unless `--force`) |
+
+## `authority_interview/`
+
+| Template path | Installed path | Purpose |
+|---|---|---|
+| `QUESTION_BANK.md` | stays in the template | The interview questions in twelve stages, with defaults and the sections each fills |
+| `FILLING_PROTOCOL.md` | stays in the template | How the AI runs the interview, writes the documents, reads back and records sign-off |
+| `EXISTING_PROJECT_SURVEY.md` | stays in the template | Existing projects: the read-only as-built survey (procedure and output format) that prefills facts and inventories old documents |
+
+## `global/`
+
+| Template path | Installed path | Purpose |
+|---|---|---|
+| `GLOBAL_SETUP.md` | stays in the template | Machine and account checks; branch protection; optional helpers |
+| `skills/README.md` | stays in the template | What the per-user skills are and how to install them |
+| `skills/codebase-memory/SKILL.md` | copied by the setup AI to `~/.claude/skills/codebase-memory/SKILL.md`, only with the owner's yes and only if its MCP server is installed | Structural code queries through a code knowledge graph |
+
+## `memory_seed/`
+
+Copied by the setup AI (phase 6, with the owner's yes) into Claude Code's memory folder for this project,
+`~/.claude/projects/<project-path-slug>/memory/`. `README.md` is not copied.
+
+| Template path | Purpose |
+|---|---|
+| `README.md` | Where the memory folder is, how to install the seed, the memory file format (stays in the template) |
+| `MEMORY.md` | The memory index, one line per file |
+| `user_profile.md` | The owner: not an engineer; how to explain and report (filled from the interview) |
+| `project_state.md` | Where the project stands; points to the newest handoff (kept current by the orchestrator) |
+| `feedback_always_checkpoint.md` | Save as you go: commits, progress files, resume note, handoff |
+| `feedback_autonomous_operation.md` | Work autonomously; interrupt the owner only when needed |
+| `feedback_decision_briefs.md` | Ask with a mini brief per question, one group at a time |
+| `feedback_fix_every_finding.md` | Every review finding is fixed; reject only with proof |
+| `feedback_full_gates_every_stage.md` | Full gates after every build stage |
+| `feedback_no_bandaids.md` | The real fix, never a stub plus a follow-up |
+| `feedback_one_ready_pr.md` | One ready pull request at a time |
+| `feedback_parallel_subagents.md` | Parallel builders on disjoint write sets; one verifier |
+| `feedback_plan_size_limit.md` | Plans at most 20,000 words and 30 tasks |
+| `feedback_review_budget.md` | Review only the next two or three plans; at most two rounds |
+| `feedback_usage_is_a_constraint.md` | Usage is the scarce resource; never trade a gate for it |
+| `feedback_worktree_hygiene.md` | Own worktree per builder; no git state commands in another's checkout |
+
+## `root/` — copied into the project by `install.mjs`
+
+| Template path | Installed path | Purpose |
+|---|---|---|
+| `root/CLAUDE.template.md` | `CLAUDE.md` | The project's standing instructions, loaded every session |
+| `root/docs/INDEX.md` | `docs/INDEX.md` | Map of every authority and spec document: area, dependencies, risk class |
+| `root/docs/authority/README.md` | `docs/authority/README.md` | The five levels, conflict and edit rules, the sign-off log |
+| `root/docs/authority/system_constitution.md` | `docs/authority/system_constitution.md` | Level 2: the product contract and its laws |
+| `root/docs/authority/architecture.md` | `docs/authority/architecture.md` | Level 3: scope, components, data, providers, environments, release |
+| `root/docs/authority/build_sequence.md` | `docs/authority/build_sequence.md` | Level 4: milestones in order and their gates |
+| `root/docs/authority/invariant_registry.json` | `docs/authority/invariant_registry.json` | Level 1: machine-checked rules |
+| `root/docs/authority/invariant_registry.md` | `docs/authority/invariant_registry.md` | How to read and change the invariant registry |
+| `root/docs/authority/glossary.md` | `docs/authority/glossary.md` | One meaning per product term |
+| `root/docs/authority/registries/error_codes.json` | `docs/authority/registries/error_codes.json` | Error codes: status, retriable, category, user message |
+| `root/docs/authority/registries/bounds.json` | `docs/authority/registries/bounds.json` | Named limits and who may raise them |
+| `root/docs/authority/registries/variable_registry_sources.json` | `docs/authority/registries/variable_registry_sources.json` | Where configurable variables may be declared |
+| `root/docs/implementation/README.md` | `docs/implementation/README.md` | Level 5: how per-area specs are written |
+| `root/docs/plans/README.md` | `docs/plans/README.md` | Plan naming, numbering and lifecycle |
+| `root/docs/epics/README.md` | `docs/epics/README.md` | When an effort needs an epic file |
+| `root/docs/gate-reports/README.md` | `docs/gate-reports/README.md` | Layout of the per-plan gate and review records |
+| `root/docs/handoff/README.md` | `docs/handoff/README.md` | When and how to write a handoff |
+| `root/docs/follow_ups.md` | `docs/follow_ups.md` | Decisions the owner still owes |
+| `root/docs/manual_smoke_check.md` | `docs/manual_smoke_check.md` | Checks only a human can run |
+| `root/docs/operations/things_to_do_at_launch.md` | `docs/operations/things_to_do_at_launch.md` | What must happen before the first real users |
+| `root/docs/plan_sequence.md` | `docs/plan_sequence.md` | The owner-ruled order of plans |
+| `root/docs/templates/plan.md` | `docs/templates/plan.md` | Plan file template |
+| `root/docs/templates/epic.md` | `docs/templates/epic.md` | Epic template for multi-plan efforts |
+| `root/docs/templates/handoff.md` | `docs/templates/handoff.md` | Handoff template |
+| `root/docs/templates/decision_brief.md` | `docs/templates/decision_brief.md` | Decision brief template |
+| `root/docs/templates/builder_brief.md` | `docs/templates/builder_brief.md` | Brief for a builder agent |
+| `root/docs/templates/verifier_brief.md` | `docs/templates/verifier_brief.md` | Brief for the pre-merge verifier |
+| `root/docs/templates/review_findings.md` | `docs/templates/review_findings.md` | Findings file for a review round, fix-check or verification |
+| `root/docs/templates/gate_report.md` | `docs/templates/gate_report.md` | Per-plan gate record (`gates.md`) |
+| `root/dot-claude/settings.template.json` | `.claude/settings.json` | Registers the two hooks; sets `ENG_DEFAULT_BRANCH` and the database settings the drift check reads (`ENG_DB_MIGRATIONS_DIR`, `ENG_DB_SETUP_SCRIPT`, `ENG_DB_REQUIRE_RLS`) |
+| `root/dot-claude/hooks/guard-bash.mjs` | `.claude/hooks/guard-bash.mjs` | Blocks commands that lose work or bypass checks; `--self-test` |
+| `root/dot-claude/hooks/session-start.mjs` | `.claude/hooks/session-start.mjs` | Points each new session at the handoff, memory and work order |
+| `root/dot-claude/agents/planner.md` | `.claude/agents/planner.md` | Drafts and revises plans |
+| `root/dot-claude/agents/design-reviewer.md` | `.claude/agents/design-reviewer.md` | Design lens of a review round |
+| `root/dot-claude/agents/reviewer.md` | `.claude/agents/reviewer.md` | Security / authority / tests lens, fix-checks, pre-merge verifier |
+| `root/dot-claude/agents/implementer.md` | `.claude/agents/implementer.md` | Cheaper-tier builder for well-specified non-core tasks, one attempt |
+| `root/dot-claude/agents/integrator.md` | `.claude/agents/integrator.md` | Strongest-tier builder: Class A, security, cross-package, retries |
+| `root/dot-claude/agents/fixer.md` | `.claude/agents/fixer.md` | Closes confirmed findings; plan close-out |
+| `root/dot-claude/agents/mechanic.md` | `.claude/agents/mechanic.md` | Applies decided edits; runs fixed commands |
+| `root/dot-claude/agents/project-map.md` | `.claude/agents/project-map.md` | Draws the status page `.project-map/index.html` |
+| `root/dot-claude/skills/README.md` | `.claude/skills/README.md` | Skills index: when to load which, per role |
+| `root/dot-claude/skills/orchestrator/SKILL.md` | `.claude/skills/orchestrator/SKILL.md` | Running a session: delegate, verify, merge, report |
+| `root/dot-claude/skills/change-control/SKILL.md` | `.claude/skills/change-control/SKILL.md` | Risk class, numbering, branch and PR law, sign-offs, records |
+| `root/dot-claude/skills/plan-authoring/SKILL.md` | `.claude/skills/plan-authoring/SKILL.md` | Writing a plan to the format |
+| `root/dot-claude/skills/spec-extraction/SKILL.md` | `.claude/skills/spec-extraction/SKILL.md` | Turning a spec into design and tasks |
+| `root/dot-claude/skills/design-review/SKILL.md` | `.claude/skills/design-review/SKILL.md` | Running a design-review round |
+| `root/dot-claude/skills/build-stage/SKILL.md` | `.claude/skills/build-stage/SKILL.md` | Building one stage in a worktree, tests first |
+| `root/dot-claude/skills/pre-merge-verifier/SKILL.md` | `.claude/skills/pre-merge-verifier/SKILL.md` | Adversarial verification before merge |
+| `root/dot-claude/skills/milestone-gate/SKILL.md` | `.claude/skills/milestone-gate/SKILL.md` | Proving a plan done before ready |
+| `root/dot-claude/skills/drift-check/SKILL.md` | `.claude/skills/drift-check/SKILL.md` | Running and extending the drift check |
+| `root/dot-claude/skills/decision-briefs/SKILL.md` | `.claude/skills/decision-briefs/SKILL.md` | Asking the owner and recording rulings |
+| `root/dot-claude/skills/handoff/SKILL.md` | `.claude/skills/handoff/SKILL.md` | Writing the state for the next session |
+| `root/dot-claude/skills/debugging-playbook/SKILL.md` | `.claude/skills/debugging-playbook/SKILL.md` | Triage of failing tests, CI runs, production symptoms |
+| `root/dot-claude/skills/validation-and-qa/SKILL.md` | `.claude/skills/validation-and-qa/SKILL.md` | Which tests prove a change; what counts as evidence |
+| `root/dot-claude/skills/invariants/SKILL.md` | `.claude/skills/invariants/SKILL.md` | Adding, citing and enforcing invariants |
+| `root/dot-claude/skills/migration-authoring/SKILL.md` | `.claude/skills/migration-authoring/SKILL.md` | Database migrations, four steps; the consolidated, idempotent setup script CI builds its test database from |
+| `root/dot-claude/skills/pr-diagram/SKILL.md` | `.claude/skills/pr-diagram/SKILL.md` | A diagram in every pull request body |
+| `root/dot-github/workflows/ci.yml` | `.github/workflows/ci.yml` | `Drift Check`, `Build and Test` (lint included), `Integration Tests` (the test database built twice from the setup script), and the `CI gate` job that requires every job and is red on skipped runs |
+| `root/dot-github/pull_request_template.md` | `.github/pull_request_template.md` | Pull request body shape |
+| `root/scripts/eng/plan-lint.mjs` | `scripts/eng/plan-lint.mjs` | Checks plan files against the format |
+| `root/scripts/eng/next-plan-number.mjs` | `scripts/eng/next-plan-number.mjs` | Prints the next plan or handoff number across this checkout, every branch, every worktree and the names of `plan/NNN_*` (or `handoff/NNN_*`) branches (`--kind handoff`, `--explain`; run `git fetch --prune` first) |
+| `root/scripts/eng/closeout-guard.mjs` | `scripts/eng/closeout-guard.mjs` | `--may-ready-or-merge <N>`: one ready PR, up to date; `--may-push <dir>`: not on the default branch, clean tree |
+| `root/scripts/eng/drift-check.mjs` | `scripts/eng/drift-check.mjs` | Documents-agree-with-code checks (nine, including every CI job under the gate, the setup script mirroring the migrations, row-level security on every table); `--strict` after setup |
+| `root/gitignore.append.txt` | not copied: its lines are appended to `.gitignore` | Lines `install.mjs` adds to the project's `.gitignore` when missing (`.claude/settings.local.json`, `.project-map/`, `engineering_template/`) |
+
+## Files the setup creates (not in the template)
+
+| Path | Written in | Purpose |
+|---|---|---|
+| `docs/gate-reports/authority-setup/setup_log.md` | phase 0 onward | Setup progress, token values, decisions; read on resume |
+| `docs/gate-reports/authority-setup/interview_record.md` | phase 3 | Every question and answer; the audit trail of the sign-off |
+| `docs/gate-reports/authority-setup/as_built_survey.md` | phase 2 (existing projects) | What the code does, the rules it enforces, the documents inventory, contradictions |
+| `docs/gate-reports/authority-setup/conformance_gaps.md` | phase 4 (existing projects) | Where the code differs from the signed law; each gap's ruling (plan or law change) |
+| `docs/archive/` | phase 5 (existing projects) | Every earlier document adopted, merged or archived during setup (the signed kit document replaces it), each with a first line saying where it went |
+| `docs/plan_sequence.md` (filled) | phase 8, before the setup pull request merges | The ruled work order |
+| `docs/handoff/001_after_setup.md` | phase 8, before the setup pull request merges (merges with it) | State after setup; named by memory's `project_state.md` |
+| `docs/plans/001_<name>.md`, `docs/gate-reports/plan-001/` | phase 8, after the merge, in the plan 001 worktree | The first plan and its review records |
+| `docs/handoff/002_<name>.md` | phase 9, in the plan 001 worktree (rides plan 001's pull request) | State for the first normal session |
+
+## Conventions: markers and blocks
+
+| Marker | Meaning | Where it appears | When it must be gone |
+|---|---|---|---|
+| `[NEEDS CLARIFICATION: …]` | An open question in a plan or spec | Plans, specs, authority documents (LATER questions only) | Before the plan that depends on it is IN PROGRESS |
+| `[PROVISIONAL: …]` | A default the owner accepted in the interview; also listed in `docs/follow_ups.md` | Authority documents | Revisited before the milestone or launch it names |
+| `[PROPOSED: …]` | A new registry item proposed in a spec, awaiting the owner | Implementation specs | When the owner rules |
+| `<!-- FILL: … -->`, `<!-- OPTIONAL. FILL … -->` | An unfilled authority section (an optional one is written or replaced by "Not applicable — <reason>") | Authority shells and the authority README's sign-off row | At sign-off |
+| `<!-- SETUP: … -->` | A block of `CLAUDE.md` the setup AI fills | `CLAUDE.md` (also `SETUP` notes in `ci.yml` and the agent files) | End of install (phase 5) |
+| `{{TOKEN}}` | A placeholder value, including `{{MODEL_STRONG}}` / `{{MODEL_CHEAP}}` (model ids, recorded in phase 1) | Everywhere in the template | End of install, except tokens in `docs/templates/` (filled each time a template is used) |

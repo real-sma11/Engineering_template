@@ -1,0 +1,188 @@
+# CI skeleton: drift check + build/lint/type check/tests + integration tests on a real database + a merge gate that
+# cannot show green by being skipped.
+#
+# SETUP (for the AI installing this template): replace every {{PLACEHOLDER}} below, set the Node version and the
+# package-manager setup step to the project's, then delete these SETUP notes. In GitHub, branch protection on
+# {{DEFAULT_BRANCH}} must require the checks named: {{REQUIRED_CI_CHECKS}} — normally "Drift Check" and "CI gate"
+# (the owner sets protection in the GitHub settings page; an agent cannot).
+#
+# THE RULES THIS FILE ENFORCES
+#   1. The heavy jobs (build-test, integration-test) skip draft pull requests, so a draft push costs almost nothing.
+#      GitHub counts a SKIPPED required check as satisfied. That is why protection must require `CI gate`, not a heavy
+#      job.
+#   2. `CI gate` always runs (`if: always()`), is RED on a draft pull request, and is red when any job it needs was
+#      skipped, cancelled or failed. A skipped or cancelled required job can therefore never show green.
+#   3. Pushing to a draft and marking it ready seconds later can start a second run on the same commit; the
+#      per-ref `concurrency` below then cancels the older run. The gate is red on the cancelled/skipped result, so
+#      nothing slips through: wait for the draft run to register, then mark ready, then check the ready run.
+#   4. Drift check runs on drafts too (it is cheap and catches document/code disagreement early).
+#   5. A manual run on a branch (`gh workflow run ci.yml --ref <branch>`, event workflow_dispatch) is the FULL run: it
+#      is not a pull request, so it has no draft flag, and every job runs on that branch's head. This is how a draft
+#      is proven green on its final commit BEFORE `gh pr ready`. CI gate passes only when every needed job succeeded;
+#      failed, skipped or cancelled is red, exactly as on a pull request.
+#      How the expressions treat a dispatch: github.event_name is 'workflow_dispatch' and github.event.pull_request
+#      does not exist, so github.event.pull_request.draft is empty (null in an `if:`, the empty string in an env
+#      value). Every draft test below therefore checks the event name FIRST and never relies on an empty value.
+#   6. EVERY TEST LANE RUNS HERE. Each lane the project has (unit, lint, type check, integration, end to end, security,
+#      …) is a step in build-test or its own job, and every job is in `CI gate`'s `needs:` with its result checked.
+#      A plan that adds a lane adds it here, in the same pull request. The drift check's `ci-gate` check fails a job
+#      the gate does not need, a needed job whose result the gate does not test, and a placeholder step left from
+#      setup once a plan is DONE (plan 001 replaces them; a warning until then). A lane CI cannot run (a device, a paid outside service) is listed in the
+#      `validation-and-qa` skill §4 and checked by hand through docs/manual_smoke_check.md.
+#   7. THE TEST DATABASE IS BUILT FROM THE CONSOLIDATED SETUP SCRIPT ({{DB_SETUP_SCRIPT}}), never from the
+#      migrations: migrations applied in name order are not guaranteed to build an empty database. It is applied
+#      TWICE: the second run proves the script is idempotent (safe to run again), which CLAUDE.md's Database
+#      Migration Workflow requires. A migration whose objects are missing from the script fails the drift check's
+#      `db-setup-mirror` check, in the Drift Check job that runs beside this one (the gate needs both).
+
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - '{{DEFAULT_BRANCH}}'
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+# One run per ref; a newer push to the same pull request cancels the older run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  drift-check:
+    name: Drift Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22' # SETUP: the project's Node version
+      # Plain Node, no install needed: the drift check has no dependencies.
+      # SETUP (keep this note until then): after the setup pull request has merged, change the command below to
+      #   node scripts/eng/drift-check.mjs --strict
+      # so CI enforces the finished state (no placeholder, FILL or SETUP block left). Then delete this note.
+      - name: Drift check (plans, authority documents, invariants, placeholders, index paths, CI gate, setup mirror)
+        run: node scripts/eng/drift-check.mjs
+
+  build-test:
+    name: Build and Test
+    # Skipped on draft pull requests only (rule 1). A workflow_dispatch run is not a pull request (rule 5): the first
+    # half is true, so it always runs. On a pull request it runs only when draft is literally false.
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      # SETUP: add the package manager's setup step here if the project needs one (for example pnpm/action-setup@v4
+      # or corepack enable), before setup-node when setup-node's `cache:` input is used.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22' # SETUP: the project's Node version
+      - name: Install
+        run: |
+          {{INSTALL_CMD}}
+      - name: Build
+        run: |
+          {{BUILD_CMD}}
+      - name: Type check
+        run: |
+          {{TYPECHECK_CMD}}
+      # SETUP: delete this step only when the project has no linter yet; the plan that adds one adds the step back.
+      - name: Lint
+        run: |
+          {{LINT_CMD}}
+      # The test command must FAIL when it finds no tests (turn off options such as --passWithNoTests): a run that
+      # tested nothing is not green.
+      - name: Test
+        run: |
+          {{TEST_CMD}}
+
+  integration-test:
+    name: Integration Tests
+    # SETUP: keep this job when the project has a database (or other services) that its integration tests run
+    # against. With no database, delete this whole job AND its three marked lines in ci-gate below. The service is
+    # PostgreSQL; for another database change the image, its env, the health check and TEST_DATABASE_URL. Rename
+    # TEST_DATABASE_URL to the variable the project's integration tests read. A self-hosted runner needs Docker for
+    # service containers.
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      db:
+        image: postgres:16 # SETUP: the major version production runs
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      # SETUP: the same package-manager step as build-test, if any.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22' # SETUP: the project's Node version
+      - name: Install
+        run: |
+          {{INSTALL_CMD}}
+      # Rule 7: built from the consolidated setup script, twice. The command applies {{DB_SETUP_SCRIPT}} to
+      # $TEST_DATABASE_URL and stops on the first error (for PostgreSQL:
+      # psql "$TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f <the setup script>).
+      - name: Build the test database from the setup script (twice, to prove it is idempotent)
+        run: |
+          {{DB_SETUP_APPLY_CMD}}
+          {{DB_SETUP_APPLY_CMD}}
+      - name: Integration tests
+        run: |
+          {{INTEGRATION_TEST_CMD}}
+
+  ci-gate:
+    name: CI gate
+    needs: [drift-check, build-test, integration-test] # SETUP: no database: remove integration-test here
+    # Always runs, even when a needed job was skipped, failed or cancelled (rule 2), on pull requests and on manual
+    # (workflow_dispatch) runs alike (rule 5). Every job in this file is in `needs:` and checked below (rule 6).
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate the needed jobs
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          DRIFT_CHECK: ${{ needs.drift-check.result }}
+          BUILD_TEST: ${{ needs.build-test.result }}
+          INTEGRATION_TEST: ${{ needs.integration-test.result }} # SETUP: no database: delete this line
+        run: |
+          set -u
+          echo "event=$EVENT_NAME draft=${PR_DRAFT:-n/a} drift-check=$DRIFT_CHECK build-test=$BUILD_TEST integration-test=${INTEGRATION_TEST:-n/a}"
+          fail=0
+          # Only a pull_request event can be a draft. On workflow_dispatch PR_DRAFT is empty and this is skipped.
+          # A pull_request event whose draft flag is anything but "false" (true, or unreadable) counts as a draft.
+          if [ "$EVENT_NAME" = "pull_request" ] && [ "$PR_DRAFT" != "false" ]; then
+            echo "::error::draft pull request: the full run happens when it is marked ready; this gate stays red until then"
+            fail=1
+          fi
+          require_success() {
+            if [ "$2" != "success" ]; then
+              echo "::error::$1 result is '$2'; required: success (skipped and cancelled do not count)"
+              fail=1
+            fi
+          }
+          require_success drift-check "$DRIFT_CHECK"
+          require_success build-test "$BUILD_TEST"
+          require_success integration-test "$INTEGRATION_TEST" # SETUP: no database: delete this line
+          if [ "$fail" -ne 0 ]; then
+            echo "CI gate: FAIL"
+            exit 1
+          fi
+          echo "CI gate: PASS"

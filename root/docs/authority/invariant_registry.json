@@ -1,0 +1,57 @@
+{
+  "_instructions": [
+    "Level 1 of the authority stack: machine-checked system law. Only this file defines invariants; code cites an id in a comment next to the enforcing line and never invents one.",
+    "Fill through the authority interview (filling protocol section 4.2). Every entry derives from a numbered law in system_constitution.md section 3 and cites it in source_refs.",
+    "id: <CATEGORY>-<n>, capitals, never reused or renumbered. category: short lowercase area name. risk_class: A (guards the product contract or a Class A area) or B.",
+    "enforcement_surfaces: where code enforces the rule. file = repository path; kind = one of db_constraint, db_trigger, middleware, schema_validation, core_assert; match = a substring copied VERBATIM from that file (an error message, constraint expression or code literal) so the drift check can confirm it is still there. Empty until code exists.",
+    "tests: test file paths (optionally '#test name') that fail if the rule is broken. Empty until code exists.",
+    "status: planned (law declared, enforcement not built yet; a build-sequence milestone must make it active), active (enforced and tested; enforcement_surfaces and tests both non-empty), deprecated (kept for history; never deleted).",
+    "Delete the two entries marked _example and replace the two example category descriptions before sign-off (a signed_off registry with an example value left fails the drift check). After sign-off this file changes only by an explicit owner ruling; bump registry_version on every change."
+  ],
+  "registry_version": "0.1",
+  "status": "draft",
+  "approved_by": "{{OWNER_NAME}}",
+  "approved_on": "{{TODAY}}",
+  "_categories_note": "List every category used by an entry, with one line each. The two below belong to the examples; replace them.",
+  "categories": {
+    "isolation": "EXAMPLE — separation between customers (tenancy).",
+    "write": "EXAMPLE — the single write path and change records."
+  },
+  "invariants": [
+    {
+      "_example": true,
+      "id": "ISO-1",
+      "category": "isolation",
+      "title": "No cross-customer reads",
+      "statement": "Every read of customer-owned data is restricted to the customer of the requesting identity; a request can never return data owned by another customer unless an explicit share grants it.",
+      "rationale": "Constitution law L-1 (question R-05: 'never'). A leak between customers is the worst outcome named in C-02.",
+      "risk_class": "A",
+      "source_refs": [
+        { "doc": "system_constitution.md", "section": "7", "law": "L-1" }
+      ],
+      "enforcement_surfaces": [
+        { "file": "db/migrations/0003_customer_isolation.sql", "kind": "db_constraint", "match": "customer_id = current_customer_id()" },
+        { "file": "src/api/middleware/tenancy.ts", "kind": "middleware", "match": "CUSTOMER_SCOPE_REQUIRED" }
+      ],
+      "tests": [
+        "tests/security/isolation.test.ts#cannot read another customer's records"
+      ],
+      "status": "active"
+    },
+    {
+      "_example": true,
+      "id": "WRITE-1",
+      "category": "write",
+      "title": "Every change records actor and time",
+      "statement": "Every change to stored state is made through the single write path and records the acting identity and the server time of the change.",
+      "rationale": "Constitution law L-4 (questions C-05, D-07). The audit trail cannot be rebuilt after the fact.",
+      "risk_class": "A",
+      "source_refs": [
+        { "doc": "system_constitution.md", "section": "6", "law": "L-4" }
+      ],
+      "enforcement_surfaces": [],
+      "tests": [],
+      "status": "planned"
+    }
+  ]
+}

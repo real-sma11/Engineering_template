@@ -1,0 +1,39 @@
+{
+  "_instructions": [
+    "Every refusal or failure the product reports has exactly one code here. Code imports the generated error objects and never writes a status number or message inline.",
+    "Fill through the authority interview (filling protocol section 4.4): one code per failure mode the owner described in constitution section 10 and the permission, limit and outside-service questions.",
+    "code: UPPER_SNAKE naming the cause, not the screen. http_status: the HTTP status returned. retriable: true only if the same request may succeed later unchanged (contention, an outside service briefly down). category: one of input, auth, permission, limit, conflict, dependency, internal.",
+    "user_message: plain words, says what the user can do next, never reveals another customer's data, internal names or stack details. description: the precise condition, for engineers. source_refs: the constitution or architecture section that requires it.",
+    "Always keep INTERNAL_ERROR (generic, reveals nothing). Delete the entry marked _example before sign-off. After sign-off, add or change codes only by an owner ruling; bump registry_version."
+  ],
+  "registry_version": "0.1",
+  "status": "draft",
+  "approved_by": "{{OWNER_NAME}}",
+  "approved_on": "{{TODAY}}",
+  "codes": [
+    {
+      "_example": true,
+      "code": "RATE_LIMITED",
+      "http_status": 429,
+      "retriable": true,
+      "category": "limit",
+      "user_message": "You're doing that faster than we allow. Wait a minute and try again.",
+      "description": "The requester exceeded the per-minute request bound REQUESTS_PER_MINUTE_PER_USER.",
+      "source_refs": [
+        { "doc": "system_constitution.md", "section": "10" },
+        { "doc": "registries/bounds.json", "bound": "REQUESTS_PER_MINUTE_PER_USER" }
+      ]
+    },
+    {
+      "code": "INTERNAL_ERROR",
+      "http_status": 500,
+      "retriable": false,
+      "category": "internal",
+      "user_message": "Something went wrong on our side. Nothing was changed. Please try again later.",
+      "description": "Unexpected failure. The response carries no internal detail; the detail goes to logs without sensitive data.",
+      "source_refs": [
+        { "doc": "system_constitution.md", "section": "10" }
+      ]
+    }
+  ]
+}

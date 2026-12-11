@@ -1,0 +1,1197 @@
+#!/usr/bin/env node
+// drift-check.mjs — a small, pluggable "documents agree with code" check.
+//
+// Built-in checks (each is one entry of the CHECKS array below; add your own entries to the array):
+//   plan-lint            runs scripts/eng/plan-lint.mjs over docs/plans
+//   authority-json       every docs/authority/**/*.json parses
+//   invariants           every "(invariant: <ID>)" or "(invariant_registry: <ID>)" cited in source comments names an
+//                        id in docs/authority/invariant_registry.json; every entry with status "active" (entries
+//                        marked "_example": true are skipped) has at least one enforcement surface whose file exists
+//                        and contains its match text, and at least one test listed (a listed test file that does not
+//                        exist is a WARN)
+//   registry-signoff     every registry JSON under docs/authority has registry_version, status (draft | signed_off),
+//                        approved_by, approved_on; a signed_off registry holds no "_example" entry and no string value
+//                        containing the word EXAMPLE (case-sensitive, whole word: "EXAMPLE —" matches, "EXAMPLES" and
+//                        "example" do not), found by walking the whole JSON recursively and skipping every key that
+//                        starts with "_" and every entry marked "_example" (reported on its own) — FAIL; a draft
+//                        registry that still holds either gets a WARN
+//   placeholders         no {{PLACEHOLDER}} token left in CLAUDE.md or in any text file (.md .json .yml .yaml .txt
+//                        .toml) under .claude/, .github/ or docs/ — except docs/templates/ (filled each time a template
+//                        is used), docs/gate-reports/authority-setup/ (the setup records name the tokens they filled)
+//                        and anything under an engineering_template/ folder; no unfilled section left in
+//                        docs/authority/**/*.md — a comment starting "<!-- FILL" or "<!-- OPTIONAL. FILL" (an optional
+//                        section is either written or replaced by "Not applicable — <reason>" before sign-off); no "<!-- SETUP:" block left in CLAUDE.md  (WARN; FAIL with --strict).
+//                        The literal {{PLACEHOLDER}} (the convention's name) is ignored.
+//   index-paths          every path under docs/ named in backticks in docs/INDEX.md exists
+//   ci-gate              .github/workflows/ci.yml: every job is in the "CI gate" job's needs and the gate tests its
+//                        result (needs.<job>.result, directly or through an env variable, in a line that is not a
+//                        comment or an echo), the gate has if: always(); a step still running a setup placeholder
+//                        ("… yet — plan 001 adds it") is a WARN while no plan in docs/plans is DONE (with --strict
+//                        too: plan 001 replaces it) and a FAIL once one is; another workflow whose "on:" triggers
+//                        include pull_request is a WARN; no ci.yml is a WARN
+//   db-setup-mirror      the consolidated database setup script mirrors the migrations. Paths come from
+//                        .claude/settings.json "env": ENG_DB_MIGRATIONS_DIR and ENG_DB_SETUP_SCRIPT (the word "none"
+//                        for a project with no SQL database; unset or a {{TOKEN}} is a WARN, FAIL with --strict).
+//                        The .sql files under the migrations folder are read in name order (numbers compared as
+//                        numbers; a migration tool's undo files and undo parts are left out) and the setup script on
+//                        its own; each gives the final set of tables (with their columns), indexes, views, functions
+//                        and procedures (by name and number of arguments), triggers, row-level-security switches and
+//                        policies, by the rules of the SQL reader below (names as PostgreSQL reads them; create, drop,
+//                        rename and CASCADE followed in order). Not seen: an object made by EXECUTE of a string, and
+//                        an unnamed index. FAIL: an object the migrations leave in
+//                        place is missing from the setup script; an object a migration removed is still in it; the
+//                        setup script's header (its first 40 lines) lacks "Mirrors migrations: <N>", or N is not
+//                        the number of migration files, or its "last: <file name>" is not the last one. WARN: an
+//                        object only the setup script creates (no migration ever did); a statement that would fail
+//                        when the script runs a second time (a create, ADD COLUMN or ADD CONSTRAINT with no guard
+//                        whose object is still there at the end of the first run and that nothing before it drops;
+//                        statements inside DO blocks are left out) — CI applies the script twice, which is the proof
+//   db-rls-coverage      with ENG_DB_REQUIRE_RLS "yes" in .claude/settings.json ("env"): every table the migrations
+//                        leave in place has row-level security enabled by a migration, and every table only the setup
+//                        script creates has it there (a table whose migration enables it but whose setup script does
+//                        not is db-setup-mirror's FAIL). "no": nothing checked. Unset or a {{TOKEN}}: WARN (FAIL
+//                        with --strict). Skipped when both database paths are "none"
+//
+// Usage: node scripts/eng/drift-check.mjs [--strict] [--root <project root>] [--quiet]
+//   --strict  leftover placeholders become FAIL (use once project setup is finished)
+//   --quiet   print only WARN / FAIL lines and the summary
+// Output: one line per check ("PASS|WARN|FAIL <name>"), indented finding lines, then
+//   "drift-check: PASS n / WARN n / FAIL n" (counts are per check).
+// Exit codes: 0 = no check failed, 1 = at least one FAIL, 2 = usage error.
+//
+// Registry shape read by the invariants check:
+//   { "invariants": [ { "id", "status": planned|active|deprecated, "_example"?, "enforcement_surfaces": [ { "file", "kind", "match" } ], "tests": [ "path[#name]" ] } ] }
+//
+// To add a check: push { name, description, run(ctx) } onto CHECKS; run returns an array of
+// { level: 'FAIL' | 'WARN', message } (an empty array means PASS). ctx = { root, strict, read(rel), exists(rel), walk(dir, filter) }.
+
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { lintPlans, stripHtmlComments } from './plan-lint.mjs';
+
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'out', '.next', 'coverage', '.turbo', '.venv', 'venv', '__pycache__', 'target', 'vendor', '.cache']);
+const CODE_EXT = new Set(['.js', '.mjs', '.cjs', '.jsx', '.ts', '.tsx', '.py', '.go', '.rs', '.java', '.kt', '.rb', '.php', '.cs', '.swift', '.sql', '.sh', '.c', '.h', '.cpp', '.hpp', '.yml', '.yaml', '.toml']);
+// Directories whose contents are documentation or tooling, not product source: citations there are examples.
+const NON_SOURCE_TOP = new Set(['docs', '.claude', '.github', 'engineering_template']);
+
+const walk = (dir, accept = () => true, rel = '') => {
+  const out = [];
+  if (!existsSync(dir)) return out;
+  for (const name of readdirSync(dir)) {
+    if (SKIP_DIRS.has(name)) continue;
+    const full = path.join(dir, name);
+    const r = rel ? `${rel}/${name}` : name;
+    let st;
+    try {
+      st = statSync(full);
+    } catch {
+      continue;
+    }
+    if (st.isDirectory()) out.push(...walk(full, accept, r));
+    else if (accept(r, name)) out.push(r);
+  }
+  return out;
+};
+
+const TOKEN_RE = /\{\{[A-Z][A-Z0-9_]*\}\}/g;
+
+// ---- A small SQL reader for the db-setup-mirror and db-rls-coverage checks. It follows create / drop / rename /
+// alter statements in order and keeps the final set of objects. It reads text, not a parse tree.
+//   Names follow PostgreSQL: an unquoted name is folded to lower case, a "quoted" one keeps its case, and the default
+//   schema (public; dbo or main elsewhere) is left out, so orders, public.orders and "orders" are one table while
+//   audit.orders is another. Functions and procedures are told apart by name and number of arguments.
+//   Comments (nested ones too) and quoted strings are ignored, and so is a function's body (it runs later, not now);
+//   a DO block's body runs now, so it is read.
+//   A migration tool's undo part is not read: a file named *.down.sql or U<version>__*.sql (Flyway), and the rest of
+//   a file after a "-- +goose Down", "-- +migrate Down" or "-- migrate:down" line.
+//   Dropping a table drops its indexes, triggers and policies; dropping a column drops every index that names it
+//   (in its columns, INCLUDE or WHERE); CASCADE also drops the views that read what it drops (named after FROM or
+//   JOIN, or called as a function), and the triggers that run a dropped function; DROP SCHEMA … CASCADE drops what
+//   the schema holds. RENAME TO and SET SCHEMA are followed for tables (their indexes move with them), views and
+//   functions.
+//   Not seen: an object made by EXECUTE of a string, and an unnamed index.
+const SQL_ID = String.raw`(?:"[^"]+"|\x60[^\x60]+\x60|\[[^\]]+\]|[A-Za-z_][\w$]*)`;
+const SQL_NAME = String.raw`${SQL_ID}(?:\s*\.\s*${SQL_ID})*`;
+const SQL_ARGS = String.raw`\((?:[^()]|\([^()]*\))*\)`;
+const DEFAULT_SCHEMAS = new Set(['public', 'dbo', 'main']);
+const PAIR = '\u0001'; // joins a table and the name of one of its triggers or policies in a key
+const idPart = (p) => (p.startsWith('"') ? p.slice(1, -1) : p.replace(/^[\x60[]|[\x60\]]$/g, '').toLowerCase());
+const sqlKey = (raw) => {
+  const parts = (raw.match(new RegExp(SQL_ID, 'g')) ?? [raw]).map(idPart).slice(-2);
+  if (parts.length === 2 && DEFAULT_SCHEMAS.has(parts[0])) parts.shift();
+  return parts.join('.');
+};
+const schemaOf = (key) => (key.includes('.') ? key.slice(0, key.lastIndexOf('.') + 1) : '');
+const baseOf = (key) => key.slice(key.lastIndexOf('.') + 1);
+const fnName = (key) => key.slice(0, key.lastIndexOf('/'));
+const showPart = (p) => (/^[a-z_][a-z0-9_$]*$/.test(p) ? p : `"${p}"`);
+const showName = (key) => (key.includes('.') ? `${showPart(key.slice(0, key.lastIndexOf('.')))}.${showPart(baseOf(key))}` : showPart(key));
+const showKey = (kind, key) => {
+  if (kind === 'trigger' || kind === 'policy') {
+    const [table, name] = key.split(PAIR);
+    return `${showPart(name)} on ${showName(table)}`;
+  }
+  if (kind === 'function') {
+    const n = key.slice(key.lastIndexOf('/') + 1);
+    return `${showName(fnName(key))} (${n} argument${n === '1' ? '' : 's'})`;
+  }
+  return showName(key);
+};
+const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// The text the statement reader sees, and where the DO block bodies sit in it.
+const cleanSql = (raw) => {
+  let out = '';
+  const doRanges = [];
+  const n = raw.length;
+  let i = 0;
+  while (i < n) {
+    const ch = raw[i];
+    if (ch === '-' && raw[i + 1] === '-') {
+      const e = raw.indexOf('\n', i);
+      i = e < 0 ? n : e;
+      out += ' ';
+      continue;
+    }
+    if (ch === '/' && raw[i + 1] === '*') {
+      let depth = 1;
+      let j = i + 2;
+      while (j < n && depth > 0) {
+        if (raw[j] === '/' && raw[j + 1] === '*') {
+          depth++;
+          j += 2;
+        } else if (raw[j] === '*' && raw[j + 1] === '/') {
+          depth--;
+          j += 2;
+        } else j++;
+      }
+      i = j;
+      out += ' ';
+      continue;
+    }
+    if (ch === "'") {
+      const escapes = /[eE]/.test(raw[i - 1] ?? '') && !/[\w$]/.test(raw[i - 2] ?? '');
+      let j = i + 1;
+      while (j < n) {
+        if (escapes && raw[j] === '\\') j += 2;
+        else if (raw[j] === "'" && raw[j + 1] === "'") j += 2;
+        else if (raw[j] === "'") break;
+        else j++;
+      }
+      out += "''";
+      i = j + 1;
+      continue;
+    }
+    if (ch === '"') {
+      const e = raw.indexOf('"', i + 1);
+      const j = e < 0 ? n : e + 1;
+      out += raw.slice(i, j);
+      i = j;
+      continue;
+    }
+    if (ch === '$' && !/[\w$]/.test(raw[i - 1] ?? '')) {
+      const m = /^\$(?:[A-Za-z_]\w*)?\$/.exec(raw.slice(i, i + 64));
+      if (m) {
+        const tag = m[0];
+        const e = raw.indexOf(tag, i + tag.length);
+        const bodyEnd = e < 0 ? n : e;
+        if (/\bdo(?:\s+language\s+\w+)?\s*$/i.test(out.slice(-40))) {
+          const start = out.length;
+          out += ` ${cleanSql(raw.slice(i + tag.length, bodyEnd)).text} `;
+          doRanges.push([start, out.length]);
+        } else out += ' ';
+        i = e < 0 ? n : e + tag.length;
+        continue;
+      }
+    }
+    out += ch;
+    i++;
+  }
+  return { text: out, doRanges };
+};
+// A migration tool's undo files, and the line that starts the undo part of a file that holds both.
+const UNDO_FILE = /(?:^|\/)(?:[^/]*\.down\.sql|U\d+(?:[._]\d+)*__[^/]*\.sql)$/i;
+const UNDO_LINE = /^[ \t]*--[ \t]*(?:\+goose[ \t]+down|\+migrate[ \t]+down|migrate:down)\b/im;
+// The marker counts only as a line of its own: not inside a block comment, quoted text or a dollar-quoted body, which
+// are blanked (same length, line breaks kept) before the search.
+const doPart = (raw) => {
+  const blank = (s) => s.replace(/[^\n]/g, ' ');
+  const n = raw.length;
+  let masked = '';
+  let i = 0;
+  while (i < n) {
+    let j = i + 1;
+    if (raw[i] === '-' && raw[i + 1] === '-') {
+      const e = raw.indexOf('\n', i);
+      j = e < 0 ? n : e;
+      masked += raw.slice(i, j);
+      i = j;
+      continue;
+    }
+    if (raw[i] === '/' && raw[i + 1] === '*') {
+      let depth = 1;
+      j = i + 2;
+      while (j < n && depth > 0) {
+        if (raw[j] === '/' && raw[j + 1] === '*') {
+          depth++;
+          j += 2;
+        } else if (raw[j] === '*' && raw[j + 1] === '/') {
+          depth--;
+          j += 2;
+        } else j++;
+      }
+    } else if (raw[i] === "'") {
+      while (j < n && !(raw[j] === "'" && raw[j + 1] !== "'")) j += raw[j] === "'" ? 2 : 1;
+      j = Math.min(j + 1, n);
+    } else if (raw[i] === '$' && !/[\w$]/.test(raw[i - 1] ?? '')) {
+      const tag = /^\$(?:[A-Za-z_]\w*)?\$/.exec(raw.slice(i, i + 64))?.[0];
+      if (tag) {
+        const e = raw.indexOf(tag, i + tag.length);
+        j = e < 0 ? n : e + tag.length;
+      }
+    }
+    masked += j === i + 1 ? raw[i] : blank(raw.slice(i, j));
+    i = j;
+  }
+  const m = UNDO_LINE.exec(masked);
+  return m ? raw.slice(0, m.index) : raw;
+};
+const splitTop = (body) => {
+  const items = [];
+  let depth = 0;
+  let cur = '';
+  for (const ch of body) {
+    if (ch === '(') depth++;
+    else if (ch === ')') depth--;
+    else if (ch === ',' && depth === 0) {
+      items.push(cur);
+      cur = '';
+      continue;
+    }
+    cur += ch;
+  }
+  if (cur.trim()) items.push(cur);
+  return items;
+};
+const parenBody = (t, open) => {
+  let depth = 0;
+  for (let i = open; i < t.length; i++) {
+    if (t[i] === '(') depth++;
+    else if (t[i] === ')' && --depth === 0) return t.slice(open + 1, i);
+  }
+  return t.slice(open + 1);
+};
+// The column an item of a table's column list defines, or null for a table constraint or an index line. key, index,
+// fulltext and spatial start an index line (MySQL) only when a parenthesis or an index name follows; a type name with
+// a size, such as varchar(10), makes them a column. A "quoted" name is always a column.
+const SIZED_TYPES = new Set(['varchar', 'char', 'character', 'nchar', 'nvarchar', 'varbinary', 'binary', 'numeric', 'decimal', 'dec', 'bit', 'varbit', 'float', 'double', 'timestamp', 'timestamptz', 'time', 'timetz', 'interval', 'int', 'integer', 'tinyint', 'smallint', 'mediumint', 'bigint', 'enum', 'set', 'vector', 'geometry', 'geography', 'datetime', 'text', 'blob']);
+const columnOf = (item) => {
+  const s = item.trim();
+  const w = s.match(new RegExp(`^${SQL_ID}`));
+  if (!w) return null;
+  if (/^["\x60[]/.test(w[0])) return w[0];
+  const lw = w[0].toLowerCase();
+  if (['constraint', 'primary', 'unique', 'foreign', 'check', 'exclude', 'like'].includes(lw)) return null;
+  if (lw === 'period' && /^period\s+for\b/i.test(s)) return null;
+  if (['key', 'index', 'fulltext', 'spatial'].includes(lw)) {
+    const rest = s.slice(w[0].length).trim();
+    if (rest.startsWith('(')) return null;
+    const nx = new RegExp(`^(${SQL_ID})\\s*(\\()?`).exec(rest);
+    if (nx && ['fulltext', 'spatial'].includes(lw) && /^(key|index)$/i.test(nx[1])) return null;
+    if (nx && nx[2] && !SIZED_TYPES.has(nx[1].toLowerCase())) return null;
+  }
+  return w[0];
+};
+const idsIn = (text) => new Set((text.match(new RegExp(SQL_ID, 'g')) ?? []).map(idPart));
+// What a view depends on: the tables and views named after FROM or JOIN (each item of a FROM list), the functions it
+// calls, and every name in it (to match a dropped column). A subquery's own FROM is found by the same search.
+const CLAUSE_WORDS = new Set(['where', 'group', 'order', 'having', 'limit', 'offset', 'union', 'intersect', 'except', 'window', 'join', 'on', 'using', 'left', 'right', 'inner', 'outer', 'full', 'cross', 'natural', 'lateral', 'as', 'select', 'with', 'returning', 'fetch', 'for', 'tablesample', 'only']);
+const viewDeps = (def) => {
+  const refs = new Set();
+  const nameAt = new RegExp(`^\\s*(?:only\\s+)?(${SQL_NAME})`, 'i');
+  const aliasAt = new RegExp(`^\\s*(?:as\\s+)?(${SQL_ID})`, 'i');
+  for (const m of def.matchAll(/\b(from|join)\b/gi)) {
+    let at = m.index + m[0].length;
+    for (;;) {
+      const nm = nameAt.exec(def.slice(at));
+      if (!nm || /^\s*\(/.test(def.slice(at + nm[0].length)) || CLAUSE_WORDS.has(nm[1].toLowerCase())) break;
+      refs.add(sqlKey(nm[1]));
+      at += nm[0].length;
+      if (m[1].toLowerCase() !== 'from') break;
+      const alias = aliasAt.exec(def.slice(at));
+      if (alias && !CLAUSE_WORDS.has(alias[1].toLowerCase())) at += alias[0].length;
+      const comma = /^\s*,/.exec(def.slice(at));
+      if (!comma) break;
+      at += comma[0].length;
+    }
+  }
+  const fns = new Set([...def.matchAll(new RegExp(String.raw`(${SQL_NAME})\s*\(`, 'g'))].map((x) => sqlKey(x[1])));
+  return { refs, fns, ids: idsIn(def) };
+};
+// The key an object gets from RENAME TO <name> (same schema) or SET SCHEMA <schema> (same name).
+const movedKey = (from, renameTo, setSchema) => {
+  if (renameTo) return schemaOf(from) + idPart(renameTo);
+  const s = idPart(setSchema);
+  return (DEFAULT_SCHEMAS.has(s) ? '' : `${s}.`) + baseOf(from);
+};
+const argCount = (list) => splitTop(list).filter((a) => a.trim() !== '' && !/^\s*out\s/i.test(a)).length;
+// The objects a DROP statement names, each with its argument list when one is written.
+const dropTargets = (list) => {
+  const out = [];
+  for (const m of list.matchAll(new RegExp(String.raw`(${SQL_NAME})\s*(${SQL_ARGS})?`, 'g'))) {
+    const k = sqlKey(m[1]);
+    if (!['if', 'exists', 'cascade', 'restrict', 'concurrently'].includes(k)) out.push([k, m[2]]);
+  }
+  return out;
+};
+const sqlState = () => ({ tables: new Map(), index: new Map(), view: new Map(), function: new Map(), trigger: new Map(), policy: new Map(), rls: new Set(), origin: new Map() });
+const SQL_KINDS = ['index', 'view', 'function', 'trigger', 'policy'];
+const TABLE_RE = String.raw`\bcreate\s+(?:or\s+replace\s+)?(?:(?:global|local)\s+)?(?:(temp|temporary)\s+)?(?:unlogged\s+)?table\s+(if\s+not\s+exists\s+)?(${SQL_NAME})\s*(\()?`;
+const INDEX_RE = String.raw`\bcreate\s+(?:unique\s+)?index\s+(?:concurrently\s+)?(if\s+not\s+exists\s+)?(${SQL_NAME})\s+on\s+(?:only\s+)?(${SQL_NAME})`;
+const VIEW_RE = String.raw`\bcreate\s+(or\s+replace\s+)?(?:temp(?:orary)?\s+)?(?:recursive\s+)?(?:materialized\s+)?view\s+(if\s+not\s+exists\s+)?(${SQL_NAME})`;
+const FUNCTION_RE = String.raw`\bcreate\s+(or\s+replace\s+)?(?:function|procedure)\s+(${SQL_NAME})\s*\(`;
+const ON_TABLE_RE = (word) => String.raw`\bcreate\s+(or\s+replace\s+)?(?:constraint\s+)?${word}\s+(${SQL_ID})\s+[^;]*?\bon\s+(${SQL_NAME})`;
+const OTHER_RE = String.raw`\bcreate\s+(type|domain|sequence|schema|extension)\s+(if\s+not\s+exists\s+)?(${SQL_NAME})`;
+// Reads one file into the state st. Returns its log: each create (kind, key, table, guarded = written to be safe to
+// run again, inDo, position, text) and each object a drop statement names, for the run-twice hints.
+const applySql = (st, raw, file) => {
+  const { text: t, doRanges } = cleanSql(raw);
+  const events = [];
+  const log = { creates: [], drops: [] };
+  const inDo = (at) => doRanges.some(([a, b]) => at >= a && at < b);
+  const on = (re, fn) => {
+    for (const m of t.matchAll(new RegExp(re, 'gi'))) events.push({ at: m.index, run: () => fn(m) });
+  };
+  const end = (from) => {
+    const e = t.indexOf(';', from);
+    return e < 0 ? t.length : e;
+  };
+  const mark = (kind, key) => {
+    if (!st.origin.has(`${kind}:${key}`)) st.origin.set(`${kind}:${key}`, file);
+  };
+  const created = (kind, key, at, text, guarded, table) => log.creates.push({ kind, key, table, guarded, at, inDo: inDo(at), text });
+  const dropped = (kind, key, at) => log.drops.push({ kind, key, at });
+  // under CASCADE, the views that read a dropped table or view (or call a dropped function) go with it, and so do the
+  // views that read those
+  const cascade = (name, isFunction = false) => {
+    for (const [k, v] of [...st.view]) {
+      if (st.view.has(k) && k !== name && (isFunction ? v.fns : v.refs).has(name)) {
+        st.view.delete(k);
+        cascade(k);
+      }
+    }
+  };
+  const dropTable = (n, withCascade) => {
+    st.tables.delete(n);
+    st.rls.delete(n);
+    for (const [k, v] of [...st.index]) if (v.table === n) st.index.delete(k);
+    for (const kind of ['trigger', 'policy']) for (const k of [...st[kind].keys()]) if (k.startsWith(`${n}${PAIR}`)) st[kind].delete(k);
+    if (withCascade) cascade(n);
+  };
+  const renameTable = (from, to) => {
+    if (st.tables.has(from)) {
+      const cols = st.tables.get(from);
+      st.tables.set(to, cols);
+      st.tables.delete(from);
+      for (const c of cols) if (st.origin.has(`column:${from}.${c}`)) mark('column', `${to}.${c}`);
+    }
+    if (st.rls.delete(from)) st.rls.add(to);
+    for (const v of st.index.values()) if (v.table === from) v.table = to;
+    if (schemaOf(from) !== schemaOf(to)) {
+      // an index lives in its table's schema and moves with it
+      for (const [k, v] of [...st.index]) {
+        const nk = schemaOf(to) + baseOf(k);
+        if (v.table === to && nk !== k) {
+          st.index.delete(k);
+          st.index.set(nk, v);
+          mark('index', nk);
+        }
+      }
+    }
+    for (const kind of ['trigger', 'policy']) {
+      for (const [k, v] of [...st[kind]]) {
+        if (k.startsWith(`${from}${PAIR}`)) {
+          st[kind].delete(k);
+          st[kind].set(`${to}${PAIR}${k.slice(from.length + 1)}`, v);
+        }
+      }
+    }
+    for (const v of st.view.values()) if (v.refs.delete(from)) v.refs.add(to);
+    mark('table', to);
+  };
+  const dropSchema = (s) => {
+    const inS = (key) => (DEFAULT_SCHEMAS.has(s) ? !key.includes('.') : key.startsWith(`${s}.`));
+    for (const k of [...st.tables.keys()]) if (inS(k)) dropTable(k, true);
+    for (const kind of ['index', 'view']) for (const k of [...st[kind].keys()]) if (inS(k)) st[kind].delete(k);
+    for (const k of [...st.function.keys()]) if (inS(fnName(k))) st.function.delete(k);
+  };
+  on(TABLE_RE, (m) => {
+    if (m[1]) return; // a temporary table is not part of the schema
+    const key = sqlKey(m[3]);
+    created('table', key, m.index, m[0], Boolean(m[2]));
+    if (m[2] && st.tables.has(key)) return; // IF NOT EXISTS on an existing table changes nothing
+    const cols = new Set();
+    if (m[4]) {
+      for (const item of splitTop(parenBody(t, m.index + m[0].length - 1))) {
+        const c = columnOf(item);
+        if (c) {
+          cols.add(idPart(c));
+          mark('column', `${key}.${idPart(c)}`);
+        }
+      }
+    }
+    st.tables.set(key, cols);
+    mark('table', key);
+  });
+  on(String.raw`\bdrop\s+table\s+(?:if\s+exists\s+)?([^;]+)`, (m) => {
+    const withCascade = /\bcascade\b/i.test(m[1]);
+    for (const [n] of dropTargets(m[1])) {
+      dropTable(n, withCascade);
+      dropped('table', n, m.index);
+    }
+  });
+  on(String.raw`\balter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(${SQL_NAME})\s+([^;]*)`, (m) => {
+    const key = sqlKey(m[1]);
+    const acts = m[2].trim();
+    const ren = new RegExp(String.raw`^rename\s+to\s+(${SQL_NAME})`, 'i').exec(acts);
+    if (ren) {
+      const raw = ren[1];
+      const to = new RegExp(`^${SQL_ID}$`).test(raw.trim()) ? schemaOf(key) + idPart(raw.trim()) : sqlKey(raw);
+      if (to !== key) renameTable(key, to);
+      return;
+    }
+    const setSchema = new RegExp(String.raw`^set\s+schema\s+(${SQL_ID})`, 'i').exec(acts);
+    if (setSchema) {
+      const s = idPart(setSchema[1]);
+      const to = (DEFAULT_SCHEMAS.has(s) ? '' : `${s}.`) + baseOf(key);
+      if (to !== key) renameTable(key, to);
+      return;
+    }
+    if (/\benable\s+row\s+level\s+security\b/i.test(acts)) {
+      st.rls.add(key);
+      mark('rls', key);
+    }
+    if (/\bdisable\s+row\s+level\s+security\b/i.test(acts)) st.rls.delete(key);
+    const cols = st.tables.get(key);
+    for (const part of splitTop(acts)) {
+      const p = part.trim();
+      const add = /^add\s+(column\s+)?(if\s+not\s+exists\s+)?([\s\S]*)$/i.exec(p);
+      if (add) {
+        const c = add[1] ? (add[3].match(new RegExp(`^${SQL_ID}`)) ?? [])[0] : columnOf(add[3]);
+        if (c) {
+          const ck = idPart(c);
+          created('column', `${key}.${ck}`, m.index, `ALTER TABLE ${showName(key)} ADD COLUMN ${showPart(ck)}`, Boolean(add[2]), key);
+          if (cols) {
+            cols.add(ck);
+            mark('column', `${key}.${ck}`);
+          }
+          continue;
+        }
+        const con = new RegExp(String.raw`^add\s+constraint\s+(${SQL_ID})`, 'i').exec(p);
+        if (con) created('constraint', `${key}${PAIR}${idPart(con[1])}`, m.index, `ALTER TABLE ${showName(key)} ADD CONSTRAINT ${showPart(idPart(con[1]))}`, false, key);
+        continue;
+      }
+      const drop = new RegExp(String.raw`^drop\s+(column\s+)?(?:if\s+exists\s+)?(${SQL_ID})`, 'i').exec(p);
+      if (drop) {
+        if (!drop[1] && !/^["\x60[]/.test(drop[2]) && /^(constraint|index|key|primary|foreign|check|partition|period|system|default|not|identity|expression)$/i.test(drop[2])) {
+          const dc = new RegExp(String.raw`^drop\s+constraint\s+(?:if\s+exists\s+)?(${SQL_ID})`, 'i').exec(p);
+          if (dc) dropped('constraint', `${key}${PAIR}${idPart(dc[1])}`, m.index);
+          continue;
+        }
+        const c = idPart(drop[2]);
+        if (cols) cols.delete(c);
+        for (const [k, v] of [...st.index]) if (v.table === key && v.ids.has(c)) st.index.delete(k);
+        if (/\bcascade\b/i.test(p)) {
+          for (const [k, v] of [...st.view]) {
+            if (st.view.has(k) && v.refs.has(key) && v.ids.has(c)) {
+              st.view.delete(k);
+              cascade(k);
+            }
+          }
+        }
+        continue;
+      }
+      if (/^rename\s+(constraint|index|key)\b/i.test(p)) continue;
+      const rn = new RegExp(String.raw`^rename\s+(?:column\s+)?(${SQL_ID})\s+to\s+(${SQL_ID})`, 'i').exec(p) ?? new RegExp(String.raw`^change\s+(?:column\s+)?(${SQL_ID})\s+(${SQL_ID})`, 'i').exec(p);
+      if (rn) {
+        const [from, to] = [idPart(rn[1]), idPart(rn[2])];
+        if (cols && cols.delete(from)) {
+          cols.add(to);
+          mark('column', `${key}.${to}`);
+        }
+        for (const v of st.index.values()) if (v.table === key && v.ids.delete(from)) v.ids.add(to);
+      }
+    }
+  });
+  on(INDEX_RE, (m) => {
+    const table = sqlKey(m[3]);
+    const k = schemaOf(table) + baseOf(sqlKey(m[2]));
+    const from = m.index + m[0].length;
+    st.index.set(k, { table, ids: idsIn(t.slice(from, end(from))) });
+    mark('index', k);
+    created('index', k, m.index, m[0], Boolean(m[1]), table);
+  });
+  on(String.raw`\bdrop\s+index\s+(?:concurrently\s+)?(?:if\s+exists\s+)?([^;]+)`, (m) => {
+    for (const [n] of dropTargets(m[1].split(/\s+on\s+/i)[0])) {
+      st.index.delete(n);
+      dropped('index', n, m.index);
+    }
+  });
+  on(String.raw`\balter\s+index\s+(?:if\s+exists\s+)?(${SQL_NAME})\s+rename\s+to\s+(${SQL_ID})`, (m) => {
+    const from = sqlKey(m[1]);
+    const to = schemaOf(from) + idPart(m[2]);
+    if (from !== to && st.index.has(from)) {
+      st.index.set(to, st.index.get(from));
+      st.index.delete(from);
+      mark('index', to);
+    }
+  });
+  on(VIEW_RE, (m) => {
+    const k = sqlKey(m[3]);
+    const from = m.index + m[0].length;
+    st.view.set(k, viewDeps(t.slice(from, end(from))));
+    mark('view', k);
+    created('view', k, m.index, m[0], Boolean(m[1] || m[2]));
+  });
+  on(String.raw`\bdrop\s+(?:materialized\s+)?view\s+(?:if\s+exists\s+)?([^;]+)`, (m) => {
+    const withCascade = /\bcascade\b/i.test(m[1]);
+    for (const [n] of dropTargets(m[1])) {
+      st.view.delete(n);
+      dropped('view', n, m.index);
+      if (withCascade) cascade(n);
+    }
+  });
+  on(String.raw`\balter\s+(?:materialized\s+)?view\s+(?:if\s+exists\s+)?(${SQL_NAME})\s+(?:rename\s+to\s+(${SQL_ID})|set\s+schema\s+(${SQL_ID}))`, (m) => {
+    const from = sqlKey(m[1]);
+    const to = movedKey(from, m[2], m[3]);
+    if (from !== to && st.view.has(from)) {
+      st.view.set(to, st.view.get(from));
+      st.view.delete(from);
+      for (const v of st.view.values()) if (v.refs.delete(from)) v.refs.add(to);
+      mark('view', to);
+    }
+  });
+  on(FUNCTION_RE, (m) => {
+    const k = `${sqlKey(m[2])}/${argCount(parenBody(t, m.index + m[0].length - 1))}`;
+    st.function.set(k, true);
+    mark('function', k);
+    created('function', k, m.index, m[0], Boolean(m[1]));
+  });
+  on(String.raw`\bdrop\s+(?:function|procedure|routine)\s+(?:if\s+exists\s+)?([^;]+)`, (m) => {
+    const withCascade = /\bcascade\b/i.test(m[1]);
+    for (const [n, args] of dropTargets(m[1])) {
+      const key = args === undefined ? `${n}/*` : `${n}/${argCount(args.slice(1, -1))}`;
+      for (const k of [...st.function.keys()]) if (k === key || (args === undefined && fnName(k) === n)) st.function.delete(k);
+      dropped('function', key, m.index);
+      if (withCascade) {
+        for (const [k, v] of [...st.trigger]) if (v.fn === n) st.trigger.delete(k);
+        cascade(n, true);
+      }
+    }
+  });
+  on(String.raw`\balter\s+(?:function|procedure|routine)\s+(${SQL_NAME})\s*(${SQL_ARGS})?\s+(?:rename\s+to\s+(${SQL_ID})|set\s+schema\s+(${SQL_ID}))`, (m) => {
+    const from = sqlKey(m[1]);
+    const to = movedKey(from, m[3], m[4]);
+    const which = m[2] ? [`${from}/${argCount(m[2].slice(1, -1))}`] : [...st.function.keys()].filter((k) => fnName(k) === from);
+    for (const k of which) {
+      if (from !== to && st.function.delete(k)) {
+        const nk = `${to}/${k.slice(k.lastIndexOf('/') + 1)}`;
+        st.function.set(nk, true);
+        mark('function', nk);
+      }
+    }
+    if (from !== to) {
+      for (const v of st.trigger.values()) if (v.fn === from) v.fn = to;
+      for (const v of st.view.values()) if (v.fns.delete(from)) v.fns.add(to);
+    }
+  });
+  // triggers and policies are named per table
+  for (const word of ['trigger', 'policy']) {
+    on(ON_TABLE_RE(word), (m) => {
+      const table = sqlKey(m[3]);
+      const k = `${table}${PAIR}${idPart(m[2])}`;
+      const from = m.index + m[0].length;
+      const fn = word === 'trigger' ? new RegExp(String.raw`\bexecute\s+(?:function|procedure)\s+(${SQL_NAME})`, 'i').exec(t.slice(from, end(from))) : null;
+      st[word].set(k, { fn: fn ? sqlKey(fn[1]) : null });
+      mark(word, k);
+      created(word, k, m.index, m[0], Boolean(m[1]), table);
+    });
+    on(String.raw`\bdrop\s+${word}\s+(?:if\s+exists\s+)?(${SQL_ID})\s+on\s+(${SQL_NAME})`, (m) => {
+      const k = `${sqlKey(m[2])}${PAIR}${idPart(m[1])}`;
+      st[word].delete(k);
+      dropped(word, k, m.index);
+    });
+    on(String.raw`\balter\s+${word}\s+(${SQL_ID})\s+on\s+(${SQL_NAME})\s+rename\s+to\s+(${SQL_ID})`, (m) => {
+      const table = sqlKey(m[2]);
+      const from = `${table}${PAIR}${idPart(m[1])}`;
+      const to = `${table}${PAIR}${idPart(m[3])}`;
+      if (from !== to && st[word].has(from)) {
+        st[word].set(to, st[word].get(from));
+        st[word].delete(from);
+        mark(word, to);
+      }
+    });
+  }
+  // types, domains, sequences, schemas and extensions: followed only for the run-twice hints
+  on(OTHER_RE, (m) => created(m[1].toLowerCase(), sqlKey(m[3]), m.index, m[0], Boolean(m[2])));
+  on(String.raw`\bdrop\s+(type|domain|sequence|schema|extension)\s+(?:if\s+exists\s+)?([^;]+)`, (m) => {
+    const kind = m[1].toLowerCase();
+    for (const [n] of dropTargets(m[2])) {
+      dropped(kind, n, m.index);
+      if (kind === 'schema' && /\bcascade\b/i.test(m[2])) dropSchema(n);
+    }
+  });
+  events.sort((a, b) => a.at - b.at);
+  for (const e of events) e.run();
+  return log;
+};
+// The database settings in .claude/settings.json ("env"), read as a file so the check works in CI too.
+const dbSettings = (ctx) => {
+  if (!ctx.exists('.claude/settings.json')) return {};
+  try {
+    return JSON.parse(ctx.read('.claude/settings.json').replace(/^﻿/, '')).env ?? {};
+  } catch (e) {
+    return { error: { level: 'FAIL', message: `.claude/settings.json is not valid JSON: ${e.message}` } };
+  }
+};
+const unsetSetting = (v) => typeof v !== 'string' || v.trim() === '' || /\{\{[A-Z][A-Z0-9_]*\}\}/.test(v);
+const isNone = (v) => typeof v === 'string' && v.trim().toLowerCase() === 'none';
+// The migrations and the setup script, each read to its final state once per run (two checks use them). Undo files
+// are not migrations: they are neither read nor counted.
+const dbSchemaCache = new WeakMap();
+const dbSchema = (ctx, mig, setup) => {
+  if (dbSchemaCache.has(ctx)) return dbSchemaCache.get(ctx);
+  const files = !isNone(mig) && ctx.exists(mig)
+    ? ctx.walk(mig, (r) => r.toLowerCase().endsWith('.sql') && !UNDO_FILE.test(r)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+    : [];
+  const migState = sqlState();
+  for (const f of files) applySql(migState, doPart(ctx.read(`${mig}/${f}`)), f);
+  const hasSetup = !isNone(setup) && ctx.exists(setup);
+  const setupRaw = hasSetup ? ctx.read(setup) : '';
+  const setupState = sqlState();
+  const setupLog = hasSetup ? applySql(setupState, setupRaw, setup) : { creates: [], drops: [] };
+  const result = { files, migState, hasSetup, setupRaw, setupState, setupLog };
+  dbSchemaCache.set(ctx, result);
+  return result;
+};
+// Create statements that fail when the setup script runs a second time: the object is still there at the end of the
+// first run (finalState) and no statement before it drops it (or its table). Statements inside a DO block are left
+// out: such blocks normally test before they create.
+const idempotencyHints = (log, finalState) => {
+  const droppedBefore = (kind, key, at) => log.drops.some((d) => d.at < at && d.kind === kind && (d.key === key || (kind === 'function' && d.key === `${fnName(key)}/*`)));
+  const present = (c) => {
+    if (c.kind === 'table') return finalState.tables.has(c.key);
+    if (c.kind === 'column') return finalState.tables.get(c.table)?.has(c.key.slice(c.table.length + 1)) ?? false;
+    if (SQL_KINDS.includes(c.kind)) return finalState[c.kind].has(c.key);
+    return true; // a constraint, type, domain, sequence, schema or extension is not followed to the end: assume kept
+  };
+  const out = [];
+  for (const c of log.creates) {
+    if (c.guarded || c.inDo || !present(c)) continue;
+    if (droppedBefore(c.kind, c.key, c.at) || (c.table !== undefined && droppedBefore('table', c.table, c.at))) continue;
+    out.push(c.text.replace(/\s+/g, ' ').trim().slice(0, 60));
+  }
+  return out;
+};
+
+export const CHECKS = [
+  {
+    name: 'plan-lint',
+    description: 'plan files follow the plan format',
+    run: (ctx) => {
+      if (!ctx.exists('docs/plans')) return [{ level: 'WARN', message: 'docs/plans does not exist' }];
+      const { findings } = lintPlans(ctx.root);
+      return findings.map((f) => ({ level: f.level, message: `${f.file}: ${f.message}` }));
+    },
+  },
+  {
+    name: 'authority-json',
+    description: 'every docs/authority/**/*.json parses',
+    run: (ctx) => {
+      if (!ctx.exists('docs/authority')) return [{ level: 'FAIL', message: 'docs/authority does not exist' }];
+      const out = [];
+      for (const rel of ctx.walk('docs/authority', (r) => r.endsWith('.json'))) {
+        try {
+          JSON.parse(ctx.read(`docs/authority/${rel}`).replace(/^﻿/, ''));
+        } catch (e) {
+          out.push({ level: 'FAIL', message: `docs/authority/${rel} is not valid JSON: ${e.message}` });
+        }
+      }
+      return out;
+    },
+  },
+  {
+    name: 'invariants',
+    description: 'cited invariant ids exist; active invariants are enforced where the registry says',
+    run: (ctx) => {
+      const regRel = 'docs/authority/invariant_registry.json';
+      if (!ctx.exists(regRel)) return [{ level: 'FAIL', message: `${regRel} is missing` }];
+      let reg;
+      try {
+        reg = JSON.parse(ctx.read(regRel).replace(/^﻿/, ''));
+      } catch (e) {
+        return [{ level: 'FAIL', message: `${regRel} is not valid JSON: ${e.message}` }];
+      }
+      const list = Array.isArray(reg) ? reg : reg.invariants;
+      if (!Array.isArray(list)) return [{ level: 'FAIL', message: `${regRel} has no "invariants" array` }];
+      const out = [];
+      const ids = new Set();
+      for (const inv of list) {
+        if (!inv || typeof inv.id !== 'string' || !inv.id) {
+          out.push({ level: 'FAIL', message: `${regRel}: an entry has no string "id"` });
+          continue;
+        }
+        if (ids.has(inv.id)) out.push({ level: 'FAIL', message: `${regRel}: duplicate id ${inv.id}` });
+        ids.add(inv.id);
+      }
+      // (1) citations in source comments
+      const files = ctx.walk('.', (r, name) => CODE_EXT.has(path.extname(name)) && !NON_SOURCE_TOP.has(r.split('/')[0]));
+      const citeRe = /\(invariant(?:_registry)?:\s*([A-Za-z0-9][A-Za-z0-9_.-]*)\s*\)/g;
+      for (const rel of files) {
+        let text;
+        try {
+          text = ctx.read(rel);
+        } catch {
+          continue;
+        }
+        for (const m of text.matchAll(citeRe)) {
+          if (!ids.has(m[1])) {
+            const line = text.slice(0, m.index).split('\n').length;
+            out.push({ level: 'FAIL', message: `${rel}:${line} cites invariant ${m[1]}, which is not in ${regRel}` });
+          }
+        }
+      }
+      // (2) enforcement surfaces of active invariants
+      for (const inv of list) {
+        if (!inv || inv.status !== 'active' || inv._example === true || inv.example === true) continue;
+        const surfaces = Array.isArray(inv.enforcement_surfaces) ? inv.enforcement_surfaces : [];
+        if (surfaces.length === 0) {
+          out.push({ level: 'FAIL', message: `${inv.id} is active but has no enforcement_surfaces` });
+          continue;
+        }
+        const broken = [];
+        let ok = 0;
+        for (const s of surfaces) {
+          if (!s || typeof s.file !== 'string' || typeof s.match !== 'string' || !s.match) {
+            broken.push(`a surface lacks "file" or "match"`);
+          } else if (!ctx.exists(s.file)) broken.push(`${s.file} does not exist`);
+          else if (!ctx.read(s.file).includes(s.match)) broken.push(`${s.file} no longer contains "${s.match.slice(0, 60)}"`);
+          else ok += 1;
+        }
+        const tests = Array.isArray(inv.tests) ? inv.tests.filter((t) => typeof t === 'string' && t.trim()) : [];
+        if (tests.length === 0) out.push({ level: 'FAIL', message: `${inv.id} is active but lists no test` });
+        for (const t of tests) {
+          const file = t.split('#')[0].trim();
+          if (file && !ctx.exists(file)) out.push({ level: 'WARN', message: `${inv.id}: test file ${file} does not exist` });
+        }
+        if (ok === 0) out.push({ level: 'FAIL', message: `${inv.id} is active but none of its enforcement surfaces holds: ${broken.join('; ')}` });
+        else if (broken.length > 0) out.push({ level: 'WARN', message: `${inv.id}: ${broken.length} of ${surfaces.length} enforcement surface(s) broken: ${broken.join('; ')}` });
+      }
+      return out;
+    },
+  },
+  {
+    name: 'registry-signoff',
+    description: 'registry JSON files carry version and sign-off fields; no example entry after sign-off',
+    run: (ctx) => {
+      if (!ctx.exists('docs/authority')) return [];
+      const out = [];
+      for (const rel of ctx.walk('docs/authority', (r) => r.endsWith('.json'))) {
+        const file = `docs/authority/${rel}`;
+        let doc;
+        try {
+          doc = JSON.parse(ctx.read(file).replace(/^\uFEFF/, ''));
+        } catch {
+          continue; // reported by authority-json
+        }
+        if (!doc || typeof doc !== 'object' || Array.isArray(doc)) continue;
+        for (const k of ['registry_version', 'status', 'approved_by', 'approved_on']) {
+          if (typeof doc[k] !== 'string' || !doc[k].trim()) out.push({ level: 'FAIL', message: `${file} lacks top-level "${k}"` });
+        }
+        if (typeof doc.status === 'string' && !['draft', 'signed_off'].includes(doc.status)) {
+          out.push({ level: 'FAIL', message: `${file}: status must be "draft" or "signed_off", got "${doc.status}"` });
+        }
+        const examples = [];
+        for (const [key, val] of Object.entries(doc)) {
+          if (!Array.isArray(val)) continue;
+          for (const e of val) if (e && typeof e === 'object' && (e._example === true || e.example === true)) examples.push(`${key}: ${e.id ?? e.name ?? e.code ?? '?'}`);
+        }
+        const exampleValues = [];
+        const visit = (v, at) => {
+          if (typeof v === 'string') {
+            if (/\bEXAMPLE\b/.test(v)) exampleValues.push(at || '(root)');
+          } else if (Array.isArray(v)) v.forEach((x, i) => visit(x, `${at}[${i}]`));
+          else if (v && typeof v === 'object') {
+            if (v._example === true || v.example === true) return; // reported as an _example entry
+            for (const [k, x] of Object.entries(v)) if (!k.startsWith('_')) visit(x, at ? `${at}.${k}` : k);
+          }
+        };
+        visit(doc, '');
+        if (exampleValues.length > 0) {
+          out.push({
+            level: doc.status === 'signed_off' ? 'FAIL' : 'WARN',
+            message: `${file} is ${doc.status} and still has ${exampleValues.length} value(s) containing EXAMPLE (${exampleValues.slice(0, 8).join(', ')}${exampleValues.length > 8 ? ', ...' : ''}); replace them with the project's own text${doc.status === 'signed_off' ? ' (a signed-off registry must hold none)' : ' before sign-off'}`,
+          });
+        }
+        if (examples.length > 0) {
+          out.push({
+            level: doc.status === 'signed_off' ? 'FAIL' : 'WARN',
+            message: `${file} is ${doc.status} and still holds ${examples.length} _example entr${examples.length === 1 ? 'y' : 'ies'} (${examples.join(', ')}); delete them${doc.status === 'signed_off' ? ' (a signed-off registry must hold none)' : ' before sign-off'}`,
+          });
+        }
+      }
+      return out;
+    },
+  },
+  {
+    name: 'placeholders',
+    description: 'no {{PLACEHOLDER}} left in CLAUDE.md, .claude/, .github/, docs/ (not docs/templates/); no <!-- FILL / <!-- OPTIONAL. FILL / <!-- SETUP: left',
+    run: (ctx) => {
+      const targets = [];
+      if (ctx.exists('CLAUDE.md')) targets.push('CLAUDE.md');
+      const textFile = /\.(md|json|ya?ml|txt|toml)$/;
+      const excluded = (rel) =>
+        rel.split('/').includes('engineering_template') ||
+        rel.startsWith('docs/templates/') ||
+        rel.startsWith('docs/gate-reports/authority-setup/');
+      for (const dir of ['.claude', '.github', 'docs']) {
+        for (const rel of ctx.walk(dir, (r) => textFile.test(r))) {
+          const full = `${dir}/${rel}`;
+          if (!excluded(full)) targets.push(full);
+        }
+      }
+      const level = ctx.strict ? 'FAIL' : 'WARN';
+      const out = [];
+      for (const rel of targets) {
+        // {{PLACEHOLDER}} itself is the name used when documenting the convention; it is not a real token.
+        const hits = [...ctx.read(rel).matchAll(TOKEN_RE)].map((m) => m[0]).filter((t) => t !== '{{PLACEHOLDER}}');
+        if (hits.length > 0) {
+          const distinct = [...new Set(hits)];
+          out.push({ level, message: `${rel} still has ${hits.length} placeholder(s): ${distinct.slice(0, 6).join(' ')}${distinct.length > 6 ? ' ...' : ''}` });
+        }
+      }
+      for (const rel of ctx.walk('docs/authority', (r) => r.endsWith('.md'))) {
+        const n = [...ctx.read(`docs/authority/${rel}`).matchAll(/<!--\s*(?:OPTIONAL\.\s*)?FILL\b/g)].length;
+        if (n > 0) out.push({ level, message: `docs/authority/${rel} still has ${n} unfilled section(s) (<!-- FILL ... or <!-- OPTIONAL. FILL ...): write each one; an optional one may instead say "Not applicable — <reason>"` });
+      }
+      if (ctx.exists('CLAUDE.md')) {
+        const n = [...ctx.read('CLAUDE.md').matchAll(/<!--\s*SETUP:/g)].length;
+        if (n > 0) out.push({ level, message: `CLAUDE.md still has ${n} setup block(s) (<!-- SETUP: ...)` });
+      }
+      return out;
+    },
+  },
+  {
+    name: 'ci-gate',
+    description: 'every CI job is required by the CI gate, which reads its result; no setup placeholder step left',
+    run: (ctx) => {
+      const rel = '.github/workflows/ci.yml';
+      if (!ctx.exists(rel)) return [{ level: 'WARN', message: `${rel} does not exist: until CI exists the orchestrator runs every gate itself` }];
+      const lines = ctx.read(rel).replace(/\r\n/g, '\n').split('\n');
+      const start = lines.findIndex((l) => /^jobs:\s*(#.*)?$/.test(l));
+      if (start < 0) return [{ level: 'FAIL', message: `${rel} has no top-level "jobs:"` }];
+      const indentOf = (l) => l.length - l.trimStart().length;
+      const meaningful = (l) => l.trim() !== '' && !l.trim().startsWith('#');
+      let end = lines.length;
+      for (let i = start + 1; i < lines.length; i++) {
+        if (meaningful(lines[i]) && indentOf(lines[i]) === 0) {
+          end = i;
+          break;
+        }
+      }
+      const first = lines.slice(start + 1, end).find(meaningful);
+      if (!first) return [{ level: 'FAIL', message: `${rel} defines no jobs` }];
+      const jobIndent = indentOf(first);
+      const jobs = [];
+      for (let i = start + 1; i < end; i++) {
+        const l = lines[i];
+        if (!meaningful(l) || indentOf(l) !== jobIndent) continue;
+        const m = /^\s*(['"]?)([A-Za-z_][\w-]*)\1\s*:\s*(#.*)?$/.exec(l);
+        if (!m) continue;
+        if (jobs.length > 0) jobs[jobs.length - 1].to = i;
+        jobs.push({ id: m[2], from: i + 1, to: end });
+      }
+      // a job's own keys sit one level in from the job id
+      const keys = (j) => {
+        const body = lines.slice(j.from, j.to);
+        const k = body.find(meaningful);
+        return { body, keyIndent: k ? indentOf(k) : jobIndent + 2 };
+      };
+      const keyLine = (j, name) => {
+        const { body, keyIndent } = keys(j);
+        const at = body.findIndex((l) => indentOf(l) === keyIndent && new RegExp(`^\\s*${name}\\s*:`).test(l));
+        return at < 0 ? null : { at, body, keyIndent };
+      };
+      const valueOf = (l) => l.replace(/^\s*[\w-]+\s*:\s*/, '').replace(/\s+#.*$/, '').trim().replace(/^['"]|['"]$/g, '');
+      const gate = jobs.find((j) => {
+        const n = keyLine(j, 'name');
+        return n && valueOf(n.body[n.at]) === 'CI gate';
+      });
+      if (!gate) return [{ level: 'FAIL', message: `${rel} has no job named "CI gate" (the check branch protection requires)` }];
+      const out = [];
+      const ifLine = keyLine(gate, 'if');
+      if (!ifLine || !/^(\$\{\{\s*)?always\(\)(\s*\}\})?$/.test(valueOf(ifLine.body[ifLine.at]))) {
+        out.push({ level: 'FAIL', message: 'the CI gate job lacks "if: always()": it would be skipped when a job fails, and a skipped required check counts as passed' });
+      }
+      const needs = [];
+      const nl = keyLine(gate, 'needs');
+      if (nl) {
+        let v = valueOf(nl.body[nl.at]);
+        // a flow list may run over several lines: needs: [\n  a,\n  b ]
+        for (let i = nl.at + 1; v.startsWith('[') && !v.includes(']') && i < nl.body.length; i++) v += ` ${nl.body[i].replace(/\s+#.*$/, '').trim()}`;
+        if (v.startsWith('[')) needs.push(...v.replace(/^\[|\].*$/g, '').split(',').map((x) => x.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean));
+        else if (v) needs.push(v);
+        else {
+          for (const l of nl.body.slice(nl.at + 1)) {
+            if (!meaningful(l)) continue;
+            const m = /^\s*-\s*['"]?([A-Za-z_][\w-]*)['"]?\s*(#.*)?$/.exec(l);
+            if (!m || indentOf(l) <= nl.keyIndent) break;
+            needs.push(m[1]);
+          }
+        }
+      }
+      for (const j of jobs) {
+        if (j !== gate && !needs.includes(j.id)) {
+          out.push({ level: 'FAIL', message: `job "${j.id}" is not in the CI gate's needs: its failure would not block a merge (every test lane runs under the gate)` });
+        }
+      }
+      // The gate must TEST each result, not only name it: a reference in a comment, in an echo, or in an env variable
+      // that nothing but an echo reads does not block a merge.
+      const code = lines.slice(gate.from, gate.to).map((l) => (l.trim().startsWith('#') ? '' : l.replace(/(^|\s)#.*$/, '$1')));
+      // a line that tests something: not an echo / printf, and not a step's name
+      const tests = (l) => !/^\s*(?:-\s*)?(?:(?:run\s*:\s*)?(?:echo|printf)\b|name\s*:)/.test(l);
+      // an env line that only stores a result: NAME: ${{ needs.<job>.result }}, quoted or not
+      const ENV_LINE = /^\s*([A-Za-z_]\w*)\s*:\s*(['"]?)\$\{\{\s*needs\.[\w-]+\.result\s*\}\}\2\s*$/;
+      const grouped = code.some((l) => /needs\.\*\.result/.test(l));
+      for (const n of needs) {
+        if (!jobs.some((j) => j.id === n)) {
+          out.push({ level: 'FAIL', message: `the CI gate needs "${n}", which is not a job in ${rel}` });
+          continue;
+        }
+        const ref = new RegExp(String.raw`needs\.${reEsc(n)}\.result\b`);
+        const refLines = code.filter((l) => ref.test(l));
+        if (refLines.length === 0) {
+          out.push({
+            level: 'FAIL',
+            message: grouped
+              ? `the CI gate tests needs.*.result as a group but not needs.${n}.result by name: give each needed job its own env line and require_success line, so a skipped or cancelled run of it cannot pass`
+              : `the CI gate needs "${n}" but never reads needs.${n}.result: a skipped or cancelled run of it would pass`,
+          });
+          continue;
+        }
+        const envNames = refLines.map((l) => ENV_LINE.exec(l)?.[1]).filter(Boolean);
+        const direct = refLines.some((l) => !ENV_LINE.test(l) && tests(l));
+        const viaEnv = envNames.some((v) => code.some((l) => new RegExp(String.raw`\$\{?${v}\b`).test(l) && tests(l) && !new RegExp(String.raw`^\s*${v}\s*:`).test(l)));
+        if (!direct && !viaEnv) {
+          out.push({ level: 'FAIL', message: `the CI gate reads needs.${n}.result but never tests it (only a comment, an echo or an unused variable names it): a failed run of it would pass; add its require_success line` });
+        }
+      }
+      // A greenfield project's placeholder steps (AI_SETUP_GUIDE phase 5 step 7) are plan 001's to replace: a warning
+      // while no plan is DONE, a failure once one is (plan 001 cannot close with one left).
+      const placeholder = jobs.filter((j) => j !== gate && /plan 001 adds it|\bno (build|type check|tests?|lint|integration tests?) yet\b/i.test(lines.slice(j.from, j.to).join('\n')));
+      if (placeholder.length > 0) {
+        const done = (ctx.exists('docs/plans') ? ctx.walk('docs/plans', (r) => /^\d{3}_[^/]+\.md$/.test(r)) : []).filter((f) => {
+          const head = stripHtmlComments(ctx.read(`docs/plans/${f}`)).split(/\n## /)[0];
+          return /^\s*(?:[-*]\s+)?\*\*Status(?::\*\*|\*\*:)\s*`?DONE\b/im.test(head);
+        });
+        for (const j of placeholder) {
+          if (done.length > 0) out.push({ level: 'FAIL', message: `job "${j.id}" still runs a setup placeholder step ("… yet — plan 001 adds it") although docs/plans/${done[0]} is DONE: replace it with the real command` });
+          else out.push({ level: 'WARN', message: `job "${j.id}" still runs a setup placeholder step ("… yet — plan 001 adds it"): plan 001 replaces it with the real command before it is DONE` });
+        }
+      }
+      // Another workflow that a pull request starts: read from its "on:" triggers, not from any mention of the word.
+      const runsOnPullRequests = (text) => {
+        const ls = text.replace(/\r\n/g, '\n').split('\n');
+        const at = ls.findIndex((l) => /^['"]?on['"]?\s*:/.test(l));
+        if (at < 0) return false;
+        const isPR = (s) => /(?:^|[\s,[{-])['"]?pull_request(?:_target)?['"]?\s*(?:$|[\s,\]}:])/.test(s);
+        const inline = ls[at].replace(/^['"]?on['"]?\s*:\s*/, '').replace(/\s+#.*$/, '');
+        if (inline.trim()) return isPR(inline);
+        let childIndent = -1;
+        for (const l of ls.slice(at + 1)) {
+          if (!meaningful(l)) continue;
+          if (indentOf(l) === 0) break;
+          if (childIndent < 0) childIndent = indentOf(l);
+          if (indentOf(l) === childIndent && isPR(l.replace(/\s+#.*$/, ''))) return true;
+        }
+        return false;
+      };
+      for (const w of ctx.walk('.github/workflows', (r) => /\.ya?ml$/.test(r))) {
+        if (w === 'ci.yml') continue;
+        if (runsOnPullRequests(ctx.read(`.github/workflows/${w}`))) {
+          out.push({ level: 'WARN', message: `.github/workflows/${w} runs on pull requests outside the CI gate: a test lane there does not block a merge; move its jobs into ci.yml under the gate` });
+        }
+      }
+      return out;
+    },
+  },
+  {
+    name: 'db-setup-mirror',
+    description: 'the consolidated database setup script mirrors every migration and states how many it mirrors',
+    run: (ctx) => {
+      const env = dbSettings(ctx);
+      if (env.error) return [env.error];
+      const mig = env.ENG_DB_MIGRATIONS_DIR;
+      const setup = env.ENG_DB_SETUP_SCRIPT;
+      if (unsetSetting(mig) || unsetSetting(setup)) {
+        return [{ level: ctx.strict ? 'FAIL' : 'WARN', message: 'set ENG_DB_MIGRATIONS_DIR and ENG_DB_SETUP_SCRIPT in .claude/settings.json ("env"): the two paths, or "none" for a project with no SQL database' }];
+      }
+      if (isNone(mig) && isNone(setup)) return [];
+      if (isNone(setup)) {
+        return [{ level: 'WARN', message: `migrations in ${mig} but ENG_DB_SETUP_SCRIPT is "none": allowed only by the owner's recorded ruling (CLAUDE.md, Database Migration Workflow); CI then builds its test database from the migrations` }];
+      }
+      if (isNone(mig)) return [{ level: 'FAIL', message: `ENG_DB_SETUP_SCRIPT is ${setup} but ENG_DB_MIGRATIONS_DIR is "none": name the migrations folder (it may be empty)` }];
+      if (!ctx.exists(setup)) return [{ level: 'FAIL', message: `${setup} (ENG_DB_SETUP_SCRIPT) does not exist` }];
+      const out = [];
+      if (!ctx.exists(mig)) out.push({ level: 'WARN', message: `${mig} (ENG_DB_MIGRATIONS_DIR) does not exist yet: no migrations are read` });
+      const { files, migState, setupRaw, setupState, setupLog } = dbSchema(ctx, mig, setup);
+      // the header states what it mirrors
+      const head = setupRaw.split(/\r?\n/).slice(0, 40).join('\n');
+      const count = /mirrors\s+migrations?\s*:\s*(\d+)/i.exec(head);
+      const last = /\blast\s*:\s*([^\s)]+)/i.exec(head);
+      const lastName = files.length > 0 ? path.basename(files[files.length - 1]) : 'none';
+      if (!count) out.push({ level: 'FAIL', message: `${setup} has no "Mirrors migrations: <N> (last: <file>)" line in its first 40 lines` });
+      else if (Number(count[1]) !== files.length) out.push({ level: 'FAIL', message: `${setup} says it mirrors ${count[1]} migration(s); ${mig} holds ${files.length}: mirror the missing ones and update the header` });
+      if (count && last && last[1] !== lastName) out.push({ level: 'FAIL', message: `${setup} says the last migration it mirrors is ${last[1]}; the last in ${mig} is ${lastName}` });
+      // every object the migrations leave in place is in the setup script
+      const where = (st, kind, key) => st.origin.get(`${kind}:${key}`) ?? '?';
+      for (const [t, cols] of migState.tables) {
+        if (!setupState.tables.has(t)) {
+          out.push({ level: 'FAIL', message: `table ${showName(t)} (from ${where(migState, 'table', t)}) is not in ${setup}` });
+          continue;
+        }
+        const have = setupState.tables.get(t);
+        for (const c of cols) if (!have.has(c)) out.push({ level: 'FAIL', message: `column ${showName(t)}.${showPart(c)} (from ${where(migState, 'column', `${t}.${c}`)}) is not in ${setup}` });
+      }
+      for (const kind of SQL_KINDS) {
+        for (const k of migState[kind].keys()) if (!setupState[kind].has(k)) out.push({ level: 'FAIL', message: `${kind} ${showKey(kind, k)} (from ${where(migState, kind, k)}) is not in ${setup}` });
+      }
+      for (const t of migState.rls) if (!setupState.rls.has(t)) out.push({ level: 'FAIL', message: `row level security on ${showName(t)} (from ${where(migState, 'rls', t)}) is not enabled in ${setup}` });
+      // objects the setup script leaves in place and the migrations do not: removed by a migration (FAIL: the test
+      // database would differ from production), or never in any migration (WARN)
+      const extra = [];
+      const leftOver = (kind, key, label) => {
+        if (migState.origin.has(`${kind}:${key}`)) out.push({ level: 'FAIL', message: `${label} is still in ${setup}, but a migration removed it (created in ${migState.origin.get(`${kind}:${key}`)}): the test database would differ from production` });
+        else extra.push(label);
+      };
+      for (const [t, cols] of setupState.tables) {
+        if (!migState.tables.has(t)) {
+          leftOver('table', t, `table ${showName(t)}`);
+          continue;
+        }
+        for (const c of cols) if (!migState.tables.get(t).has(c)) leftOver('column', `${t}.${c}`, `column ${showName(t)}.${showPart(c)}`);
+      }
+      for (const kind of SQL_KINDS) for (const k of setupState[kind].keys()) if (!migState[kind].has(k)) leftOver(kind, k, `${kind} ${showKey(kind, k)}`);
+      for (const t of setupState.rls) if (!migState.rls.has(t) && migState.tables.has(t)) leftOver('rls', t, `row level security on ${showName(t)}`);
+      if (extra.length > 0) out.push({ level: 'WARN', message: `${setup} creates ${extra.length} object(s) no migration creates (${extra.slice(0, 6).join(', ')}${extra.length > 6 ? ', …' : ''}): every schema change arrives through a migration` });
+      // written to run twice (a hint; CI's second run is the proof)
+      const notTwice = idempotencyHints(setupLog, setupState);
+      if (notTwice.length > 0) out.push({ level: 'WARN', message: `${setup}: ${notTwice.length} statement(s) may fail on a second run (${notTwice.slice(0, 5).join('; ')}${notTwice.length > 5 ? '; …' : ''}); use IF NOT EXISTS / OR REPLACE / DROP … IF EXISTS first, unless a guard already makes it safe` });
+      return out;
+    },
+  },
+  {
+    name: 'db-rls-coverage',
+    description: 'when the project requires it, every table has row-level security on, in the migrations and in the setup script',
+    run: (ctx) => {
+      const env = dbSettings(ctx);
+      if (env.error) return [env.error];
+      const mig = env.ENG_DB_MIGRATIONS_DIR;
+      const setup = env.ENG_DB_SETUP_SCRIPT;
+      const rule = env.ENG_DB_REQUIRE_RLS;
+      if (isNone(mig) && isNone(setup)) return [];
+      if (unsetSetting(rule)) {
+        return [{ level: ctx.strict ? 'FAIL' : 'WARN', message: 'set ENG_DB_REQUIRE_RLS in .claude/settings.json ("env") to "yes" (every table has row-level security on: required when clients can reach the database directly) or "no" (architecture §8 says why not)' }];
+      }
+      const r = rule.trim().toLowerCase();
+      if (r === 'no') return [];
+      if (r !== 'yes') return [{ level: 'FAIL', message: `ENG_DB_REQUIRE_RLS is "${rule}": use "yes" or "no"` }];
+      if (unsetSetting(mig) || unsetSetting(setup)) return []; // db-setup-mirror reports the missing paths
+      const { migState, hasSetup, setupState } = dbSchema(ctx, mig, setup);
+      const out = [];
+      for (const t of migState.tables.keys()) {
+        if (!migState.rls.has(t)) out.push({ level: 'FAIL', message: `table ${showName(t)} (from ${migState.origin.get(`table:${t}`) ?? '?'}) has no row-level security in the migrations: enable it in a migration (ALTER TABLE ${showName(t)} ENABLE ROW LEVEL SECURITY) and mirror it` });
+      }
+      if (hasSetup) {
+        for (const t of setupState.tables.keys()) {
+          if (!migState.tables.has(t) && !setupState.rls.has(t)) out.push({ level: 'FAIL', message: `table ${showName(t)} has no row-level security in ${setup}` });
+        }
+      }
+      return out;
+    },
+  },
+  {
+    name: 'index-paths',
+    description: 'every docs/ path named in backticks in docs/INDEX.md exists',
+    run: (ctx) => {
+      if (!ctx.exists('docs/INDEX.md')) return [{ level: 'WARN', message: 'docs/INDEX.md does not exist' }];
+      const out = [];
+      const seen = new Set();
+      const text = ctx.read('docs/INDEX.md').replace(/```[\s\S]*?```/g, '');
+      for (const m of text.matchAll(/`([^`\n]+)`/g)) {
+        let span = m[1].trim().replace(/#.*$/, '').replace(/:\d+(-\d+)?$/, '');
+        if (!span || /[\s*<>{}…|]|\.\.\.|NNN/.test(span)) continue;
+        let rel = null;
+        if (span.startsWith('docs/')) rel = span;
+        else if (span.includes('/') && !span.startsWith('/') && !span.startsWith('.') && ctx.exists(`docs/${span.split('/')[0]}`)) rel = `docs/${span}`;
+        if (!rel || seen.has(rel)) continue;
+        seen.add(rel);
+        if (!ctx.exists(rel.replace(/\/$/, ''))) out.push({ level: 'FAIL', message: `docs/INDEX.md names \`${span}\` but ${rel} does not exist` });
+      }
+      return out;
+    },
+  },
+];
+
+export const runChecks = (root, { strict = false, checks = CHECKS } = {}) => {
+  const ctx = {
+    root,
+    strict,
+    read: (rel) => readFileSync(path.join(root, rel), 'utf8'),
+    exists: (rel) => existsSync(path.join(root, rel)),
+    walk: (dir, accept) => walk(path.join(root, dir), accept),
+  };
+  return checks.map((c) => {
+    let findings;
+    try {
+      findings = c.run(ctx);
+    } catch (e) {
+      findings = [{ level: 'FAIL', message: `the check crashed: ${e.message}` }];
+    }
+    const level = findings.some((f) => f.level === 'FAIL') ? 'FAIL' : findings.length > 0 ? 'WARN' : 'PASS';
+    return { name: c.name, level, findings };
+  });
+};
+
+const isMain = () => {
+  try {
+    return path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+};
+
+if (isMain()) {
+  const argv = process.argv.slice(2);
+  let root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+  let strict = false;
+  let quiet = false;
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--strict') strict = true;
+    else if (argv[i] === '--quiet') quiet = true;
+    else if (argv[i] === '--root' && argv[i + 1]) root = path.resolve(argv[++i]);
+    else {
+      console.error(`drift-check: unknown argument "${argv[i]}". Usage: [--strict] [--quiet] [--root <dir>]`);
+      process.exit(2);
+    }
+  }
+  const results = runChecks(root, { strict });
+  for (const r of results) {
+    if (quiet && r.level === 'PASS') continue;
+    console.log(`${r.level} ${r.name}`);
+    for (const f of r.findings) console.log(`    ${f.level} ${f.message}`);
+  }
+  const n = (l) => results.filter((r) => r.level === l).length;
+  console.log(`drift-check: PASS ${n('PASS')} / WARN ${n('WARN')} / FAIL ${n('FAIL')}`);
+  process.exit(n('FAIL') > 0 ? 1 : 0);
+}

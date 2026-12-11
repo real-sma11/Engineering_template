@@ -1,0 +1,33 @@
+{
+  "env": {
+    "ENG_DEFAULT_BRANCH": "{{DEFAULT_BRANCH}}",
+    "ENG_DB_MIGRATIONS_DIR": "{{MIGRATIONS_DIR}}",
+    "ENG_DB_SETUP_SCRIPT": "{{DB_SETUP_SCRIPT}}",
+    "ENG_DB_REQUIRE_RLS": "{{DB_REQUIRE_RLS}}"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/session-start.mjs"]
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-bash.mjs"]
+          }
+        ]
+      }
+    ]
+  }
+}
