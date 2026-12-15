@@ -33,10 +33,13 @@ From the project folder:
 | Only the facts and the page | `node scripts/dashboard/collect.mjs` |
 
 The loop stops when the computer restarts; start it again (the AI does this at the start of a session when you use
-the dashboard). It writes `loop.pid`, `loop.heartbeat` and `loop.log` in `.project-map/dashboard/`. Only one loop runs
-at a time. A loop counts as running only while its process exists and its heartbeat is younger than three collect
-intervals, so a `loop.pid` left behind by a crash or a restart is removed by the next `--status` or `--detach` ("not
-running (stale pid file removed)"). Each step also runs on its own: `node scripts/dashboard/tokens.mjs` (token
+the dashboard). It writes `loop.pid` and `loop.log` in `.project-map/dashboard/`. Only one loop runs at a time,
+on the safe side: a `loop.pid` counts as a running loop while a process with its number exists (a sleeping computer
+never makes a live loop look stopped). A `loop.pid` whose process has ended is removed by the next `--status`,
+`--stop` or `--detach` ("stale pid file removed"). Each loop exits by itself when `loop.pid` no longer names it.
+Node cannot tell, without extra tools, whether a process number was given to another program after a restart: if
+`--status` keeps saying "running" when no loop can be running (just after a reboot), delete
+`.project-map/dashboard/loop.pid`, then `--detach`. Each step also runs on its own: `node scripts/dashboard/tokens.mjs` (token
 counts; `--rebuild` reads every log again), `node scripts/dashboard/summarize.mjs` (`--force` writes a summary even
 when the facts did not change; `--print-facts` prints exactly what the model would be given, and calls nothing).
 
@@ -140,7 +143,7 @@ commit production runs), `production.deployedDate`, `production.note`, `notYetLi
 
 | Key | Default | Meaning |
 |---|---|---|
-| `projectName` | the folder's name | The page title |
+| `projectName` | the product name, filled in at install; when empty: the GitHub repository's name, else "This project" | The page title (the folder's name is never shown: it is part of a local path) |
 | `defaultBranch` | origin's HEAD, else `main` | The branch merges land on |
 | `githubRepo` | read from the `origin` remote | `owner/name` for `gh` |
 | `plansDir` | `docs/plans` | Where plan files live |

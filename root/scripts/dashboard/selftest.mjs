@@ -9,10 +9,10 @@
 // printed). Exit 0 = every check passed.
 
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, realpathSync, readdirSync, copyFileSync, utimesSync, statSync } from 'node:fs';
-import { spawnSync, execFileSync } from 'node:child_process';
+import { spawnSync, execFileSync, spawn } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const KEEP = process.argv.includes('--keep');
@@ -132,6 +132,7 @@ try {
   writeFileSync(path.join(cfg, 'human.json'), JSON.stringify([{ what: 'Pick a colour', kind: 'decision', since: hourAgo, blocks: 'Plan 2' }, { what: 'Approve the launch text', kind: 'decision' }]));
   r = node(r2, 'collect.mjs');
   check('2 collect exits 0', r.code === 0, r.out);
+  check('2 the final path check found nothing to remove on a clean page', !/final path check/.test(r.out), r.out);
   {
     const d = readData(r2), s = d.strip, pg = s.programme, h = d.history;
     // In work now: plan 2 only (building); its section 6 has 2 ticked of 5 (the commented example is not counted).
@@ -206,21 +207,6 @@ try {
   }
   r = node(r2, 'run-loop.mjs', '--status');
   check('5 --status says not running', r.code === 0 && /not running/.test(r.out), r.out);
-  {
-    // A loop.pid whose process id now belongs to another live process (here: this self-test) with an old heartbeat
-    // is stale; with a fresh heartbeat it is a running loop.
-    const pidFile = path.join(out(r2), 'loop.pid'), beat = path.join(out(r2), 'loop.heartbeat');
-    writeFileSync(pidFile, JSON.stringify({ pid: process.pid, startedAt: new Date(Date.now() - 86400000).toISOString() }));
-    writeFileSync(beat, 'x'); const old = new Date(Date.now() - 3600000); utimesSync(beat, old, old);
-    r = node(r2, 'run-loop.mjs', '--status');
-    check('5 stale pid file (live unrelated process, old heartbeat): --status says not running and removes it', /not running \(stale pid file removed\)/.test(r.out) && !existsSync(pidFile), r.out);
-    writeFileSync(pidFile, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }));
-    writeFileSync(beat, 'x');
-    r = node(r2, 'run-loop.mjs', '--status');
-    check('5 live pid with a fresh heartbeat: --status says running', /run-loop: running \(pid /.test(r.out), r.out);
-    rmSync(pidFile, { force: true }); rmSync(beat, { force: true });
-  }
-
   // ------------------------------------------------------------ 6. odd paths, path leaks, escaping, the summary
   console.log('\n6. A repository in a folder with spaces and ( ) [ ] $ +: no path fragment leaks; text is escaped');
   const parent6 = path.join(ROOT, 'A dir (x+y) [z]$1');
@@ -299,8 +285,128 @@ try {
     // All time = plan documents: 5, 7 (its branch), 9 (listed to be written); 8 has no document and is left out.
     check('7 All time: plans 1 of 3, tasks 5 of 5 (plan 8 left out)', h.plansDone === 1 && h.plansTotal === 3 && h.tasksDone === 5 && h.tasksTotal === 5, JSON.stringify(h));
     check('7 a warning names the duplicate plan number', Array.isArray(d.warnings) && d.warnings.some((w) => /005/.test(w) && /005_twin_a\.md/.test(w) && /005_twin_b\.md/.test(w)), JSON.stringify(d.warnings));
+    check('7 with no projectName and no GitHub remote the page is "This project", never the folder name', /<title>This project — live dashboard<\/title>/.test(html) && !html.includes('twins') && !JSON.stringify(d).includes('twins'), (html.match(/<title>[^<]*/) || [''])[0]);
     check('7 the page shows the warning and "not written yet"', /more than one file/.test(html) && /not written yet/.test(html));
     check('7 page, Remaining: 1 of 4 · 5 of 5; All time: 1 of 3 · 5 of 5', JSON.stringify(groupNumbers(html, 'Remaining')) === '[[1,4],[5,5]]' && JSON.stringify(groupNumbers(html, 'All time, history included')) === '[[1,3],[5,5]]', JSON.stringify([groupNumbers(html, 'Remaining'), groupNumbers(html, 'All time, history included')]));
+  }
+  // ------------------------------------------------------------ 8. folder names of several words, a home folder with
+  // spaces, stage names holding a path, prose that must survive
+  console.log('\n8. Paths with several spaced words, in notes, stage names, progress files and commit subjects');
+  {
+    const HOME8 = path.join(ROOT, 'Home Dir (J+K)', 'John Smith');
+    const OTHER = path.join(ROOT, 'other place (q)', 'cfg dir');
+    const PARENT = path.join(ROOT, 'Proj Area [z]$1+');
+    for (const d of [HOME8, OTHER, PARENT]) mkdirSync(d, { recursive: true });
+    const env8 = { USERPROFILE: HOME8, HOME: HOME8 };
+    const r8 = (() => { const d = path.join(PARENT, 'repo one'); mkdirSync(d); git(d, 'init', '-q'); git(d, 'symbolic-ref', 'HEAD', 'refs/heads/main'); return path.resolve(git(d, 'rev-parse', '--show-toplevel')); })();
+    const dash8 = path.join(r8, 'scripts', 'dashboard');
+    copyScripts(dash8);
+    git(r8, 'remote', 'add', 'origin', 'https://github.com/example/example.git');
+    write(r8, 'docs/plans/001_a.md', plan('001', 'a', 'IN PROGRESS', 1, 1));
+    git(r8, 'add', 'docs'); git(r8, 'commit', '-q', '-m', `ABC-001: fix ${r8}\\sub dir\\f.md and https://example.com/app/z (#3)`);
+    nodeIn(dash8, r8, env8, 'collect.mjs', '--init');
+    const cfg8 = path.join(out(r8), 'config');
+    const fwd = (p) => p.replace(/\\/g, '/');
+    const now8 = new Date().toISOString();
+    const notes = {
+      gitQuoted: "fatal: detected dubious ownership in repository at 'E:/Shared Drive/Team Q Stuff/proj'",
+      threeWords: 'C:\\Users\\Mary Ann Lee\\Documents\\x.md and more',
+      projectFiles: 'see E:\\My Project Files\\notes.md and more',
+      linuxThree: '/home/jane q doe/x and more',
+      knownOld: `see ${r8} (old)\\x.md and ${r8}-wt001\\y.md and ${r8}2\\z.md and more`,
+      knownSub: `see ${fwd(r8)}/a b c/x.md and more`,
+      repoUpper: `see ${r8.toUpperCase()}\\X.md and more`,
+      jsonEscaped: `cfg {"p":"${r8.replace(/\\/g, '\\\\')}\\\\n.md"} and more`,
+      pct20: `see ${encodeURI(fwd(r8))}/n.md and ${pathToFileURL(path.join(r8, 'n.md')).href} and more`,
+      homeSpace: `key in ${HOME8}\\.env.local and ${fwd(HOME8)}/Docs Two/x.md and ~/secret dir/x and more`,
+      unknownSpaced: `see ${OTHER}\\file.txt and more`,
+      unc: 'share \\\\server01\\Team Share\\Some Folder\\x.docx and more',
+      linux: 'logs at /home/jane doe/proj x/log.txt and /Users/Ann Lee/a b/c and more',
+      endOfNote: `the final item is ${OTHER}\\End Folder\\last file`,
+      twoPaths: `copy ${OTHER}\\a b\\x to D:\\c d\\y then continue`,
+      lists: 'paths: C:\\a, C:\\b; done',
+      sentence: 'see D:\\x\\y. Next sentence here.',
+      prose: 'Prose: and/or, 1/2, docs/plans, 2026/01/02, https://github.com/x/y, https://example.com/app/z?q=1, ratio 3:1 at 10:30, Note: done. a /tmp b, visit https://example.com/C:/x or s3://bucket/k.',
+    };
+    writeFileSync(path.join(cfg8, 'human.json'), JSON.stringify(Object.entries(notes).map(([k, v]) => ({ what: k, kind: 'decision', since: now8, note: v }))));
+    writeFileSync(path.join(OTHER, 'progress.md'), `Working in ${OTHER}\\deep dir\\x and ${r8}\\y\n`);
+    const stageWithPath = `building at ${OTHER}\\st`;
+    writeFileSync(path.join(cfg8, 'active.json'), JSON.stringify([{ plan: 1, title: 'one', wave: '1', stage: stageWithPath, stageSince: now8, note: notes.twoPaths, progressFile: path.join(OTHER, 'progress.md') }]));
+    writeFileSync(path.join(cfg8, 'settings.json'), JSON.stringify({ projectName: 'Paths', summaryModel: `model in ${OTHER}\\m`, defaultBranch: 'main',
+      stages: [{ name: stageWithPath, what: `runs in ${OTHER}\\w x` }, 'verifying', 'merged'], parkedStage: { name: `parked in ${OTHER}\\p q` },
+      workflowNames: { CI: `checks in ${OTHER}\\c` }, requiredChecks: [`gate at ${OTHER}\\g`] }));
+    writeFileSync(path.join(cfg8, 'waves.json'), JSON.stringify([{ id: '1', name: `wave in ${OTHER}\\v w`, plans: [1], note: notes.endOfNote }]));
+    writeFileSync(path.join(cfg8, 'rulings.json'), JSON.stringify([{ date: now8.slice(0, 10), text: notes.threeWords }]));
+    writeFileSync(path.join(cfg8, 'defects.json'), JSON.stringify([{ what: notes.linux, foundBy: notes.unc, note: notes.projectFiles }]));
+    writeFileSync(path.join(cfg8, 'deploy.json'), JSON.stringify({ production: { commit: 'abc', note: notes.homeSpace }, notYetLive: [{ plan: 1, title: notes.knownSub }], pausedJobsNote: notes.unknownSpaced }));
+    r = nodeIn(dash8, r8, env8, 'collect.mjs');
+    check('8 collect exits 0', r.code === 0, r.out);
+    check('8 every field was scrubbed by its own check (the final path check found nothing left)', !/final path check/.test(r.out), r.out);
+    nodeIn(dash8, r8, env8, 'wrap-publish.mjs');
+    const facts8 = nodeIn(dash8, r8, env8, 'summarize.mjs', '--print-facts');
+    const outs = { 'data.json': readFileSync(path.join(out(r8), 'data.json'), 'utf8'), 'index.html': readHtml(r8), 'publish.html': readFileSync(path.join(out(r8), 'publish.html'), 'utf8'), 'phone.html': readFileSync(path.join(out(r8), 'phone.html'), 'utf8'), 'summarize facts': facts8.out };
+    const needles = ['repo one', 'REPO ONE', 'repo%20one', 'Proj Area', 'proj area', 'PROJ AREA', 'Proj%20Area', '[z]$1', 'John Smith', 'John%20Smith', 'Home Dir', 'other place', 'cfg dir', 'cfg%20dir', '(old)', 'wt001',
+      'Team Share', 'Some Folder', 'Shared Drive', 'Team Q', 'Q Stuff', 'Mary Ann', 'Ann Lee', 'Lee\\Documents', 'My Project', 'Project Files', 'jane q', 'q doe', 'jane doe', 'doe/', 'proj x', 'a b/c', 'a b c', 'b c/x',
+      'End Folder', 'last file', 'deep dir', 'sub dir', 'Docs Two', 'secret dir', '.env.local', 'notes.md', 'n.md', 'x.docx', 'c d', 'w x', 'p q', 'v w', path.basename(ROOT), ...pathForms(HOME8)];
+    for (const [n, t] of Object.entries(outs)) { const hit = needles.filter((x) => t.includes(x)); check(`8 no fragment of a local path in ${n}`, !hit.length, `found: ${hit.join(' | ')}`); }
+    const d8 = JSON.parse(outs['data.json']);
+    const after = Object.fromEntries(d8.needsYou.items.map((x) => [x.what, x.note]));
+    check('8 prose survives: "done" after a list of paths', /; done$/.test(after.lists), after.lists);
+    check('8 prose survives: the sentence after a path', /\. Next sentence here\.$/.test(after.sentence), after.sentence);
+    check('8 prose survives: URLs, ratios, times and slashes in words are left alone', after.prose === notes.prose, after.prose);
+    check('8 the stage holding a path is still matched to its card (scrubbed the same way)', d8.strip.byStage.length === 1 && d8.strip.byStage[0].plans[0] === 1 && !/other place/.test(d8.strip.byStage[0].stage), JSON.stringify(d8.strip.byStage));
+    // A scrubbed page is unchanged by a second scrub (the final guard changes nothing on a clean page).
+    check('8 the plain-text views of the notes show "(a local path)"', after.threeWords.includes('(a local path)') && after.endOfNote.includes('(a local path)'));
+  }
+
+  // ------------------------------------------------------------ 9. the loop: one at a time, stop, stale pid files
+  console.log('\n9. run-loop.mjs: one loop at a time, --stop, a stale pid file, a pid file taken over');
+  {
+    const r9 = newRepo('loop');
+    node(r9, 'collect.mjs', '--init');
+    const pidFile = path.join(out(r9), 'loop.pid');
+    const procs = [];
+    const startLoop = () => { const c = spawn(process.execPath, [path.join(HERE, 'run-loop.mjs')], { cwd: r9, env: ENV, stdio: 'ignore', windowsHide: true }); c.exitedAt = null; c.on('exit', () => { c.exitedAt = Date.now(); }); procs.push(c); return c; };
+    const wait = async (cond, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (cond()) return true; await new Promise((res) => setTimeout(res, 250)); } return cond(); };
+    // A second foreground loop must refuse at once; if it does not, it is stopped after 20 s (and the check fails).
+    const loopOnce = (cwd) => { const x = spawnSync(process.execPath, [path.join(HERE, 'run-loop.mjs')], { cwd, env: ENV, encoding: 'utf8', windowsHide: true, timeout: 20000 }); return { code: x.status, out: `${x.stdout || ''}${x.stderr || ''}${x.error ? ' (still running after 20 s: stopped)' : ''}` }; };
+    const pidIn = () => { try { const j = JSON.parse(readFileSync(pidFile, 'utf8')); return Number(j.pid); } catch { try { return Number(readFileSync(pidFile, 'utf8')); } catch { return null; } } };
+    try {
+      const A = startLoop();
+      check('9 a loop starts and names itself in loop.pid', await wait(() => pidIn() === A.pid, 20000), String(pidIn()));
+      r = loopOnce(r9);
+      check('9 a second loop is refused while the first runs', r.code === 0 && /already running/.test(r.out), r.out);
+      const old = new Date(Date.now() - 3 * 3600000);
+      // Old file times on loop.pid and on a heartbeat file (which an earlier version of the loop relied on).
+      const beat9 = path.join(out(r9), 'loop.heartbeat');
+      writeFileSync(beat9, 'x');
+      for (const f of [pidFile, beat9]) utimesSync(f, old, old);
+      r = node(r9, 'run-loop.mjs', '--status');
+      check('9 after the computer slept (old file times) the live loop is still "running"', /run-loop: running \(pid /.test(r.out), r.out);
+      r = loopOnce(r9);
+      check('9 ... and no second loop starts', /already running/.test(r.out) && A.exitedAt == null, r.out);
+      // loop.pid rewritten to name another process: the loop that is no longer named exits by itself.
+      writeFileSync(pidFile, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }));
+      check('9 a loop whose loop.pid now names another process exits by itself', await wait(() => A.exitedAt != null, 15000));
+      check('9 ... and leaves the pid file it does not own alone', pidIn() === process.pid);
+      // A pid file naming a process that has ended is stale.
+      const gone = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' });
+      writeFileSync(pidFile, JSON.stringify({ pid: Number(gone.stdout), startedAt: new Date().toISOString() }));
+      r = node(r9, 'run-loop.mjs', '--status');
+      check('9 a pid file naming an ended process: --status says stale and removes it', /not running \(stale pid file removed\)/.test(r.out) && !existsSync(pidFile), r.out);
+      writeFileSync(pidFile, JSON.stringify({ pid: Number(gone.stdout), startedAt: new Date().toISOString() }));
+      r = node(r9, 'run-loop.mjs', '--stop');
+      check('9 --stop with a stale pid file cleans it up and says so', /stale pid file removed/.test(r.out) && !existsSync(pidFile), r.out);
+      writeFileSync(pidFile, JSON.stringify({ pid: Number(gone.stdout), startedAt: new Date().toISOString() }));
+      const C = startLoop();
+      check('9 with a stale pid file a new loop starts', await wait(() => pidIn() === C.pid, 20000), String(pidIn()));
+      r = node(r9, 'run-loop.mjs', '--stop');
+      check('9 --stop: the loop exits within a few seconds and leaves no pid or stop file', await wait(() => C.exitedAt != null, 15000) && !existsSync(pidFile) && !existsSync(path.join(out(r9), 'stop')), r.out);
+      check('9 no loop process is left', procs.every((p) => p.exitedAt != null));
+      rmSync(beat9, { force: true });
+    } finally {
+      for (const p of procs) if (p.exitedAt == null) { try { p.kill(); } catch { /* ignore */ } }
+    }
   }
 } catch (e) {
   check('the self-test ran to the end', false, e && e.stack ? e.stack : String(e));

@@ -53,7 +53,7 @@ export function resolveContext(args) {
 
 // Every setting, with its default. config/settings.json overrides any of them (a missing key keeps the default).
 export const DEFAULT_SETTINGS = {
-  projectName: null,                 // null = the repository folder's name
+  projectName: null,                 // null = the GitHub repository's name, else "This project"
   defaultBranch: null,               // null = origin's HEAD, else "main"
   githubRepo: null,                  // "owner/name"; null = read from the origin remote
   plansDir: 'docs/plans',

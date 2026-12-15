@@ -58,25 +58,26 @@ const sources = {}; // name -> { ok, reason }
 function noteSource(name, ok, reason = '') { sources[name] = { ok, reason: ok ? '' : reason }; }
 
 // Remove tokens/keys and absolute local paths from any text that could reach the page, data.json or the summary.
-// Two passes. (1) The folders this run knows (the repository, its parent, the output and config folders, the home and
-// temp folders) are replaced literally in every form they take: as written, with / or \, JSON-escaped (\\),
-// URL-encoded and as a file:/// URL, in any letter case, together with the rest of the path that follows them.
-// (2) Any other path-looking run: a drive letter, a UNC share, a file:// URL, ~/ or a Unix root folder, up to a
-// quote, an angle bracket, a pipe, a backtick or the line end. A space continues the path only when the next word
-// holds a / or \ (or ends the text), so "C:\Users\Jane Q\x and more" loses the whole path and keeps "and more".
-// Hiding a little too much is accepted; a leaked fragment is not.
+// A path starts at (1) a folder this run knows (the repository, its parent, the output, config and script folders,
+// the home and temp folders), in every form it takes: as written, with / or \, JSON-escaped (\\), URL-encoded or as a
+// file:/// URL, in any letter case; or (2) any other path-looking start: a drive letter (not inside a URL), a UNC
+// share, file://, ~/ or a Unix root folder (/home, /Users, /tmp, ...). From there it runs on, across spaces, to the
+// end of its clause: the first word that ends in , ; . ! ? or : (the punctuation is kept), a quote, < > | a backtick
+// or the line end. So "C:\Users\Mary Ann Lee\x.md and more" becomes "(a local path)" (a little prose after a path may
+// be hidden: accepted), while "paths: C:\a, C:\b; done" keeps "; done" and "see D:\x\y. Next" keeps ". Next".
+// A leaked fragment is never accepted. An apostrophe inside a word ("O'Brien") does not end a path; one followed by a
+// space, punctuation or the end of the text does (a closing quote). A folder name that itself holds ", " or "; " ends
+// the path early: such names are rare, and the rest of the name then shows.
 const LOCAL_PATH = '(a local path)';
 const escapeRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const PATH_CHAR = String.raw`[^\s"'<>|\`]`;
-const PATH_BODY = String.raw`(?:${PATH_CHAR}|[ \t]+(?=${PATH_CHAR}*[\\/]|${PATH_CHAR}+[ \t]*(?:$|["'<>|\`\r\n])))*`;
-const GENERIC_PATH_RE = new RegExp([
-  String.raw`file:\/\/\/?${PATH_BODY}`,
-  String.raw`(?<![A-Za-z0-9])[A-Za-z]:[\\/]${PATH_BODY}`,
-  String.raw`\\\\[A-Za-z0-9._$-]+[\\/]${PATH_BODY}`,
-  String.raw`(?<![\w.:/~-])~[\\/]${PATH_BODY}`,
-  String.raw`(?<![\w.:/-])\/(?:c|d|e|Users|home|tmp|mnt|var|private|opt|srv|root|Volumes|workspace|workspaces|run|media|data)(?=[\\/])${PATH_BODY}`,
-].join('|'), 'gm');
-let KNOWN_PATH_RE = null;
+const GENERIC_START = [
+  String.raw`file:\/\/\/?`,
+  String.raw`(?<![A-Za-z0-9/\\])[A-Za-z]:[\\/]`,
+  String.raw`(?<!\\)\\\\[A-Za-z0-9._$-]+[\\/]`,
+  String.raw`(?<![\w.:/~-])~[\\/]`,
+  String.raw`(?<![\w.:/-])\/(?:c|d|e|Users|home|tmp|mnt|var|private|opt|srv|root|Volumes|workspace|workspaces|run|media|data)(?=[\\/])`,
+].join('|');
+let PATH_START_RE = new RegExp(GENERIC_START, 'gi');
 function setKnownPaths(list) {
   const forms = new Set();
   for (const p of list) {
@@ -90,15 +91,55 @@ function setKnownPaths(list) {
     }
     try { const u = pathToFileURL(abs); forms.add(u.href); forms.add(u.pathname); forms.add(decodeURI(u.pathname)); } catch { /* ignore */ }
   }
-  const list2 = [...forms].filter((f) => f.length > 3 && f !== '/' && !/^[A-Za-z]:[\\/]?$/.test(f)).sort((a, b) => b.length - a.length);
-  KNOWN_PATH_RE = list2.length ? new RegExp(String.raw`(?:file:\/\/\/?)?(?:${list2.map(escapeRe).join('|')})(?![A-Za-z0-9._-])(?:[\\/]${PATH_BODY})?`, 'gim') : null;
+  const known = [...forms].filter((f) => f.length > 3 && f !== '/' && !/^[A-Za-z]:[\\/]?$/.test(f)).sort((a, b) => b.length - a.length);
+  // A known folder counts only where it ends (not "repo" inside "repo2" or "repo-wt001"); there its parent does.
+  const knownRe = known.length ? String.raw`(?:file:\/\/\/?)?(?:${known.map(escapeRe).join('|')})(?![A-Za-z0-9._-])` : null;
+  PATH_START_RE = new RegExp(knownRe ? `${knownRe}|${GENERIC_START}` : GENERIC_START, 'gi');
 }
 setKnownPaths([os.homedir(), os.tmpdir()]);
+const BACKTICK = String.fromCharCode(96);
+function isEnd(t, i) {
+  const c = t[i];
+  if (c === undefined || c === '"' || c === '<' || c === '>' || c === '|' || c === BACKTICK || c === '\r' || c === '\n') return true;
+  return c === "'" && (i + 1 >= t.length || /[\s,;.!?:)\]}'"]/.test(t[i + 1]));
+}
+// Where a path that has started ends (i = just after its start): the clause rule above.
+function pathEnd(t, i) {
+  for (;;) {
+    while (!isEnd(t, i) && t[i] !== ' ' && t[i] !== '\t') i++;
+    let j = i;
+    while (j > 0 && /[,;.!?:]/.test(t[j - 1])) j--;
+    if (j < i) return j;
+    if (isEnd(t, i)) return i;
+    let k = i;
+    while (t[k] === ' ' || t[k] === '\t') k++;
+    if (isEnd(t, k)) return i;
+    i = k;
+  }
+}
 function scrub(s) {
   if (s == null) return s;
-  let t = String(s).replace(/\b(gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9_-]{16,}|xox[abp]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b/g, '[hidden]');
-  if (KNOWN_PATH_RE) t = t.replace(KNOWN_PATH_RE, LOCAL_PATH);
-  return t.replace(GENERIC_PATH_RE, LOCAL_PATH);
+  const t = String(s).replace(/\b(gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9_-]{16,}|xox[abp]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b/g, '[hidden]');
+  let out = '', last = 0, m;
+  PATH_START_RE.lastIndex = 0;
+  while ((m = PATH_START_RE.exec(t))) {
+    const end = Math.max(pathEnd(t, m.index + m[0].length), m.index + m[0].length);
+    out += t.slice(last, m.index) + LOCAL_PATH;
+    last = end;
+    PATH_START_RE.lastIndex = end;
+  }
+  return out + t.slice(last);
+}
+// The finished page, scrubbed once more outside its inline data block (which is built from scrubbed facts; scrubbing
+// its escaped JSON text could break the escaping). Markup text ends at "<", attribute values at '"', so a path inside
+// either is cut there; on a clean page this changes nothing (the self-test checks that).
+let GUARD_HITS = 0;
+function guardHtml(html) {
+  const a = html.indexOf('window.DASHBOARD_DATA = ');
+  const b = a < 0 ? -1 : html.indexOf(';\n', a);
+  const out = b < 0 ? scrub(html) : scrub(html.slice(0, a)) + html.slice(a, b) + scrub(html.slice(b));
+  if (out !== html) GUARD_HITS++;
+  return out;
 }
 function scrubDeep(v) {
   if (typeof v === 'string') return /^https:\/\/github\.com\//.test(v) ? v : scrub(v);
@@ -201,7 +242,7 @@ async function detectRepo() {
     if (r.ok && r.stdout.trim().startsWith('origin/')) branch = r.stdout.trim().slice('origin/'.length);
   }
   if (!branch) branch = 'main';
-  MAIN_NAME = branch;
+  MAIN_NAME = scrub(branch);   // for the page; git is given the branch as configured
   const remote = await run('git', ['-C', REPO, 'rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`]);
   if (remote.ok) MAIN_REF = `origin/${branch}`;
   else {
@@ -218,7 +259,7 @@ async function detectRepo() {
     else GH_REASON = u.ok ? 'the origin remote is not a GitHub repository (set githubRepo in config/settings.json)' : 'this repository has no origin remote on GitHub';
   }
   GH_WEB = GH_REPO ? `https://github.com/${GH_REPO}` : '';
-  REQUIRED_GATES = Array.isArray(SETTINGS.requiredChecks) ? SETTINGS.requiredChecks.map(String) : await discoverGates();
+  REQUIRED_GATES = (Array.isArray(SETTINGS.requiredChecks) ? SETTINGS.requiredChecks.map(String) : await discoverGates()).map(scrub);
 }
 
 // Every CI job whose name contains "gate" (the template's ci.yml has "CI gate"); read from .github/workflows.
@@ -289,7 +330,8 @@ async function collectActivePlans() {
   if (!list) return { available: false, reason: r.reason || 'config/active.json is not a list', plans: [], raw: [] };
   const stageNames = STAGES;
   const plans = await Promise.all(list.filter((p) => p && p.plan != null).map(async (p) => {
-    const stage = String(p.stage || '').trim().toLowerCase();
+    // Scrubbed exactly as the stage names in config/settings.json are, so the two still match.
+    const stage = scrub(String(p.stage || '').trim().toLowerCase());
     const out = {
       plan: Number(p.plan), title: p.title || '', wave: p.wave == null ? '—' : String(p.wave), branch: p.branch || null,
       stage, stageIndex: stageNames.indexOf(stage), stageSince: p.stageSince || null,
@@ -351,7 +393,7 @@ function summarizeChecks(rollup) {
   const counts = {};
   for (const i of items) counts[i.state] = (counts[i.state] || 0) + 1;
   const overall = counts.failed ? 'failed' : (counts.running || counts.waiting) ? 'running' : counts.passed ? 'passed' : items.length ? 'other' : 'none';
-  const gates = REQUIRED_GATES.map((g) => { const f = items.find((i) => i.name === g); return { name: g, state: f ? f.state : 'not reported' }; });
+  const gates = REQUIRED_GATES.map((g) => { const f = items.find((i) => scrub(i.name) === g); return { name: g, state: f ? f.state : 'not reported' }; });
   return { overall, counts, total: items.length, gates };
 }
 
@@ -938,7 +980,7 @@ function renderStageRow(st) {
     `drafted this week, then set aside until their turn in the work order. Not counted in the plans or tasks above.${earlier ? ` ${earlier} set aside in earlier weeks ${earlier === 1 ? 'is' : 'are'} listed under <a href="#in-flight">In flight</a>.` : ''}`);
   const branch = mergedRow + parkedRow;
   const infoRows = STAGE_INFO.map((r) => `<tr><th scope="row">${esc(r.name)}</th><td>${esc(r.what)}</td><td>${esc(r.who)}</td><td>${esc(r.times)}</td></tr>`).join('');
-  const info = `<details class="stageinfo"><summary aria-label="What happens at each stage" title="What happens at each stage"><span class="ibtn" aria-hidden="true">i</span><span class="small">what happens at each stage</span></summary><div class="tablewrap"><table class="infotable"><thead><tr><th scope="col">Stage</th><th scope="col">What happens</th><th scope="col">Who does it</th><th scope="col">How many times</th></tr></thead><tbody>${infoRows}</tbody></table></div><p class="sub">The orchestrator (the main session) writes each agent's brief, checks its result, and merges.${modelIsSet(SETTINGS.summaryModel) ? ` The plain-words summary on this page is written by a small model (${esc(SETTINGS.summaryModel)}) at most every ${esc(SETTINGS.summaryEveryMinutes)} minutes, only when the facts changed.` : ''} The stages and their descriptions come from config/settings.json.</p></details>`;
+  const info = `<details class="stageinfo"><summary aria-label="What happens at each stage" title="What happens at each stage"><span class="ibtn" aria-hidden="true">i</span><span class="small">what happens at each stage</span></summary><div class="tablewrap"><table class="infotable"><thead><tr><th scope="col">Stage</th><th scope="col">What happens</th><th scope="col">Who does it</th><th scope="col">How many times</th></tr></thead><tbody>${infoRows}</tbody></table></div><p class="sub">The orchestrator (the main session) writes each agent's brief, checks its result, and merges.${modelIsSet(SETTINGS.summaryModel) ? ` The plain-words summary on this page is written by a small model (${esc(scrub(SETTINGS.summaryModel))}) at most every ${esc(SETTINGS.summaryEveryMinutes)} minutes, only when the facts changed.` : ''} The stages and their descriptions come from config/settings.json.</p></details>`;
   return `<div class="week-h"><h3>By stage</h3><span class="small muted">left to right, from first draft to ready; merged and set-aside plans are in the two rows below</span></div>${info}<div class="stagerow-wrap" role="region" aria-label="Plans by stage, in order" tabindex="0"><ol class="stagerow">${items}</ol></div>${branch}`;
 }
 
@@ -1694,13 +1736,16 @@ async function initConfig(configDir, keepExamples) {
 
 function applySettings(s) {
   SETTINGS = s;
-  PROJECT = scrub(s.projectName ? String(s.projectName) : path.basename(REPO));
+  // The page's name: projectName; else (after detectRepo) the GitHub repository's name; else "This project". The
+  // folder's name is never used: it is part of a local path.
+  PROJECT = modelIsSet(s.projectName) ? scrub(String(s.projectName)) : 'This project';
   WEEK_START_DAY = s.weekStartDay;
-  STAGES = s.stages.map((x) => x.name);
-  PARKED_STAGE = s.parkedStage.name;
-  STAGE_WORDS = Object.fromEntries([...s.stages, s.parkedStage].map((x) => [x.name, scrub(x.words || '')]));
-  STAGE_INFO = [...s.stages, s.parkedStage].filter((x) => x.what || x.who || x.times).map((x) => ({ name: scrub(x.name), what: scrub(x.what || ''), who: scrub(x.who || ''), times: scrub(x.times || '') }));
-  QUIET_STAGES = new Set((Array.isArray(s.quietStages) ? s.quietStages : []).map((x) => String(x).toLowerCase()));
+  // Every settings string that reaches the page goes through scrub() here (the renderers read these globals).
+  STAGES = s.stages.map((x) => scrub(String(x.name).toLowerCase()));
+  PARKED_STAGE = scrub(String(s.parkedStage.name).toLowerCase());
+  STAGE_WORDS = Object.fromEntries([...s.stages, s.parkedStage].map((x) => [scrub(String(x.name).toLowerCase()), scrub(x.words || '')]));
+  STAGE_INFO = [...s.stages, s.parkedStage].filter((x) => x.what || x.who || x.times).map((x) => ({ name: scrub(String(x.name).toLowerCase()), what: scrub(x.what || ''), who: scrub(x.who || ''), times: scrub(x.times || '') }));
+  QUIET_STAGES = new Set((Array.isArray(s.quietStages) ? s.quietStages : []).map((x) => scrub(String(x).toLowerCase())));
   QUIET_AFTER_MIN = Number(s.quietAfterMinutes) > 0 ? Number(s.quietAfterMinutes) : 90;
   WORKFLOW_WORDS = s.workflowNames && typeof s.workflowNames === 'object' ? scrubDeep(s.workflowNames) : {};
   LOCK_WORDS = s.lockNames && typeof s.lockNames === 'object' ? scrubDeep(s.lockNames) : {};
@@ -1720,6 +1765,7 @@ async function main() {
   if (source !== 'file') noteSource('settings', source === 'missing', `config/settings.json is ${source}; the defaults are used`);
   await mkdir(DIR, { recursive: true });
   await detectRepo();
+  if (!modelIsSet(settings.projectName) && GH_REPO) PROJECT = scrub(GH_REPO.split('/')[1]);
   const paths = await collectPaths();
   const [needsYou, active, deploy, rulings, launch, locks, defects, usage, summary, runs, throughput, week, tokens] = await Promise.all([
     collectNeedsYou(), collectActivePlans(), collectDeploy(), collectRulings(), collectLaunch(),
@@ -1748,11 +1794,15 @@ async function main() {
   data.week = finishWeek(data);
   data.factsHash = factsHash(data);
   data.collectMs = Date.now() - T0;
-  await writeAtomic(path.join(DIR, 'data.json'), JSON.stringify(data, null, 2));
-  await writeAtomic(path.join(DIR, 'index.html'), renderPage(data, 'local'));
-  await writeAtomic(path.join(DIR, 'publish.html'), renderPage(data, 'publish'));
+  // Final guard: every string of the finished facts once more, then the finished pages, so a field missed above
+  // cannot leak a path.
+  const safe = scrubDeep(data);
+  if (JSON.stringify(safe) !== JSON.stringify(data)) GUARD_HITS++;
+  await writeAtomic(path.join(DIR, 'data.json'), JSON.stringify(safe, null, 2));
+  await writeAtomic(path.join(DIR, 'index.html'), guardHtml(renderPage(safe, 'local')));
+  await writeAtomic(path.join(DIR, 'publish.html'), guardHtml(renderPage(safe, 'publish')));
   const off = Object.entries(sources).filter(([, v]) => !v.ok).map(([k]) => k);
-  console.log(`collect: wrote index.html, publish.html and data.json in ${Date.now() - T0} ms; not available: ${off.length ? off.join(', ') : 'none'}`);
+  console.log(`collect: wrote index.html, publish.html and data.json in ${Date.now() - T0} ms; not available: ${off.length ? off.join(', ') : 'none'}${GUARD_HITS ? `; the final path check removed text a field check missed (${GUARD_HITS} file${GUARD_HITS === 1 ? '' : 's'})` : ''}`);
 }
 
 main().catch((e) => {

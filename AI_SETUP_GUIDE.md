@@ -346,7 +346,7 @@ Existing project: `conformance_gaps.md` exists and every gap carries the owner's
 
 | Token | Meaning | Value comes from | Appears in (installed paths) |
 |---|---|---|---|
-| `{{PROJECT_NAME}}` | Product name | P-01 | `CLAUDE.md`, `docs/` (authority, INDEX, records, READMEs), skills, memory |
+| `{{PROJECT_NAME}}` | Product name | P-01 | `CLAUDE.md`, `docs/` (authority, INDEX, records, READMEs), skills, memory, `scripts/dashboard/config.example/settings.json` |
 | `{{PROJECT_ONE_LINE}}` | One-sentence description | P-02 | `CLAUDE.md`, constitution |
 | `{{PRODUCT_CONTRACT}}` | The one property never broken | C-01 | `CLAUDE.md`, constitution, glossary, `docs/templates/plan.md`, `change-control` |
 | `{{CLASS_A_AREAS}}` | High-risk areas | C-07 | `CLAUDE.md`, authority docs, `docs/INDEX.md`, `docs/implementation/README.md`, plan template, `change-control`, `validation-and-qa` |

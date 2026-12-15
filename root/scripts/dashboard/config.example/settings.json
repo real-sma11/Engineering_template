@@ -1,5 +1,5 @@
 {
-  "projectName": null,
+  "projectName": "{{PROJECT_NAME}}",
   "defaultBranch": null,
   "githubRepo": null,
   "plansDir": "docs/plans",
