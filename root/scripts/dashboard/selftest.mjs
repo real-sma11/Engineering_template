@@ -8,7 +8,7 @@
 // Usage: node scripts/dashboard/selftest.mjs [--keep]   (--keep leaves the temp folders for a look; their path is
 // printed). Exit 0 = every check passed.
 
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, realpathSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, realpathSync, readdirSync, copyFileSync, utimesSync, statSync } from 'node:fs';
 import { spawnSync, execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -33,8 +33,9 @@ function check(name, ok, detail = '') {
   else { failed++; console.log(`FAIL  ${name}${detail ? `\n      ${detail}` : ''}`); }
 }
 function git(cwd, ...a) { return execFileSync('git', a, { cwd, env: ENV, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim(); }
-function node(cwd, script, ...a) {
-  const r = spawnSync(process.execPath, [path.join(HERE, script), ...a], { cwd, env: ENV, encoding: 'utf8', windowsHide: true, timeout: 120000 });
+function node(cwd, script, ...a) { return nodeIn(HERE, cwd, {}, script, ...a); }
+function nodeIn(dir, cwd, env, script, ...a) {
+  const r = spawnSync(process.execPath, [path.join(dir, script), ...a], { cwd, env: { ...ENV, ...env }, encoding: 'utf8', windowsHide: true, timeout: 120000 });
   return { code: r.status, out: `${r.stdout || ''}${r.stderr || ''}` };
 }
 function newRepo(name) {
@@ -57,6 +58,25 @@ function pathForms(p) {
 function plan(num, slug, status, ticked, open, extra = '') {
   const tasks = [...Array(ticked)].map((_, i) => `- [x] **T-${num}${i}** — done task.`).concat([...Array(open)].map((_, i) => `- [ ] **T-${num}${ticked + i}** — open task.`));
   return `# Plan ${num}: ${slug}\n\n**Status:** ${status}\n**Created:** 2026-01-01\n\n---\n\n## 1. Why This Plan Exists\n\nText.\n\n## 6. Tasks\n\n${tasks.join('\n')}\n${extra}\n## 7. Testing\n\n- [ ] not a task: outside section 6\n`;
+}
+
+// The numbers of one "At a glance" group as the page shows them: [[n], [done, total], ...] per stat cell.
+function groupNumbers(html, title) {
+  const at = html.indexOf(`<h4 class="strip-h">${title}</h4>`);
+  if (at < 0) return null;
+  const rest = html.slice(at + 10);
+  const end = rest.search(/<h4 class="strip-h">|class="stagerow|<\/section>/);
+  const part = end < 0 ? rest : rest.slice(0, end);
+  const num = (x) => Number(String(x).replace(/[^\d]/g, ''));
+  return [...part.matchAll(/<div class="stat-num">(?:<a[^>]*>)?([\d,]+)(?:<\/a>)?(?: <span class="stat-of">of ([\d,]+)<\/span>)?/g)].map((m) => (m[2] == null ? [num(m[1])] : [num(m[1]), num(m[2])]));
+}
+// The page without the inline data block (whose JSON is escaped separately).
+const pageText = (html) => html.replace(/<script>\s*window\.DASHBOARD_DATA[\s\S]*?<\/script>/, '');
+const dataBlock = (html) => (html.match(/window\.DASHBOARD_DATA = ([\s\S]*?);\n/) || [])[1] || '';
+function copyScripts(to) {
+  mkdirSync(path.join(to, 'config.example'), { recursive: true });
+  for (const n of readdirSync(HERE)) if (n.endsWith('.mjs') || n === 'README.md') copyFileSync(path.join(HERE, n), path.join(to, n));
+  for (const n of readdirSync(path.join(HERE, 'config.example'))) copyFileSync(path.join(HERE, 'config.example', n), path.join(to, 'config.example', n));
 }
 
 try {
@@ -135,6 +155,11 @@ try {
     check('2 the plan card reads its tasks from the main checkout', d.active.plans[0].tasks && d.active.plans[0].tasks.done === 2 && d.active.plans[0].tasks.total === 5);
     const html = readHtml(r2);
     check('2 the page shows the three "At a glance" groups', ['In work now', 'Remaining', 'All time, history included'].every((t) => html.includes(t)));
+    // The same numbers as the built page shows them (not only data.json).
+    const g1 = groupNumbers(html, 'In work now'), g2 = groupNumbers(html, 'Remaining'), g3 = groupNumbers(html, 'All time, history included');
+    check('2 page, In work now: 1 plan · 2 of 5 tasks · 2 waiting', JSON.stringify(g1) === '[[1],[2,5],[2]]', JSON.stringify(g1));
+    check('2 page, Remaining: 1 of 3 plans · 5 of 12 tasks', JSON.stringify(g2) === '[[1,3],[5,12]]', JSON.stringify(g2));
+    check('2 page, All time: 3 of 5 plans · 8 of 15 tasks', JSON.stringify(g3) === '[[3,5],[8,15]]', JSON.stringify(g3));
   }
 
   // ------------------------------------------------------------ 3. no absolute path leaks
@@ -181,6 +206,102 @@ try {
   }
   r = node(r2, 'run-loop.mjs', '--status');
   check('5 --status says not running', r.code === 0 && /not running/.test(r.out), r.out);
+  {
+    // A loop.pid whose process id now belongs to another live process (here: this self-test) with an old heartbeat
+    // is stale; with a fresh heartbeat it is a running loop.
+    const pidFile = path.join(out(r2), 'loop.pid'), beat = path.join(out(r2), 'loop.heartbeat');
+    writeFileSync(pidFile, JSON.stringify({ pid: process.pid, startedAt: new Date(Date.now() - 86400000).toISOString() }));
+    writeFileSync(beat, 'x'); const old = new Date(Date.now() - 3600000); utimesSync(beat, old, old);
+    r = node(r2, 'run-loop.mjs', '--status');
+    check('5 stale pid file (live unrelated process, old heartbeat): --status says not running and removes it', /not running \(stale pid file removed\)/.test(r.out) && !existsSync(pidFile), r.out);
+    writeFileSync(pidFile, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }));
+    writeFileSync(beat, 'x');
+    r = node(r2, 'run-loop.mjs', '--status');
+    check('5 live pid with a fresh heartbeat: --status says running', /run-loop: running \(pid /.test(r.out), r.out);
+    rmSync(pidFile, { force: true }); rmSync(beat, { force: true });
+  }
+
+  // ------------------------------------------------------------ 6. odd paths, path leaks, escaping, the summary
+  console.log('\n6. A repository in a folder with spaces and ( ) [ ] $ +: no path fragment leaks; text is escaped');
+  const parent6 = path.join(ROOT, 'A dir (x+y) [z]$1');
+  mkdirSync(parent6, { recursive: true });
+  const r6 = (() => { const d = path.join(parent6, 'repo one'); mkdirSync(d); git(d, 'init', '-q'); git(d, 'symbolic-ref', 'HEAD', 'refs/heads/main'); return path.resolve(git(d, 'rev-parse', '--show-toplevel')); })();
+  const dash6 = path.join(r6, 'scripts', 'dashboard');
+  copyScripts(dash6);
+  git(r6, 'remote', 'add', 'origin', 'https://github.com/example/example.git');
+  const XS = '<script>alert(1)</script>', XI = '"><img src=x onerror=alert(2)>';
+  write(r6, 'docs/plans/001_first.md', plan('001', 'first', 'IN PROGRESS', 1, 2));
+  git(r6, 'add', 'docs'); git(r6, 'commit', '-q', '-m', `ABC-001: ${XS} ${XI} (#7)`);
+  // A stand-in for the gh tool: DASHBOARD_GH is node, and "pr" / "run" are the scripts it then runs.
+  write(r6, 'pr', `const a=process.argv.slice(2);if(a[0]==='list'){console.log(JSON.stringify([{number:9,title:${JSON.stringify(XS)},isDraft:true,headRefName:'plan/001_x',updatedAt:new Date().toISOString()}]))}else{console.log(JSON.stringify({number:9,state:'OPEN',isDraft:true,url:'javascript:alert(3)',statusCheckRollup:[]}))}`);
+  write(r6, 'run', `console.log(JSON.stringify([{databaseId:1,name:${JSON.stringify(XI)},status:'completed',conclusion:'failure',headBranch:'x',event:'push',url:'javascript:alert(4)',createdAt:new Date().toISOString()}]))`);
+  nodeIn(dash6, r6, {}, 'collect.mjs', '--init');
+  const cfg6 = path.join(out(r6), 'config');
+  const now6 = new Date().toISOString();
+  const fileUrl = `file:///${encodeURI(r6.replace(/\\/g, '/').replace(/^\//, ''))}/notes.md`;
+  writeFileSync(path.join(cfg6, 'settings.json'), JSON.stringify({ projectName: 'Leak test', summaryModel: 'small-test-model' }));
+  writeFileSync(path.join(cfg6, 'waves.json'), JSON.stringify([{ id: '1', name: XS, plans: [1] }]));
+  writeFileSync(path.join(cfg6, 'active.json'), JSON.stringify([{ plan: 1, title: XS + XI, wave: '1', stage: 'building', stageSince: now6, branch: 'plan/001_x',
+    note: `see ${r6}\\notes.md and /home/john doe/secret and C:\\Users\\Jane Q\\x and ${fileUrl} done` }]));
+  writeFileSync(path.join(cfg6, 'human.json'), JSON.stringify([{ what: XS, kind: XI, since: now6, note: `file at ${r6}/.env.local` }]));
+  writeFileSync(path.join(cfg6, 'rulings.json'), JSON.stringify([{ date: now6.slice(0, 10), what: XI, said: XS }]));
+  // A summary written for older facts: the page says a new one comes, and shows the bullets.
+  writeFileSync(path.join(out(r6), 'summary.json'), JSON.stringify({ now: ['Plan 1 is being built'], next: ['Review'], needsYou: ['Nothing'], factsHash: 'older', model: 'small-test-model', generatedAt: now6 }));
+  r = nodeIn(dash6, r6, { DASHBOARD_GH: process.execPath }, 'collect.mjs');
+  check('6 collect exits 0', r.code === 0, r.out);
+  const facts6 = nodeIn(dash6, r6, {}, 'summarize.mjs', '--print-facts');
+  check('6 summarize --print-facts prints the facts it would send (no call)', facts6.code === 0 && /^\{/.test(facts6.out.trim()), facts6.out.slice(0, 300));
+  {
+    const needles = ['repo one', 'repo%20one', 'A dir', 'A%20dir', '(x+y)', 'john doe', 'doe/secret', 'Jane Q', 'Q\\x', 'notes.md', '.env.local', path.basename(ROOT), ...pathForms(os.homedir())];
+    const outs = { 'data.json': readFileSync(path.join(out(r6), 'data.json'), 'utf8'), 'index.html': readHtml(r6), 'publish.html': readFileSync(path.join(out(r6), 'publish.html'), 'utf8'), 'summarize facts': facts6.out };
+    for (const [n, t] of Object.entries(outs)) { const hit = needles.filter((x) => t.includes(x)); check(`6 no fragment of a local path in ${n}`, !hit.length, `found: ${hit.join(' | ')}`); }
+    for (const n of ['index.html', 'publish.html']) {
+      const t = n === 'index.html' ? readHtml(r6) : readFileSync(path.join(out(r6), n), 'utf8');
+      const p = pageText(t);
+      check(`6 ${n}: no raw <script> or <img> from the data`, !/<script>alert|<img src=x/.test(p), (p.match(/.{0,40}(<script>alert|<img src=x).{0,40}/) || [''])[0]);
+      check(`6 ${n}: no javascript: link`, !/href="javascript:/i.test(t));
+      check(`6 ${n}: the inline data cannot close its script block`, !/<\/script/i.test(dataBlock(t)));
+      check(`6 ${n}: no unfilled \${...} in the page`, !/\$\{/.test(t), (t.match(/.{0,40}\$\{.{0,40}/) || [''])[0]);
+      check(`6 ${n}: the summary is shown, marked as written for older facts`, p.includes('Plan 1 is being built') && /The facts have changed since it was written/.test(p) && /within 15 minutes/.test(p));
+    }
+  }
+  // A forced fatal error (plansDir is not a text): exit 1, a minimal page, and no path in the message.
+  writeFileSync(path.join(cfg6, 'settings.json'), JSON.stringify({ projectName: 'Leak test', plansDir: 5 }));
+  r = nodeIn(dash6, r6, {}, 'collect.mjs');
+  {
+    const page = readHtml(r6);
+    const needles = ['repo one', 'repo%20one', 'A dir', 'A%20dir', '(x+y)', '%5Bz%5D', path.basename(ROOT)];
+    const hit = needles.filter((x) => r.out.includes(x) || page.includes(x));
+    check('6 a fatal error exits 1 and writes a page saying what failed', r.code === 1 && /hit an error/.test(page), r.out.slice(0, 300));
+    check('6 the fatal message (console and page) holds no fragment of the path', !hit.length, `found: ${hit.join(' | ')}\n      ${r.out.slice(0, 400)}`);
+  }
+
+  // ------------------------------------------------------------ 7. two files with one number; plans with no file
+  console.log('\n7. Two plan files with one number, a plan only on a branch, plans with no file');
+  const r7 = newRepo('twins');
+  write(r7, 'docs/plans/005_twin_a.md', plan('005', 'twin a', 'PROPOSED', 0, 2));
+  write(r7, 'docs/plans/005_twin_b.md', plan('005', 'twin b', 'DONE', 5, 0));
+  git(r7, 'add', '-A'); git(r7, 'commit', '-q', '-m', 'Plans');
+  git(r7, 'branch', 'plan/007_on_a_branch');
+  node(r7, 'collect.mjs', '--init');
+  // Plan 7 lives only on its branch; plan 8 has no file anywhere; plan 9 is listed to be written.
+  writeFileSync(path.join(out(r7), 'config', 'waves.json'), JSON.stringify([{ id: '1', name: 'w', plans: [5, 7, 8, 9], toBeWritten: [9] }]));
+  r = node(r7, 'collect.mjs');
+  check('7 collect exits 0', r.code === 0, r.out);
+  {
+    const d = readData(r7), pg = d.strip.programme, h = d.history, html = readHtml(r7);
+    const states = Object.fromEntries(d.waves.list[0].plans.map((p) => [p.plan, p.state]));
+    const p5 = d.waves.list[0].plans.find((p) => p.plan === 5);
+    check('7 plan 5: DONE from 005_twin_b.md, tasks 5 of 5 from the same file', states[5] === 'done' && p5.tasks && p5.tasks.done === 5 && p5.tasks.total === 5, JSON.stringify(p5));
+    check('7 states: 7 on its own branch, 8 not written yet, 9 to be written', states[7] === 'branch' && states[8] === 'unwritten' && states[9] === 'towrite', JSON.stringify(states));
+    // Remaining = every plan of the wave: 5 done (5 of 5 tasks), 7, 8, 9 with no tasks. Plans 1 of 4; tasks 5 of 5.
+    check('7 Remaining: plans 1 of 4, tasks 5 of 5', pg.plansDone === 1 && pg.plansTotal === 4 && pg.tasksDone === 5 && pg.tasksTotal === 5, JSON.stringify(pg));
+    // All time = plan documents: 5, 7 (its branch), 9 (listed to be written); 8 has no document and is left out.
+    check('7 All time: plans 1 of 3, tasks 5 of 5 (plan 8 left out)', h.plansDone === 1 && h.plansTotal === 3 && h.tasksDone === 5 && h.tasksTotal === 5, JSON.stringify(h));
+    check('7 a warning names the duplicate plan number', Array.isArray(d.warnings) && d.warnings.some((w) => /005/.test(w) && /005_twin_a\.md/.test(w) && /005_twin_b\.md/.test(w)), JSON.stringify(d.warnings));
+    check('7 the page shows the warning and "not written yet"', /more than one file/.test(html) && /not written yet/.test(html));
+    check('7 page, Remaining: 1 of 4 · 5 of 5; All time: 1 of 3 · 5 of 5', JSON.stringify(groupNumbers(html, 'Remaining')) === '[[1,4],[5,5]]' && JSON.stringify(groupNumbers(html, 'All time, history included')) === '[[1,3],[5,5]]', JSON.stringify([groupNumbers(html, 'Remaining'), groupNumbers(html, 'All time, history included')]));
+  }
 } catch (e) {
   check('the self-test ran to the end', false, e && e.stack ? e.stack : String(e));
 } finally {

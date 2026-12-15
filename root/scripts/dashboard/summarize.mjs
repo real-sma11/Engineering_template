@@ -10,6 +10,10 @@
 //   summary.json = { now: [..], next: [..], needsYou: [..], generatedAt, factsHash, model, usage }
 // On any failure the old summary stays and the script exits 0. Every call appends one line to
 // summary-usage.log. Node built-ins only.
+//
+// Usage: node scripts/dashboard/summarize.mjs [--force] [--print-facts]
+//   --force        call the model even when the facts are unchanged
+//   --print-facts  print the facts the model would be given, and stop (no call, nothing written)
 
 import { readFile, writeFile, appendFile, rename } from 'node:fs/promises';
 import { spawn, execFile } from 'node:child_process';
@@ -165,6 +169,7 @@ async function main() {
   let data;
   try { data = JSON.parse(await readFile(path.join(DIR, 'data.json'), 'utf8')); }
   catch { console.log('summarize: data.json is missing or unreadable; run collect.mjs first. Nothing done.'); return; }
+  if (ARGS.flags.has('--print-facts')) { console.log(JSON.stringify(brief(data), null, 2)); return; }
   const hash = factsHash(data);
   let old = null, oldShape = true;
   try { old = (await readFile(path.join(DIR, 'summary.hash'), 'utf8')).trim(); } catch { /* none yet */ }

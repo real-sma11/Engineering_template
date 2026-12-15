@@ -33,9 +33,12 @@ From the project folder:
 | Only the facts and the page | `node scripts/dashboard/collect.mjs` |
 
 The loop stops when the computer restarts; start it again (the AI does this at the start of a session when you use
-the dashboard). It writes `loop.pid` and `loop.log` in `.project-map/dashboard/`. Each step also runs on its own:
-`node scripts/dashboard/tokens.mjs` (token counts; `--rebuild` reads every log again), `node
-scripts/dashboard/summarize.mjs` (`--force` writes a summary even when the facts did not change).
+the dashboard). It writes `loop.pid`, `loop.heartbeat` and `loop.log` in `.project-map/dashboard/`. Only one loop runs
+at a time. A loop counts as running only while its process exists and its heartbeat is younger than three collect
+intervals, so a `loop.pid` left behind by a crash or a restart is removed by the next `--status` or `--detach` ("not
+running (stale pid file removed)"). Each step also runs on its own: `node scripts/dashboard/tokens.mjs` (token
+counts; `--rebuild` reads every log again), `node scripts/dashboard/summarize.mjs` (`--force` writes a summary even
+when the facts did not change; `--print-facts` prints exactly what the model would be given, and calls nothing).
 
 **First time:** `node scripts/dashboard/collect.mjs --init` creates `.project-map/dashboard/config/` from
 `config.example/` (never overwriting a file that is there). The list files start empty; `--keep-examples` keeps the
@@ -80,7 +83,14 @@ How plans are counted: a plan file is `NNN_name.md` in `docs/plans/`; its status
 tasks are the `- [x]` / `- [ ]` lines of section `## 6.` (lines inside an HTML comment block are examples and are not
 counted). A finished plan counts only its ticked tasks (an unticked task of a finished plan was dropped). Superseded
 plans are left out. Older plan files without a number count as completed, with every checklist line they have.
-`README.md` and `INDEX.md` in the plans folder are not plans.
+`README.md` and `INDEX.md` in the plans folder are not plans. When two files share one number, one decides: the one
+whose status is DONE, else the first by name with a status line; its status and its tasks are used together, and the
+foot of the page names the duplicate number under "Please check".
+
+A plan listed in `waves.json` with no file on the main checkout is shown as: **on its own branch** when a worktree, a
+plans-mirror copy or a git branch with its number (`plan/007_…`) exists; **to be written** when `toBeWritten` lists
+it; otherwise **not written yet**. All three count under "Remaining" (as plans with no tasks yet). Under "All time"
+(every plan document) a plan on its own branch and a plan to be written count; a plan not written yet does not.
 
 ## The hand-kept files (`.project-map/dashboard/config/`)
 
@@ -156,8 +166,13 @@ commit production runs), `production.deployedDate`, `production.note`, `notYetLi
 - Nothing leaves this computer except the `gh` calls to GitHub (read-only) and the summary call (the facts only).
 - `tokens.mjs` reads the Claude Code session logs for numbers only: it never copies, stores or prints what was said,
   and `tokens.json` holds totals only (no session ids, no file names).
-- `data.json` and the pages never hold an absolute path of this computer, a token or a key: the collector removes
-  them before writing.
+- `data.json`, the pages and the facts sent to the summary model never hold an absolute path of this computer, a
+  token or a key: the collector removes them before writing. The folders it knows (the project, its parent folder,
+  the output and config folders, your home and temp folders) are removed in every form they take (with `/` or `\`,
+  URL-encoded, as a `file:///` address, any letter case), with the rest of the path after them; any other
+  path-looking text (a drive letter, `~/`, `/home/…`, `/Users/…` and other Unix roots, a network share) is removed
+  up to its end, spaces included, and shows as "(a local path)".
+- Links on the page point only to `https://` addresses; any other address is shown as plain text.
 
 ## A copy for your phone (optional)
 

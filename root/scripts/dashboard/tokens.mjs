@@ -167,7 +167,7 @@ async function headHash(abs, len) {
 function freshRecord(kind) { return { kind, size: 0, mtimeMs: 0, offset: 0, headLen: 0, headHash: '', days: {}, hours: {}, win: [], ids: [] }; }
 
 // Message ids already counted in ANY file (a resumed or forked session copies earlier messages into a new
-// log; about 1 % of all tokens in one measured project). Each file keeps the ids it counted, so a
+// log, and counting them again would count the same tokens twice). Each file keeps the ids it counted, so a
 // file read again from zero first gives its ids back.
 const counted = new Set();
 let skippedCopies = 0;

@@ -265,8 +265,9 @@ commits, the pull requests and CI runs, the launch list, the open defects, token
   small model, at most every 15 minutes and only when the facts changed.
 - **The project map is different:** the `project-map` agent draws a detailed picture of the project at milestones;
   the dashboard is a live board kept fresh by a script. When both exist, each links to the other.
-- **A copy on your phone** is possible: ask the AI. It is published as a private page only you can open, never
-  public.
+- **A copy on your phone** is optional: when you ask, the AI publishes it through whatever publishing connector you
+  have, as a private page only you can open. It is never published automatically and never made public; the kit
+  itself publishes nothing.
 
 ---
 

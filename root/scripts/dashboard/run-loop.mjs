@@ -6,9 +6,12 @@
 //   collect.mjs    every collectEverySeconds (default 120): the facts and the page, no AI
 //   summarize.mjs  every summaryEveryMinutes (default 15): the plain-words summary by a small model, and only when
 //                  the facts changed (otherwise it makes no call)
-// (the cadences are in config/settings.json). The loop writes its process id to loop.pid and its log to loop.log in
-// the output folder (the log is cleared when it passes 1 MB), refuses to start while another loop of the same output
-// folder is alive, and exits within a few seconds when a file named "stop" appears in the output folder.
+// (the cadences are in config/settings.json). The loop writes { pid, startedAt } to loop.pid, touches loop.heartbeat
+// every few seconds and logs to loop.log in the output folder (the log is cleared when it passes 1 MB). It refuses to
+// start while another loop of the same output folder is alive, and exits within a few seconds when a file named
+// "stop" appears in the output folder. A loop counts as alive only when its process exists AND its heartbeat is
+// younger than three collect intervals: a loop.pid left behind by a crash or a restart, whose number the system has
+// since given to another process, is stale and is removed.
 //
 // Usage (from the repository root):
 //   node scripts/dashboard/run-loop.mjs --detach   start the loop in the background and return at once
@@ -28,6 +31,7 @@ const OUT = ctx.out;
 const PID_FILE = path.join(OUT, 'loop.pid');
 const LOG_FILE = path.join(OUT, 'loop.log');
 const STOP_FILE = path.join(OUT, 'stop');
+const HEARTBEAT_FILE = path.join(OUT, 'loop.heartbeat');
 const childArgs = passArgs({ repo: ctx.repo, out: ctx.out, config: ctx.config });
 mkdirSync(OUT, { recursive: true });
 
@@ -42,9 +46,22 @@ function alive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
 }
-function runningPid() {
-  try { const pid = Number(readFileSync(PID_FILE, 'utf8').trim()); return alive(pid) && pid !== process.pid ? pid : null; } catch { return null; }
+let collectEveryMs = 120000;
+// { pid } of a live loop, { stale: true } for a pid file that no live loop owns, or {} when there is no pid file.
+function loopState() {
+  let text;
+  try { text = readFileSync(PID_FILE, 'utf8').trim(); } catch { return {}; }
+  let pid = NaN;
+  try { const j = JSON.parse(text); pid = Number(typeof j === 'object' && j ? j.pid : j); } catch { pid = Number(text); }
+  if (pid === process.pid) return {};
+  let beatAge = Infinity;
+  try { beatAge = Date.now() - statSync(HEARTBEAT_FILE).mtimeMs; } catch { /* no heartbeat */ }
+  if (alive(pid) && beatAge <= 3 * collectEveryMs) return { pid };
+  return { stale: true };
 }
+function removeStale() { for (const f of [PID_FILE, HEARTBEAT_FILE]) { try { unlinkSync(f); } catch { /* ignore */ } } }
+function runningPid() { const s = loopState(); if (s.stale) { removeStale(); log('removed a stale loop.pid (no live loop with a fresh heartbeat)'); } return s.pid || null; }
+const beat = () => { try { writeFileSync(HEARTBEAT_FILE, new Date().toISOString(), 'ascii'); } catch { /* best effort */ } };
 
 // One step as its own process, with a time limit; its output goes to the log.
 function step(script, timeoutSec) {
@@ -70,9 +87,15 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const stopRequested = () => existsSync(STOP_FILE);
 
 async function main() {
+  const { settings } = await readSettings(ctx.config);
+  collectEveryMs = Math.max(30, Number(settings.collectEverySeconds) || 120) * 1000;
+  const tokensEveryMs = Math.max(1, Number(settings.tokensEveryMinutes) || 5) * 60000;
+  const summaryEveryMs = Math.max(1, Number(settings.summaryEveryMinutes) || 15) * 60000;
+
   if (args.flags.has('--status')) {
-    const pid = runningPid();
-    console.log(pid ? `run-loop: running (pid ${pid}); log: ${path.relative(ctx.repo, LOG_FILE)}` : 'run-loop: not running');
+    const s = loopState();
+    if (s.stale) removeStale();
+    console.log(s.pid ? `run-loop: running (pid ${s.pid}); log: ${path.relative(ctx.repo, LOG_FILE)}` : s.stale ? 'run-loop: not running (stale pid file removed)' : 'run-loop: not running');
     return 0;
   }
   if (args.flags.has('--stop')) {
@@ -92,11 +115,6 @@ async function main() {
     return 0;
   }
 
-  const { settings } = await readSettings(ctx.config);
-  const collectEveryMs = Math.max(30, Number(settings.collectEverySeconds) || 120) * 1000;
-  const tokensEveryMs = Math.max(1, Number(settings.tokensEveryMinutes) || 5) * 60000;
-  const summaryEveryMs = Math.max(1, Number(settings.summaryEveryMinutes) || 15) * 60000;
-
   if (args.flags.has('--once')) {
     const codes = [await step('tokens.mjs', 600), await step('collect.mjs', 60), await step('summarize.mjs', 240)];
     const bad = codes.some((c) => c !== 0);
@@ -107,15 +125,24 @@ async function main() {
   const other = runningPid();
   if (other) { log(`not started: a loop is already running (pid ${other})`); console.log(`run-loop: already running (pid ${other})`); return 0; }
   if (stopRequested()) { try { unlinkSync(STOP_FILE); } catch { /* ignore */ } log('removed an old stop file'); }
-  writeFileSync(PID_FILE, String(process.pid), 'ascii');
+  writeFileSync(PID_FILE, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }), 'ascii');
+  beat();
+  // The heartbeat goes on during long steps too (a token count can take minutes the first time).
+  const beatTimer = setInterval(beat, Math.min(30000, Math.floor(collectEveryMs / 3)));
+  beatTimer.unref();
   log(`started (pid ${process.pid})`);
-  const cleanup = () => { try { if (Number(readFileSync(PID_FILE, 'utf8').trim()) === process.pid) unlinkSync(PID_FILE); } catch { /* ignore */ } try { unlinkSync(STOP_FILE); } catch { /* ignore */ } };
+  const cleanup = () => {
+    clearInterval(beatTimer);
+    try { if (Number(JSON.parse(readFileSync(PID_FILE, 'utf8')).pid) === process.pid) { unlinkSync(PID_FILE); try { unlinkSync(HEARTBEAT_FILE); } catch { /* ignore */ } } } catch { /* ignore */ }
+    try { unlinkSync(STOP_FILE); } catch { /* ignore */ }
+  };
   process.on('SIGINT', () => { log('stopped (Ctrl+C)'); cleanup(); process.exit(0); });
   process.on('SIGTERM', () => { log('stopped (terminated)'); cleanup(); process.exit(0); });
 
   let lastTokens = 0, lastSummary = 0;
   while (!stopRequested()) {
     if (Date.now() - lastTokens >= tokensEveryMs) { await step('tokens.mjs', 600); lastTokens = Date.now(); if (stopRequested()) break; }
+    beat();
     await step('collect.mjs', 60);
     if (Date.now() - lastSummary >= summaryEveryMs) { if (stopRequested()) break; await step('summarize.mjs', 240); lastSummary = Date.now(); }
     const until = Date.now() + collectEveryMs;

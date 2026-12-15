@@ -17,6 +17,8 @@
 import { readFile, writeFile, stat, readdir, rename, open, mkdir, copyFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import { pathToFileURL } from 'node:url';
 import { factsHash } from './facts-hash.mjs';
 import { SCRIPT_DIR, parseArgs, resolveContext, readSettings, run as runCmd, resolveClaude, modelIsSet, weekdayName, weekStart } from './common.mjs';
 
@@ -55,14 +57,48 @@ const run = (cmd, args, opts = {}) => runCmd(cmd, args, { cwd: REPO || process.c
 const sources = {}; // name -> { ok, reason }
 function noteSource(name, ok, reason = '') { sources[name] = { ok, reason: ok ? '' : reason }; }
 
-// Remove tokens/keys and absolute local paths from any text that could reach the page.
+// Remove tokens/keys and absolute local paths from any text that could reach the page, data.json or the summary.
+// Two passes. (1) The folders this run knows (the repository, its parent, the output and config folders, the home and
+// temp folders) are replaced literally in every form they take: as written, with / or \, JSON-escaped (\\),
+// URL-encoded and as a file:/// URL, in any letter case, together with the rest of the path that follows them.
+// (2) Any other path-looking run: a drive letter, a UNC share, a file:// URL, ~/ or a Unix root folder, up to a
+// quote, an angle bracket, a pipe, a backtick or the line end. A space continues the path only when the next word
+// holds a / or \ (or ends the text), so "C:\Users\Jane Q\x and more" loses the whole path and keeps "and more".
+// Hiding a little too much is accepted; a leaked fragment is not.
+const LOCAL_PATH = '(a local path)';
+const escapeRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const PATH_CHAR = String.raw`[^\s"'<>|\`]`;
+const PATH_BODY = String.raw`(?:${PATH_CHAR}|[ \t]+(?=${PATH_CHAR}*[\\/]|${PATH_CHAR}+[ \t]*(?:$|["'<>|\`\r\n])))*`;
+const GENERIC_PATH_RE = new RegExp([
+  String.raw`file:\/\/\/?${PATH_BODY}`,
+  String.raw`(?<![A-Za-z0-9])[A-Za-z]:[\\/]${PATH_BODY}`,
+  String.raw`\\\\[A-Za-z0-9._$-]+[\\/]${PATH_BODY}`,
+  String.raw`(?<![\w.:/~-])~[\\/]${PATH_BODY}`,
+  String.raw`(?<![\w.:/-])\/(?:c|d|e|Users|home|tmp|mnt|var|private|opt|srv|root|Volumes|workspace|workspaces|run|media|data)(?=[\\/])${PATH_BODY}`,
+].join('|'), 'gm');
+let KNOWN_PATH_RE = null;
+function setKnownPaths(list) {
+  const forms = new Set();
+  for (const p of list) {
+    if (!p) continue;
+    const abs = path.resolve(String(p));
+    for (const f of new Set([abs, abs.replace(/\\/g, '/'), abs.replace(/\//g, '\\')])) {
+      forms.add(f);
+      forms.add(f.replace(/\\/g, '\\\\'));
+      forms.add(encodeURI(f));
+      forms.add(encodeURI(f.replace(/\\/g, '/')));
+    }
+    try { const u = pathToFileURL(abs); forms.add(u.href); forms.add(u.pathname); forms.add(decodeURI(u.pathname)); } catch { /* ignore */ }
+  }
+  const list2 = [...forms].filter((f) => f.length > 3 && f !== '/' && !/^[A-Za-z]:[\\/]?$/.test(f)).sort((a, b) => b.length - a.length);
+  KNOWN_PATH_RE = list2.length ? new RegExp(String.raw`(?:file:\/\/\/?)?(?:${list2.map(escapeRe).join('|')})(?![A-Za-z0-9._-])(?:[\\/]${PATH_BODY})?`, 'gim') : null;
+}
+setKnownPaths([os.homedir(), os.tmpdir()]);
 function scrub(s) {
   if (s == null) return s;
-  return String(s)
-    .replace(/\b(gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9_-]{16,}|xox[abp]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b/g, '[hidden]')
-    .replace(/(?<![A-Za-z0-9])[A-Za-z]:[\\/][^\s"'<>|,;)\]]*/g, '(a local path)')
-    .replace(/\\\\[^\s"'<>|,;)\]]+/g, '(a local path)')
-    .replace(/(?<![\w.:/-])\/(?:c|d|e|Users|home|tmp|mnt|var|private|opt|srv|root|Volumes|workspace|workspaces)\/[^\s"'<>|,;)\]]*/g, '(a local path)');
+  let t = String(s).replace(/\b(gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9_-]{16,}|xox[abp]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b/g, '[hidden]');
+  if (KNOWN_PATH_RE) t = t.replace(KNOWN_PATH_RE, LOCAL_PATH);
+  return t.replace(GENERIC_PATH_RE, LOCAL_PATH);
 }
 function scrubDeep(v) {
   if (typeof v === 'string') return /^https:\/\/github\.com\//.test(v) ? v : scrub(v);
@@ -127,6 +163,27 @@ function tasksOf(text) {
     else if (/^\s*[-*]\s+\[ \]/.test(line)) open++;
   }
   return found ? { done, total: done + open } : null;
+}
+// When two files share one plan number, one file decides: the one whose Status says DONE, else the first (by name)
+// that has a Status line, else the first that can be read. Its status and its tasks are used together, never the
+// status of one file and the tasks of another; the page names the duplicate number (warnings).
+const warnings = new Set();
+const choiceCache = new Map();
+async function choosePlanFile(files) {
+  const key = (files || []).join('\n');
+  if (!files || !files.length) return null;
+  if (choiceCache.has(key)) return choiceCache.get(key);
+  const read = [];
+  for (const f of [...files].sort()) { try { const t = await readFile(f, 'utf8'); read.push({ file: f, status: statusOf(t), tasks: tasksOf(t) }); } catch { /* skip */ } }
+  const pick = read.find((x) => statusWord(x.status) === 'DONE') || read.find((x) => x.status) || read[0] || null;
+  const res = pick ? { file: pick.file, status: pick.status, word: statusWord(pick.status), tasks: pick.tasks && pick.tasks.total ? pick.tasks : null } : null;
+  if (files.length > 1) {
+    const names = [...files].map((f) => path.basename(f)).sort();
+    const num = planNumOf(names[0]);
+    warnings.add(`plan ${String(num).padStart(3, '0')} has more than one file (${names.join(', ')})${res ? `; its status and tasks come from ${path.basename(res.file)}` : ''}`);
+  }
+  choiceCache.set(key, res);
+  return res;
 }
 function planOfBranch(b) { const m = (b || '').match(/(?:^|\/)(\d{3})[_-]/); return m ? Number(m[1]) : null; }
 function localDayKey(d) { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; }
@@ -420,10 +477,15 @@ async function collectWaves(activeList) {
   async function mainStatus(num) {
     if (statusCache.has(num)) return statusCache.get(num);
     const files = byNum.get(num) || [];
-    const sts = [];
-    for (const f of files) { try { const s = statusOf(await readHead(f)); if (s) sts.push(s); } catch { /* skip */ } }
-    const res = { exists: files.length > 0, done: sts.some((s) => /^DONE\b/i.test(s)), status: sts.find((s) => /^DONE\b/i.test(s)) || sts[0] || null };
+    const c = await choosePlanFile(files);
+    const res = { exists: files.length > 0, done: !!c && c.word === 'DONE', status: c ? c.status : null, tasks: c ? c.tasks : null };
     statusCache.set(num, res); return res;
+  }
+  // Plan numbers that have a branch (local or on the remote), for plans with no file on the main checkout yet.
+  const branchPlans = new Set();
+  if (!NO_COMMITS) {
+    const refs = await run('git', ['-C', REPO, 'for-each-ref', '--format=%(refname:short)', 'refs/heads', 'refs/remotes']);
+    if (refs.ok) for (const b of refs.stdout.split(/\r?\n/)) { const n = planOfBranch(b.trim()); if (n != null) branchPlans.add(n); }
   }
   // The plan's task count from the first file of a folder whose section 6 has a checklist.
   async function tasksIn(files) {
@@ -440,20 +502,25 @@ async function collectWaves(activeList) {
       else {
         branch = await branchStatus(num);
         if (branch && /^IN PROGRESS\b/i.test(branch.status)) state = 'paused';
-        else if (!ms.exists) state = toWrite.has(num) ? 'towrite' : 'branch';
+        else if (!ms.exists) {
+          // No file on the main checkout: to be written (listed in toBeWritten), on its own branch (a worktree, a
+          // plans-mirror copy or a branch with its number), else not written yet.
+          const elsewhere = branch || branchPlans.has(num) || (mirrorDir && ((await planFilesIn(mirrorDir, num)) || []).length);
+          state = toWrite.has(num) ? 'towrite' : elsewhere ? 'branch' : 'unwritten';
+        }
         else state = 'notstarted';
       }
       // Programme totals: the best task count known for the plan. A finished plan is read on the main checkout; a plan
       // in flight from its card (its branch); any other from its branch worktree, then the plans mirror, then main.
       let tasks = null;
-      if (state === 'done') tasks = await tasksIn(byNum.get(num));
+      if (state === 'done') tasks = ms.tasks;
       else if (state === 'inflight' && a && a.tasks && a.tasks.total) tasks = { done: a.tasks.done, total: a.tasks.total };
       if (!tasks && state !== 'done') {
         if (!branch) branch = await branchStatus(num);
         if (branch && branch.tasks && branch.tasks.total) tasks = branch.tasks;
       }
       if (!tasks && mirrorDir) tasks = await tasksIn(await planFilesIn(mirrorDir, num));
-      if (!tasks) tasks = await tasksIn(byNum.get(num));
+      if (!tasks) tasks = ms.tasks;
       return {
         plan: num, state, status: ms.status ? ms.status.slice(0, 160) : null, stage: a ? a.stage : null,
         branchStatus: branch ? branch.status.slice(0, 160) : null, branchTasks: branch ? branch.tasks : null, tasks,
@@ -462,7 +529,7 @@ async function collectWaves(activeList) {
   const waves = await Promise.all(list.filter((w) => w && Array.isArray(w.plans)).map(async (w) => {
     const toWrite = new Set((w.toBeWritten || []).map(Number));
     const plans = await Promise.all(w.plans.map(Number).map((num) => planInfo(num, toWrite)));
-    const counts = { done: 0, inflight: 0, paused: 0, notstarted: 0, branch: 0, towrite: 0 };
+    const counts = { done: 0, inflight: 0, paused: 0, notstarted: 0, branch: 0, towrite: 0, unwritten: 0 };
     for (const p of plans) counts[p.state]++;
     return { id: String(w.id ?? ''), name: w.name || String(w.id ?? ''), note: w.note || null, plans, counts, total: plans.length };
   }));
@@ -499,16 +566,10 @@ async function collectHistory(waves) {
   };
   for (const num of new Set([...byNum.keys(), ...prog.keys()])) {
     const p = prog.get(num);
-    if (p) { add(p.state === 'done', p.tasks); continue; }
-    let word = null, tasks = null;
-    for (const f of byNum.get(num) || []) {
-      try {
-        const t = await readFile(f, 'utf8');
-        const w = statusWord(statusOf(t));
-        if (w && (word === null || w === 'DONE')) word = w;
-        if (!tasks) { const x = tasksOf(t); if (x && x.total) tasks = x; }
-      } catch { /* skip */ }
-    }
+    // A programme plan with no document anywhere (not written yet, and not listed to be written) is not counted.
+    if (p) { if (p.state !== 'unwritten') add(p.state === 'done', p.tasks); continue; }
+    const c = await choosePlanFile(byNum.get(num));
+    const word = c ? c.word : null, tasks = c ? c.tasks : null;
     if (word === 'SUPERSEDED') { out.superseded++; continue; }
     add(word === 'DONE', tasks);
   }
@@ -734,7 +795,7 @@ async function collectSummary() {
   let reason;
   if (!modelIsSet(SETTINGS.summaryModel)) reason = 'no summary model is set (summaryModel in config/settings.json)';
   else if (!resolveClaude()) reason = 'the Claude Code CLI was not found on this computer';
-  else reason = 'no summary yet: summarize.mjs has not written one (it runs every 15 minutes while the loop runs, and only when the facts changed)';
+  else reason = `no summary yet: summarize.mjs has not written one (it runs every ${SETTINGS.summaryEveryMinutes} minutes while the loop runs, and only when the facts changed)`;
   noteSource('summary', false, reason);
   return { available: false, reason };
 }
@@ -763,12 +824,15 @@ const badge = (text, kind = 'idle') => `<span class="badge b-${kind}">${esc(text
 function panel(id, title, inner, { available = true, reason = '', sub = '' } = {}) {
   return `<section id="${id}" class="panel"><h2>${esc(title)}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}${available ? inner : `<p class="na">${badge('not available')} ${esc(reason)}</p>`}</section>`;
 }
+// A link only for an https:// address; anything else (javascript:, data:, a local path) is shown as plain text.
+const safeUrl = (u) => (typeof u === 'string' && /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : null);
+const link = (u, text) => { const h = safeUrl(u); return h ? `<a href="${esc(h)}">${text}</a>` : text; };
 const planChip = (n) => (n == null ? '' : `<span class="pnum">Plan ${esc(n)}</span>`);
 
 function renderSummary(s, currentHash) {
   if (!s.available) return panel('summary', 'In plain words', '', { available: false, reason: s.reason || 'no summary yet' });
   const fresh = s.factsHash && s.factsHash === currentHash;
-  const sub = `Written by a small AI model${s.model ? ` (${esc(s.model)})` : ''}${s.generatedAt ? ` at ${esc(fmtWhen(s.generatedAt))} (${ago(s.generatedAt)})` : ''} from the facts on this page. If it disagrees with the panels below, the panels win.${fresh ? '' : ' <b>The facts have changed since it was written;</b> a new one is written within ${esc(SETTINGS.summaryEveryMinutes)} minutes while the loop runs.'}`;
+  const sub = `Written by a small AI model${s.model ? ` (${esc(s.model)})` : ''}${s.generatedAt ? ` at ${esc(fmtWhen(s.generatedAt))} (${ago(s.generatedAt)})` : ''} from the facts on this page. If it disagrees with the panels below, the panels win.${fresh ? '' : ` <b>The facts have changed since it was written;</b> a new one is written within ${esc(SETTINGS.summaryEveryMinutes)} minutes while the loop runs.`}`;
   const ul = (items) => (items.length ? `<ul class="bullets">${items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '<p class="empty">Nothing to report.</p>');
   return panel('summary', 'In plain words', `<div class="sumgrid"><div><h3>Happening now</h3>${ul(s.now)}</div><div><h3>Next</h3>${ul(s.next)}</div><div><h3>Needs you</h3>${ul(s.needsYou)}</div></div>`, { sub });
 }
@@ -910,7 +974,7 @@ function renderWeek(w, tk) {
   if (!w) return '';
   const head = `<div class="week-h"><h3>This week</h3><span class="small muted">${esc(fmtDay(w.start))} – ${esc(fmtDay(w.end))} (${weekWords()}, from 00:00, this computer's time; weekStartDay in config/settings.json)</span></div>`;
   if (!w.available) return `${head}<p class="na">${badge('not available')} ${esc(w.reason)}</p>`;
-  const prs = statCell('Pull requests merged', `<div class="stat-num">${w.prsMerged}</div><div class="small muted">merged into main, one per pull request</div>`);
+  const prs = statCell('Pull requests merged', `<div class="stat-num">${w.prsMerged}</div><div class="small muted">merged into ${esc(MAIN_NAME)}, one per pull request</div>`);
   const commits = statCell('Commits', w.commitsAll == null
     ? `<div class="small">${badge('not available')} ${esc(w.allReason)}</div><div class="small muted">on ${esc(MAIN_NAME)}: ${w.commitsMain}</div>`
     : `<div class="stat-num">${w.commitsAll}</div><div class="small muted">on all branches · on ${esc(MAIN_NAME)}: ${w.commitsMain}</div>`);
@@ -922,9 +986,9 @@ function renderWeek(w, tk) {
   const ln = w.lines;
   const linesCell = statCell('Lines changed', !ln || !ln.available
     ? `<div class="small">${badge('not available')} ${esc(ln ? ln.reason : 'not computed')}</div>`
-    : `<div class="stat-num" title="${esc(fmtNum(ln.total))}">${esc(shortN(ln.total))}</div><div class="small muted">added: ${esc(fmtNum(ln.added))} · removed: ${esc(fmtNum(ln.removed))}</div><div class="small muted">in ${esc(fmtNum(ln.files))} files, merged into main</div>`);
+    : `<div class="stat-num" title="${esc(fmtNum(ln.total))}">${esc(shortN(ln.total))}</div><div class="small muted">added: ${esc(fmtNum(ln.added))} · removed: ${esc(fmtNum(ln.removed))}</div><div class="small muted">in ${esc(fmtNum(ln.files))} files, merged into ${esc(MAIN_NAME)}</div>`);
   const tokens = statCell('Tokens', tokensCell(tk));
-  const note = `<p class="small muted">Plans merged this week: ${w.mergedPlans.length ? w.mergedPlans.map((n) => esc(n)).join(', ') : 'none'}. The in-flight part counts every ticked task of the plans in flight, including tasks ticked before this week: a plan file does not record when a task was ticked. Lines changed compares main at the start of the week with main now: every kind of file (code, tests, documents, generated files), counted once however many edits it took.</p>`;
+  const note = `<p class="small muted">Plans merged this week: ${w.mergedPlans.length ? w.mergedPlans.map((n) => esc(n)).join(', ') : 'none'}. The in-flight part counts every ticked task of the plans in flight, including tasks ticked before this week: a plan file does not record when a task was ticked. Lines changed compares ${esc(MAIN_NAME)} at the start of the week with ${esc(MAIN_NAME)} now: every kind of file (code, tests, documents, generated files), counted once however many edits it took.</p>`;
   return `${head}<div class="strip strip-5">${prs}${commits}${tasks}${linesCell}${tokens}</div>${renderWeekChart(w, tk)}${note}`;
 }
 
@@ -1071,9 +1135,9 @@ function renderPr(p) {
   if (!pr) return '';
   if (pr.none) return '<div class="small muted">No pull request yet.</div>';
   if (pr.unavailable && !pr.number) return `<div class="small">${badge('not available')} Pull request: ${esc(pr.reason)}</div>`;
-  if (pr.unavailable) return `<div class="small">Pull request <a href="${esc(pr.url)}">#${esc(pr.number)}</a> — ${badge('not available')} ${esc(pr.reason)}</div>`;
+  if (pr.unavailable) return `<div class="small">Pull request ${link(pr.url, `#${esc(pr.number)}`)} — ${badge('not available')} ${esc(pr.reason)}</div>`;
   const st = pr.state === 'merged' ? badge('merged', 'ok') : pr.state === 'closed' ? badge('closed', 'idle') : pr.isDraft ? badge('draft', 'idle') : badge('ready', 'info');
-  return `<div class="small">Pull request <a href="${esc(pr.url)}">#${esc(pr.number)}</a> ${st} ${renderChecks(pr.checks)}</div>`;
+  return `<div class="small">Pull request ${link(pr.url, `#${esc(pr.number)}`)} ${st} ${renderChecks(pr.checks)}</div>`;
 }
 function renderPlanCard(p) {
   const tasks = p.tasks
@@ -1133,7 +1197,7 @@ function renderRuns(r, locks) {
   let inner = '';
   if (!r.available) inner += `<p class="na">${badge('not available')} ${esc(r.reason)}</p>`;
   else {
-    const line = (x) => `<li><span class="sym" aria-hidden="true">${x.done ? ({ passed: '✓', failed: '✗', cancelled: '–', skipped: '↷' }[x.result] || '•') : '●'}</span> ${badge(x.result, x.done ? ({ passed: 'ok', failed: 'bad', 'failed (too slow)': 'bad', 'failed to start': 'bad' }[x.result] || 'idle') : 'info')} <b>${esc(x.plainName)}</b> — ${x.onMain ? `on ${esc(MAIN_NAME)}` : x.plan ? `for Plan ${esc(x.plan)}` : esc(x.branch)} · ${esc(x.event)} · ${x.done ? `started ${esc(fmtWhen(x.createdAt))} (${ago(x.createdAt)})` : `${ago(x.createdAt, { prefix: 'running for ', suffix: '' })}`} · <a href="${esc(x.url)}">open</a></li>`;
+    const line = (x) => `<li><span class="sym" aria-hidden="true">${x.done ? ({ passed: '✓', failed: '✗', cancelled: '–', skipped: '↷' }[x.result] || '•') : '●'}</span> ${badge(x.result, x.done ? ({ passed: 'ok', failed: 'bad', 'failed (too slow)': 'bad', 'failed to start': 'bad' }[x.result] || 'idle') : 'info')} <b>${esc(x.plainName)}</b> — ${x.onMain ? `on ${esc(MAIN_NAME)}` : x.plan ? `for Plan ${esc(x.plan)}` : esc(x.branch)} · ${esc(x.event)} · ${x.done ? `started ${esc(fmtWhen(x.createdAt))} (${ago(x.createdAt)})` : `${ago(x.createdAt, { prefix: 'running for ', suffix: '' })}`} · ${link(x.url, 'open')}</li>`;
     inner += `<h3>Running now</h3>${r.inProgress.length ? `<ul class="runs">${r.inProgress.map(line).join('')}</ul>` : '<p class="empty">Nothing is running on the build servers.</p>'}`;
     inner += `<h3>Last five results</h3>${r.recent.length ? `<ul class="runs">${r.recent.map(line).join('')}</ul>` : '<p class="empty">No finished run in the last 20.</p>'}`;
   }
@@ -1146,8 +1210,8 @@ function renderRuns(r, locks) {
 
 function renderWaves(w) {
   if (!w.available) return panel('waves', 'Waves', '', w);
-  const sym = { done: '✓', inflight: '●', paused: '◐', notstarted: '○', branch: '◇', towrite: '✎' };
-  const words = { done: 'done', inflight: 'in flight', paused: 'started on its branch, paused', notstarted: 'not started', branch: 'on its own branch', towrite: 'to be written' };
+  const sym = { done: '✓', inflight: '●', paused: '◐', notstarted: '○', branch: '◇', towrite: '✎', unwritten: '·' };
+  const words = { done: 'done', inflight: 'in flight', paused: 'started on its branch, paused', notstarted: 'not started', branch: 'on its own branch', towrite: 'to be written', unwritten: 'not written yet' };
   const legend = `<p class="sub">${Object.keys(sym).map((k) => `<span class="chip c-${k}">${sym[k]} ${words[k]}</span>`).join(' ')}</p>`;
   const rows = w.list.map((x) => {
     const pct = (n) => (x.total ? (100 * n) / x.total : 0);
@@ -1161,7 +1225,7 @@ function renderWaves(w) {
       <div class="chips">${x.plans.map((p) => `<span class="chip c-${p.state}" title="${esc(tip(p))}">${sym[p.state]} ${p.plan}${p.state === 'paused' && p.branchTasks ? `<span class="chip-sub"> ${p.branchTasks.done}/${p.branchTasks.total}</span>` : ''}</span>`).join('')}</div>
     </div>`;
   }).join('');
-  return panel('waves', 'Waves', legend + rows, { sub: `Done = the plan file on the main checkout says DONE. In flight = listed as being worked on now (config/active.json). Started, paused = its branch worktree's copy says IN PROGRESS (numbers = tasks ticked there). On its own branch = no copy of the plan on ${esc(MAIN_NAME)} yet. The waves come from config/waves.json.` });
+  return panel('waves', 'Waves', legend + rows, { sub: `Done = the plan file on the main checkout says DONE. In flight = listed as being worked on now (config/active.json). Started, paused = its branch worktree's copy says IN PROGRESS (numbers = tasks ticked there). On its own branch = no copy of the plan on ${esc(MAIN_NAME)} yet, but a worktree, a plans-mirror copy or a branch with its number. To be written = listed in toBeWritten. Not written yet = no file anywhere and not listed to be written. The waves come from config/waves.json.` });
 }
 
 function renderMerged(m, tp) {
@@ -1173,7 +1237,7 @@ function renderMerged(m, tp) {
   } else inner += `<p class="na">${badge('not available')} Merges per day: ${esc(tp.reason)}</p>`;
   if (!m.available) inner += `<p class="na">${badge('not available')} ${esc(m.reason)}</p>`;
   else inner += `<h3>The last ${m.list.length} changes on ${esc(MAIN_NAME)}</h3><ul class="merged">${m.list.map((x) => `<li>
-      <div class="small muted">${esc(fmtDay(x.date))} ${esc(fmtTime(x.date))} · ${x.pr ? (GH_WEB ? `<a href="${GH_WEB}/pull/${x.pr}">#${x.pr}</a> · ` : `#${x.pr} · `) : ''}<span class="mono-i">${esc(x.hash)}</span> ${x.live === true ? badge('live', 'ok') : x.live === false ? badge('not yet live', 'warn') : ''}</div>
+      <div class="small muted">${esc(fmtDay(x.date))} ${esc(fmtTime(x.date))} · ${x.pr ? `${link(GH_WEB ? `${GH_WEB}/pull/${x.pr}` : null, `#${esc(x.pr)}`)} · ` : ''}<span class="mono-i">${esc(x.hash)}</span> ${x.live === true ? badge('live', 'ok') : x.live === false ? badge('not yet live', 'warn') : ''}</div>
       <div>${planChip(x.plan)} <b>${esc(x.headline)}</b></div>
       ${x.detail ? `<div class="small muted">${esc(x.detail)}</div>` : ''}
     </li>`).join('')}</ul>`;
@@ -1268,6 +1332,7 @@ ul.plain li::before{content:"–";position:absolute;left:0;color:var(--muted)}
 .chip-sub{font-size:10px;opacity:.85}
 .c-notstarted{color:var(--muted)}
 .c-branch{color:var(--muted);border-style:dashed;border-color:var(--idle)}
+.c-unwritten{color:var(--muted);border-style:dashed;border-color:var(--idle);opacity:.75}
 .c-towrite{color:var(--muted);border-style:dotted;border-color:var(--idle)}
 .sumgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .sumgrid h3{margin-top:0}
@@ -1525,6 +1590,7 @@ function renderPage(data, variant = 'local') {
   const footer = `<footer>
   Collected in ${(data.collectMs / 1000).toFixed(1)} s by plain code (no AI)${pub ? ` at ${esc(fmtWhen(data.generatedAt))}.` : `. The page reloads every minute; the facts are collected every ${esc(Math.round(Number(SETTINGS.collectEverySeconds) / 6) / 10)} minutes while the loop runs.`}
   ${off.length ? `<br>Not available this time: ${esc(off.join('; '))}.` : '<br>Every source answered.'}
+  ${(data.warnings || []).length ? `<br>Please check: ${esc(data.warnings.join('; '))}.` : ''}
 </footer>`;
   const markup = `<main>
 ${header}
@@ -1547,7 +1613,6 @@ window.DASHBOARD_DATA = ${json};
 ${PAGE_JS}${pub || !MAP_LINK ? '' : MAPLINK_JS}</script>`;
   if (pub) {
     return `<title>${esc(PROJECT)} — live dashboard</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <style>${CSS}</style>
 ${markup}
 ${script}
@@ -1596,7 +1661,7 @@ async function collectMap() {
 
 function renderMapAge(map) {
   if (!map || !map.available) return '';
-  const b = map.behind == null ? '' : map.behind === 0 ? '; up to date with main' : `; ${map.behind} merge${map.behind === 1 ? '' : 's'} behind main`;
+  const b = map.behind == null ? '' : map.behind === 0 ? `; up to date with ${MAIN_NAME}` : `; ${map.behind} merge${map.behind === 1 ? '' : 's'} behind ${MAIN_NAME}`;
   return `<span>Detailed map: ${ago(map.drawnAt, { prefix: 'drawn ' })}${esc(b)} (drawn by the project-map agent at milestones, not with this page)</span>`;
 }
 
@@ -1629,16 +1694,16 @@ async function initConfig(configDir, keepExamples) {
 
 function applySettings(s) {
   SETTINGS = s;
-  PROJECT = s.projectName ? String(s.projectName) : path.basename(REPO);
+  PROJECT = scrub(s.projectName ? String(s.projectName) : path.basename(REPO));
   WEEK_START_DAY = s.weekStartDay;
   STAGES = s.stages.map((x) => x.name);
   PARKED_STAGE = s.parkedStage.name;
-  STAGE_WORDS = Object.fromEntries([...s.stages, s.parkedStage].map((x) => [x.name, x.words || '']));
-  STAGE_INFO = [...s.stages, s.parkedStage].filter((x) => x.what || x.who || x.times).map((x) => ({ name: x.name, what: x.what || '', who: x.who || '', times: x.times || '' }));
+  STAGE_WORDS = Object.fromEntries([...s.stages, s.parkedStage].map((x) => [x.name, scrub(x.words || '')]));
+  STAGE_INFO = [...s.stages, s.parkedStage].filter((x) => x.what || x.who || x.times).map((x) => ({ name: scrub(x.name), what: scrub(x.what || ''), who: scrub(x.who || ''), times: scrub(x.times || '') }));
   QUIET_STAGES = new Set((Array.isArray(s.quietStages) ? s.quietStages : []).map((x) => String(x).toLowerCase()));
   QUIET_AFTER_MIN = Number(s.quietAfterMinutes) > 0 ? Number(s.quietAfterMinutes) : 90;
-  WORKFLOW_WORDS = s.workflowNames && typeof s.workflowNames === 'object' ? s.workflowNames : {};
-  LOCK_WORDS = s.lockNames && typeof s.lockNames === 'object' ? s.lockNames : {};
+  WORKFLOW_WORDS = s.workflowNames && typeof s.workflowNames === 'object' ? scrubDeep(s.workflowNames) : {};
+  LOCK_WORDS = s.lockNames && typeof s.lockNames === 'object' ? scrubDeep(s.lockNames) : {};
   try { PLAN_FILE_RE = new RegExp(s.planFilePattern); } catch { PLAN_FILE_RE = /^(\d{3})_.*\.md$/; }
   IGNORE_PLAN_FILES = new Set(Array.isArray(s.ignorePlanFiles) ? s.ignorePlanFiles.map(String) : []);
   try { MERGE_PLAN_RE = s.mergePlanPattern ? new RegExp(s.mergePlanPattern) : null; } catch { MERGE_PLAN_RE = null; }
@@ -1648,6 +1713,7 @@ async function main() {
   const args = parseArgs();
   const ctx = resolveContext(args);
   REPO = ctx.repo; DIR = ctx.out; CONFIG = ctx.config;
+  setKnownPaths([REPO, path.dirname(REPO), DIR, CONFIG, SCRIPT_DIR, os.homedir(), os.tmpdir()]);
   if (args.flags.has('--init')) { await initConfig(CONFIG, args.flags.has('--keep-examples')); return; }
   const { settings, source } = await readSettings(CONFIG);
   applySettings(settings);
@@ -1676,6 +1742,7 @@ async function main() {
     summary,
     map,
     sources,
+    warnings: [...warnings].sort(),
   });
   data.strip = computeStrip(data);
   data.week = finishWeek(data);
@@ -1690,6 +1757,7 @@ async function main() {
 
 main().catch((e) => {
   // Last resort: never leave the page missing; write a minimal page that says what failed.
+  if (!REPO) { try { const c = resolveContext(parseArgsSafe()); setKnownPaths([c.repo, path.dirname(c.repo), c.out, c.config, SCRIPT_DIR, os.homedir(), os.tmpdir()]); } catch { /* the generic patterns still apply */ } }
   const msg = scrub(e && e.stack ? e.stack : String(e)).slice(0, 600);
   console.error(`collect: failed: ${msg}`);
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="60"><title>Live dashboard</title><style>body{font:15px system-ui,sans-serif;margin:16px;background:#f4f6f9;color:#1c2230}@media (prefers-color-scheme:dark){body{background:#11141a;color:#e5e8ee}}</style></head><body><h1>Live dashboard</h1><p>The collector hit an error at ${esc(new Date().toISOString())}; the next run will try again.</p><pre style="white-space:pre-wrap">${esc(msg)}</pre></body></html>`;

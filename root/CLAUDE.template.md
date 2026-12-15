@@ -801,15 +801,18 @@ it). Start it in the background before a long autonomous stretch, re-run it afte
 `.project-map/milestones.md`, and answer "where are we?" from it (refresh it first if it is older than the newest
 commit on `{{DEFAULT_BRANCH}}`). It is informational only and changes no rule here.
 
-**Live dashboard.** When the owner has said yes to it (memory's `project_state.md` says "dashboard: on"), a live status
-page is kept at `.project-map/dashboard/index.html` by the scripts in `scripts/dashboard/` (`README.md` there): plain
-code collects the facts every two minutes, and a small model writes a short summary at most every 15 minutes, only when
-the facts changed. Its hand-kept files are in `.project-map/dashboard/config/`; standing duty of the orchestrator:
+**Live dashboard.** When the owner has said yes to it (the **Dashboard:** line of memory's `project_state.md` says
+`on`), a live status page is kept at `.project-map/dashboard/index.html` by the scripts in `scripts/dashboard/`
+(`README.md` there): plain code collects the facts every two minutes, and a small model writes a short summary at most
+every 15 minutes (the defaults), only when the facts changed. Its hand-kept files are in `.project-map/dashboard/config/`; standing duty of the orchestrator:
 
-- Update `config/active.json` at every stage change of a plan (its `stage` and `stageSince`) and at every merge (stage
-  `merged`); `config/human.json` whenever something starts or stops waiting on the owner (with `since`); and
-  `config/rulings.json` with every ruling, the same day. Keep `config/waves.json` in step with
-  `docs/plan_sequence.md` and `config/defects.json` with every defect found or fixed.
+- At every stage change, merge, ruling, new wait on the owner, work-order change and defect found or fixed, update
+  `.project-map/dashboard/config/` the same moment:
+  - `active.json` at every stage change of a plan (its `stage` and `stageSince`) and at every merge (stage `merged`);
+  - `human.json` whenever something starts or stops waiting on the owner (with `since`);
+  - `rulings.json` with every ruling, the same day;
+  - `waves.json` whenever `docs/plan_sequence.md` changes;
+  - `defects.json` whenever a defect is found or fixed.
 - At the start of each session, check the loop (`node scripts/dashboard/run-loop.mjs --status`) and start it if it is not
   running (`--detach`); it stops when the computer restarts.
 - Never commit anything under `.project-map/`. A private phone copy (`wrap-publish.mjs`) is published only when the

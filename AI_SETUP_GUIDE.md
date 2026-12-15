@@ -697,7 +697,7 @@ plan is PROPOSED with only owner-question markers left, each with a brief sent.
    setup; if `{{MODEL_CHEAP}}` was not filled in `config/settings.json`, set `summaryModel` (or leave it empty: no
    summary). Run `node scripts/dashboard/collect.mjs` and check that the page's "In work now" shows plan 001; then
    `node scripts/dashboard/run-loop.mjs --detach` and tell the owner to open `.project-map/dashboard/index.html`.
-   Record the choice in the setup log's Decisions and in memory's `project_state.md` ("dashboard: on" or "off"), so
+   Record the choice in the setup log's Decisions and in memory's `project_state.md` (its **Dashboard:** line, `on` or `off`), so
    later sessions know whether to keep it current and restart the loop. Nothing under `.project-map/` is committed.
 6. Tell the owner, plainly: what is done; what they still owe (branch protection if pending, the token's renewal
    date, secrets and provider accounts for the services in architecture §6, `docs/manual_smoke_check.md` entries,

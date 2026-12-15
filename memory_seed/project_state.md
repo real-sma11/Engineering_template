@@ -12,6 +12,7 @@ docs/handoff/ holds the detail. -->
 - **Active plan:** (none yet)
 - **Next in `docs/plan_sequence.md`:** (none yet)
 - **Waiting on the owner:** (none)
+- **Dashboard:** off — `on` once the owner has said yes to the live dashboard (`scripts/dashboard/README.md`)
 - **Newest handoff:** `docs/handoff/` (none yet) — an absolute worktree path, plus its branch, while the handoff is
   not yet on the default branch
 

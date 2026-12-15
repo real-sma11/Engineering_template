@@ -47,7 +47,7 @@ Copied by the setup AI (phase 6, with the owner's yes) into Claude Code's memory
 | `README.md` | Where the memory folder is, how to install the seed, the memory file format (stays in the template) |
 | `MEMORY.md` | The memory index, one line per file |
 | `user_profile.md` | The owner: not an engineer; how to explain and report (filled from the interview) |
-| `project_state.md` | Where the project stands; points to the newest handoff (kept current by the orchestrator) |
+| `project_state.md` | Where the project stands; points to the newest handoff; says whether the live dashboard is on (kept current by the orchestrator) |
 | `feedback_always_checkpoint.md` | Save as you go: commits, progress files, resume note, handoff |
 | `feedback_autonomous_operation.md` | Work autonomously; interrupt the owner only when needed |
 | `feedback_decision_briefs.md` | Ask with a mini brief per question, one group at a time |
