@@ -60,6 +60,9 @@ branches, issues or pull requests.
 
 - One file, `.project-map/index.html`, with all CSS, JS, SVG and data inline. No CDN, no web fonts, no network: it
   opens offline with a double-click.
+- The live dashboard (`.project-map/dashboard/index.html`, refreshed by `scripts/dashboard/`, never written by you) is
+  the map's live companion: when it exists, link to it from the top band (`dashboard/index.html`); it links back to
+  the map and shows its age from the `date` and `commit` of `state.json`.
 - Top band: project name, map date and commit, "N left before <milestone>", the next step with its source,
   "changed since" chips. Then the parts (status in words as well as colour). Then the panels that make this
   project's state clearest (no decisions or recommendations panel); an HTML comment at the end says why you chose

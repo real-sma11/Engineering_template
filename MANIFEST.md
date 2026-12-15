@@ -128,7 +128,26 @@ Copied by the setup AI (phase 6, with the owner's yes) into Claude Code's memory
 | `root/scripts/eng/next-plan-number.mjs` | `scripts/eng/next-plan-number.mjs` | Prints the next plan or handoff number across this checkout, every branch, every worktree and the names of `plan/NNN_*` (or `handoff/NNN_*`) branches (`--kind handoff`, `--explain`; run `git fetch --prune` first) |
 | `root/scripts/eng/closeout-guard.mjs` | `scripts/eng/closeout-guard.mjs` | `--may-ready-or-merge <N>`: one ready PR, up to date; `--may-push <dir>`: not on the default branch, clean tree |
 | `root/scripts/eng/drift-check.mjs` | `scripts/eng/drift-check.mjs` | Documents-agree-with-code checks (nine, including every CI job under the gate, the setup script mirroring the migrations, row-level security on every table); `--strict` after setup |
-| `root/gitignore.append.txt` | not copied: its lines are appended to `.gitignore` | Lines `install.mjs` adds to the project's `.gitignore` when missing (`.claude/settings.local.json`, `.project-map/`, `engineering_template/`) |
+| `root/scripts/dashboard/collect.mjs` | `scripts/dashboard/collect.mjs` | Collects the facts (plan files, git, `gh`, the hand-kept config) and writes the live dashboard `.project-map/dashboard/index.html`, `publish.html` and `data.json`; `--init` creates the config folder from `config.example/`; `--repo` / `--out` / `--config` |
+| `root/scripts/dashboard/common.mjs` | `scripts/dashboard/common.mjs` | Shared by the dashboard scripts: options, folders, settings and their defaults, running a command, finding the Claude Code CLI |
+| `root/scripts/dashboard/tokens.mjs` | `scripts/dashboard/tokens.mjs` | Token counts from the local Claude Code session logs of this project and its plan worktrees (numbers only; never message text) |
+| `root/scripts/dashboard/summarize.mjs` | `scripts/dashboard/summarize.mjs` | The plain-words summary by a small model (`summaryModel`) through the local Claude Code CLI: no tools, facts only, a spend cap, only when the facts changed |
+| `root/scripts/dashboard/facts-hash.mjs` | `scripts/dashboard/facts-hash.mjs` | The one definition of the facts that decide whether a new summary is needed |
+| `root/scripts/dashboard/run-loop.mjs` | `scripts/dashboard/run-loop.mjs` | The refresh loop: facts every 2 minutes, tokens every 5, summary every 15; `--detach`, `--stop`, `--status`, `--once`; one loop at a time |
+| `root/scripts/dashboard/wrap-publish.mjs` | `scripts/dashboard/wrap-publish.mjs` | Wraps `publish.html` as one phone-sized page (`phone.html`) for an optional owner-only private copy; publishes nothing itself |
+| `root/scripts/dashboard/selftest.mjs` | `scripts/dashboard/selftest.mjs` | Proves the dashboard works in any repository: builds throwaway repositories in the temp folder and checks every script (no network, no model call) |
+| `root/scripts/dashboard/README.md` | `scripts/dashboard/README.md` | What the dashboard shows, how to start and stop it, what it costs, every config file and setting |
+| `root/scripts/dashboard/config.example/settings.json` | `scripts/dashboard/config.example/settings.json` | Example settings (stages, plan files, week start, summary model `{{MODEL_CHEAP}}`); copied to `.project-map/dashboard/config/` by `--init` |
+| `root/scripts/dashboard/config.example/paths.json` | `scripts/dashboard/config.example/paths.json` | Example optional paths (lock folder, Claude Code projects folder); copied by `--init` |
+| `root/scripts/dashboard/config.example/active.json` | `scripts/dashboard/config.example/active.json` | Example plan card (plans being worked on and their stage); copied by `--init` as an empty list |
+| `root/scripts/dashboard/config.example/human.json` | `scripts/dashboard/config.example/human.json` | Example of what waits on the owner; copied by `--init` as an empty list |
+| `root/scripts/dashboard/config.example/waves.json` | `scripts/dashboard/config.example/waves.json` | Example programme waves; copied by `--init` as an empty list |
+| `root/scripts/dashboard/config.example/rulings.json` | `scripts/dashboard/config.example/rulings.json` | Example decisions by date; copied by `--init` as an empty list |
+| `root/scripts/dashboard/config.example/defects.json` | `scripts/dashboard/config.example/defects.json` | Example defect; copied by `--init` as an empty list |
+| `root/scripts/dashboard/config.example/usage.json` | `scripts/dashboard/config.example/usage.json` | Example weekly usage reading; copied by `--init` as an empty list |
+| `root/scripts/dashboard/config.example/prices.json` | `scripts/dashboard/config.example/prices.json` | Example price list for the cost view (placeholder numbers); optional, not copied by `--init` |
+| `root/scripts/dashboard/config.example/deploy.json` | `scripts/dashboard/config.example/deploy.json` | Example of what is merged but not yet live; optional, not copied by `--init` |
+| `root/gitignore.append.txt` | not copied: its lines are appended to `.gitignore` | Lines `install.mjs` adds to the project's `.gitignore` when missing (`.claude/settings.local.json`, `.project-map/` — which also keeps the live dashboard's page, data and config out of git — and `engineering_template/`) |
 
 ## Files the setup creates (not in the template)
 
@@ -142,6 +161,7 @@ Copied by the setup AI (phase 6, with the owner's yes) into Claude Code's memory
 | `docs/plan_sequence.md` (filled) | phase 8, before the setup pull request merges | The ruled work order |
 | `docs/handoff/001_after_setup.md` | phase 8, before the setup pull request merges (merges with it) | State after setup; named by memory's `project_state.md` |
 | `docs/plans/001_<name>.md`, `docs/gate-reports/plan-001/` | phase 8, after the merge, in the plan 001 worktree | The first plan and its review records |
+| `.project-map/dashboard/` | phase 9, only with the owner's yes (`collect.mjs --init`) | The live dashboard's page, data, logs and hand-kept `config/`; gitignored, never committed |
 | `docs/handoff/002_<name>.md` | phase 9, in the plan 001 worktree (rides plan 001's pull request) | State for the first normal session |
 
 ## Conventions: markers and blocks

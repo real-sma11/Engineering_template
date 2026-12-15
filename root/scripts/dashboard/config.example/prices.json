@@ -1,0 +1,9 @@
+{
+  "asOf": "EXAMPLE VALUES - replace with the current list prices from the provider's pricing page",
+  "unit": "US dollars per million tokens, pay-per-token list prices",
+  "families": {
+    "Opus":   { "pricedAs": "your strongest model", "input": 5, "output": 25, "write5m": 6.25, "write1h": 10, "read": 0.5 },
+    "Sonnet": { "pricedAs": "your mid model", "input": 3, "output": 15, "write5m": 3.75, "write1h": 6, "read": 0.3 },
+    "Haiku":  { "pricedAs": "your small model", "input": 1, "output": 5, "write5m": 1.25, "write1h": 2, "read": 0.1 }
+  }
+}

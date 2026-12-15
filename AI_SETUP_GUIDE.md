@@ -364,13 +364,13 @@ Existing project: `conformance_gaps.md` exists and every gap carries the owner's
 | `{{REQUIRED_CI_CHECKS}}` | Checks protection requires | fixed: `Drift Check` and `CI gate` (Questions the AI answers itself) | `CLAUDE.md`, architecture, build sequence, gate template, skills |
 | `{{STACK_SUMMARY}}`, `{{HOSTING}}`, `{{DATABASE}}` | Stack, hosting, database | T-01, T-02, T-03 | `CLAUDE.md`, architecture, `docs/plan_sequence.md`, skills |
 | `{{TASK_ID_PREFIX}}` | Project-wide fallback task stem | proposed in phase 3 | `CLAUDE.md`, plan template, `change-control` (remove where it reads oddly) |
-| `{{MODEL_STRONG}}`, `{{MODEL_CHEAP}}` | Model ids | phase 1 | `CLAUDE.md` roles table, `.claude/agents/*.md`, `.claude/skills/README.md` |
+| `{{MODEL_STRONG}}`, `{{MODEL_CHEAP}}` | Model ids | phase 1 | `CLAUDE.md` roles table, `.claude/agents/*.md`, `.claude/skills/README.md`; `{{MODEL_CHEAP}}` also `scripts/dashboard/config.example/settings.json` (the dashboard's summary model; a small, cheap model id is right here) |
 | `{{TODAY}}` | A date | the date of writing | fill it everywhere except `docs/templates/` |
 
    **Leave every token in `docs/templates/`**: the templates are filled each time one is used (the installer lists
    them separately and the drift check skips that folder).
 
-   Do **not** replace text in `scripts/eng/*.mjs` or `.claude/hooks/*.mjs` (their `{{` mentions are code), and
+   Do **not** replace text in `scripts/eng/*.mjs`, `scripts/dashboard/*.mjs` or `.claude/hooks/*.mjs` (their `{{` mentions are code), and
    leave the literal `{{PLACEHOLDER}}` (the convention's name). A command the project lacks: delete its line in
    `CLAUDE.md` and its step in `ci.yml` (greenfield: see step 7).
    Check: `node scripts/eng/drift-check.mjs --strict` reports no `placeholders` finding (it scans `CLAUDE.md` and the
@@ -687,19 +687,31 @@ plan is PROPOSED with only owner-question markers left, each with a brief sent.
    worktree, the review state, what waits on the owner, the first thing the next session does (finish plan 001's
    review, then build it). It rides plan 001's pull request. Update `project_state.md` in memory to name it by its
    absolute worktree path, with the branch. Commit, push.
-5. Tell the owner, plainly: what is done; what they still owe (branch protection if pending, the token's renewal
+5. **Live dashboard (optional).** Explain it to the owner in three lines (`scripts/dashboard/README.md`: a status
+   page refreshed every two minutes by plain code; a small-model summary at most every 15 minutes, only when the facts
+   changed; nothing committed) and ask whether they want it. With a yes, in the main checkout:
+   `node scripts/dashboard/selftest.mjs` (prints `… passed, 0 failed`); `node scripts/dashboard/collect.mjs --init`;
+   fill `.project-map/dashboard/config/waves.json` from `docs/plan_sequence.md` (one wave per group of the ruled order,
+   plan numbers in order), `active.json` with plan 001 (its stage, `stageSince`, branch and worktree),
+   `human.json` with every open decision brief (`since` = when it was sent) and `rulings.json` with the rulings of
+   setup; if `{{MODEL_CHEAP}}` was not filled in `config/settings.json`, set `summaryModel` (or leave it empty: no
+   summary). Run `node scripts/dashboard/collect.mjs` and check that the page's "In work now" shows plan 001; then
+   `node scripts/dashboard/run-loop.mjs --detach` and tell the owner to open `.project-map/dashboard/index.html`.
+   Record the choice in the setup log's Decisions and in memory's `project_state.md` ("dashboard: on" or "off"), so
+   later sessions know whether to keep it current and restart the loop. Nothing under `.project-map/` is committed.
+6. Tell the owner, plainly: what is done; what they still owe (branch protection if pending, the token's renewal
    date, secrets and provider accounts for the services in architecture §6, `docs/manual_smoke_check.md` entries,
    the launch list, open decision briefs); how the next session starts (open Claude Code at the project root, the
    main checkout, never inside a worktree: how Claude Code names the memory folder for a session opened in a worktree
    is not verified; it reads its memory's project state and the handoff named there).
-6. Offer to delete `engineering_template/`. With a yes: `rm -rf engineering_template` from the project root and
+7. Offer to delete `engineering_template/`. With a yes: `rm -rf engineering_template` from the project root and
    remove its line from `.git/info/exclude`. Suggest the owner keeps a copy elsewhere for another project.
 
-**Ask the owner:** the deletion; whether to start building plan 001 now.
+**Ask the owner:** the live dashboard (step 5); the deletion; whether to start building plan 001 now.
 
 **Exit check:** both drift checks `FAIL 0`; handoff 001 is on the default branch and handoff 002 is pushed on the
-plan branch; `project_state.md` names handoff 002's absolute path; the setup log says finished; the owner has the
-summary.
+plan branch; `project_state.md` names handoff 002's absolute path and says whether the dashboard is on; the setup
+log says finished; the owner has the summary.
 
 ---
 

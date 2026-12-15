@@ -1,0 +1,9 @@
+[
+  {
+    "what": "Choose how long a password reset link stays valid (15 minutes or 1 hour)",
+    "kind": "decision",
+    "since": "2026-01-12T10:00:00Z",
+    "blocks": "Plan 3, stage 3",
+    "note": "The decision brief is in the chat; the recommendation is 1 hour."
+  }
+]

@@ -1,0 +1,4 @@
+[
+  { "date": "2026-01-12", "plan": 3, "text": "Reset links stay valid for 1 hour." },
+  { "date": "2026-01-12", "what": "Send the reset e-mail from a no-reply address?", "said": "yes" }
+]

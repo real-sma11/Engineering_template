@@ -127,6 +127,11 @@ in the same plan; if it is a new feature or a new decision, it goes to the owner
 - Handoff (`handoff` skill): before the session ends, when usage nears its limit, or before a long pause.
 - If the app stops a background agent (not the owner, not you), start a fresh one with a written hand-over of the
   stopped one's last commit and progress file, and mention it in the next status.
+- Live dashboard, when memory's `project_state.md` says "dashboard: on" (CLAUDE.md, "Project Map"):
+  - at every stage change, merge, ruling and new wait on the owner, update `.project-map/dashboard/config/`
+    `active.json`, `human.json` and `rulings.json` the same moment;
+  - at session start, `node scripts/dashboard/run-loop.mjs --status`, and `--detach` when it is not running;
+  - never commit `.project-map/`.
 
 ## 8. Usage awareness
 
