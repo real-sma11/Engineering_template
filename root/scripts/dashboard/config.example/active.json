@@ -1,0 +1,16 @@
+[
+  {
+    "plan": 3,
+    "title": "Password reset e-mail",
+    "wave": "1",
+    "branch": "plan/003_password_reset",
+    "worktree": null,
+    "planFile": null,
+    "pr": null,
+    "stage": "building",
+    "stageSince": "2026-01-12T09:30:00Z",
+    "agent": "implementer, stage 2 of 4",
+    "progressFile": null,
+    "note": "Stage 2 adds the e-mail template and its tests."
+  }
+]

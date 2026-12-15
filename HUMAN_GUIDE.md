@@ -251,6 +251,25 @@ for a secret's value and never writes one into a file.
 
 You can also ask "where are we?" at any time.
 
+### The live dashboard
+
+If you want it, the AI keeps a live status page for you: `.project-map/dashboard/index.html` in the project
+folder. Double-click it to open it in your browser; it reloads itself every minute. It shows the plans being worked on
+and the stage each is in, how many tasks are done, what is waiting on you (oldest first), this week's merges and
+commits, the pull requests and CI runs, the launch list, the open defects, token use, how many lines of code and
+documents the project has (by part), and a few lines in plain words.
+
+- **Start and stop:** the AI starts it with `node scripts/dashboard/run-loop.mjs --detach` when you say yes, and
+  again at the start of a session (it stops when the computer restarts). To stop it yourself:
+  `node scripts/dashboard/run-loop.mjs --stop`.
+- **Cost:** the facts are gathered by plain code every two minutes, at no cost. Only the plain-words summary uses a
+  small model, at most every 15 minutes and only when the facts changed.
+- **The project map is different:** the `project-map` agent draws a detailed picture of the project at milestones;
+  the dashboard is a live board kept fresh by a script. When both exist, each links to the other.
+- **A copy on your phone** is optional: when you ask, the AI publishes it through whatever publishing connector you
+  have, as a private page only you can open. It is never published automatically and never made public; the kit
+  itself publishes nothing.
+
 ---
 
 ## 8. Reading the AI's reports

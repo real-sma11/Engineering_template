@@ -1,0 +1,27 @@
+{
+  "projectName": "{{PROJECT_NAME}}",
+  "defaultBranch": null,
+  "githubRepo": null,
+  "plansDir": "docs/plans",
+  "planFilePattern": "^(\\d{3})_.*\\.md$",
+  "ignorePlanFiles": ["README.md", "INDEX.md"],
+  "worktreePattern": "{repo}-wt{plan}",
+  "plansMirrorDir": null,
+  "weekStartDay": 1,
+  "launchList": "docs/operations/things_to_do_at_launch.md",
+  "workflowNames": {
+    "CI": "Main checks (drift check, build, tests, integration tests)"
+  },
+  "requiredChecks": null,
+  "lockNames": {},
+  "mergePlanPattern": null,
+  "mergePartPattern": "\\s*(?:(?<=(?:^|[\\s(])(?:[A-Za-z][A-Za-z0-9]*-\\d+|\\d+))\\s*\\([^)#]*\\)(?=\\s*:)|\\((?:part )?\\d+ of \\d+\\))",
+  "quietStages": ["building", "verifying"],
+  "quietAfterMinutes": 90,
+  "summaryModel": "{{MODEL_CHEAP}}",
+  "summaryMaxBudgetUsd": 0.03,
+  "summaryMaxOutputTokens": 4000,
+  "collectEverySeconds": 120,
+  "tokensEveryMinutes": 5,
+  "summaryEveryMinutes": 15
+}

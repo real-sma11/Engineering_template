@@ -1,0 +1,7 @@
+{
+  "production": { "commit": null, "deployedDate": null, "note": "Deployed by the owner." },
+  "notYetLive": [ { "plan": 2, "title": "Sign-in page" } ],
+  "pausedJobs": null,
+  "pausedJobsNote": null,
+  "updated": "2026-01-12T10:00:00Z"
+}

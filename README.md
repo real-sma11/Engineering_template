@@ -152,6 +152,22 @@ The five reviews are numbered in the Review column. A task is ticked only when i
 
 The details are in the two guides.
 
+## The live dashboard
+
+An optional page that shows where the project stands: the plans being worked on and the stage each is in, how many
+tasks are done, what is waiting on you, this week's merges and commits, the pull requests and CI runs, the launch list,
+the open defects, token use, how many lines of code and documents the project has (by part), and a few lines in
+plain words. Open `.project-map/dashboard/index.html` in a browser.
+
+- **Start it:** `node scripts/dashboard/run-loop.mjs --detach` (the AI does this when you want it). **Stop it:**
+  `node scripts/dashboard/run-loop.mjs --stop`. It stops when the computer restarts.
+- **Cost:** the facts are gathered by plain code every two minutes. Only the plain-words summary uses a small model,
+  at most every 15 minutes and only when the facts changed.
+- **Difference from the project map:** the `project-map` agent draws a detailed map at milestones; the dashboard is
+  a live status board kept fresh by a script. Each links to the other.
+
+Details: `root/scripts/dashboard/README.md` (installed as `scripts/dashboard/README.md`).
+
 ## What is in the folder
 
 | Folder or file | What it is | Installed where |
@@ -166,6 +182,7 @@ The details are in the two guides.
 | `root/dot-claude/` | Agent roles, skills (step-by-step protocols), hooks and settings | `.claude/` |
 | `root/dot-github/` | The CI workflow and the pull request template | `.github/` |
 | `root/scripts/eng/` | Plan lint, next plan number, close-out guard, drift check | `scripts/eng/` |
+| `root/scripts/dashboard/` | The live dashboard: the collector, the refresh loop, the token counter, the summary step, example config and a self-test | `scripts/dashboard/` |
 | `root/gitignore.append.txt` | Lines the project's `.gitignore` must contain | Appended to `.gitignore` by `install.mjs` (only the missing lines) |
 | `memory_seed/` | Standing rules for the AI's file memory | Copied by the setup AI into Claude Code's memory folder for this project |
 | `global/` | Machine and account checks; optional per-user skills | Skills copied by the setup AI to `~/.claude/skills/`, only with the owner's yes |

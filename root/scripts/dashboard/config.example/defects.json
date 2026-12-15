@@ -1,0 +1,10 @@
+[
+  {
+    "what": "The sign-in page accepts an empty password and shows a blank error",
+    "kind": ["broken feature"],
+    "foundBy": "Plan 2 verifier",
+    "fixedBy": 3,
+    "state": "being fixed",
+    "note": null
+  }
+]
