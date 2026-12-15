@@ -112,9 +112,11 @@ changing either counts again). It is of the tracked files as they were on disk a
 commit: uncommitted edits made later are not followed until the next commit (the box says so). The first count of a
 large repository takes seconds, not minutes; later refreshes reuse it.
 
-A slow pattern could stall the page, so `testPattern` and `generatedPattern` are tried once on long test samples
-before use (with a time limit, outside the main work): a pattern that is invalid or too slow is replaced by its
-default, and the Lines in total box says so. A count that still takes longer than `countBudgetSeconds` (30) stops: the
+A slow pattern could stall the page (a regular expression can take exponential time, and nothing can interrupt it
+once it runs), so a changed `testPattern` or `generatedPattern` first runs in a separate worker, with a time limit, on
+long test samples and on every tracked file name; only a pattern that finished there is used for the count. The limit
+is 2 s plus 1 s per 10,000 tracked files, at most 15 s. A pattern that is invalid or does not finish in time is
+replaced by its default, and the Lines in total box says so. The default patterns skip this step. A count that still takes longer than `countBudgetSeconds` (30) stops: the
 Codebase boxes say "not available — counting took too long" and the rest of the page is written as usual. A key of
 `lines.json` with the wrong type keeps its default, and the box names it ("lines settings partly invalid").
 
@@ -211,7 +213,7 @@ commit production runs), `production.deployedDate`, `production.note`, `notYetLi
 | `requiredChecks` | every CI job named "… gate" | The checks a pull request card lists as required |
 | `lockNames` | none | Plain words for lock folder names |
 | `mergePlanPattern` | none | A pattern on a merge commit's title whose group 1 is the plan number; without it, a merged pull request belongs to the numbered plan files it changed |
-| `mergePartPattern` | a bracket after a digit, just before the title's colon (`ABC-012 (2 of 2): …`; not a Conventional Commit scope such as `feat(api):`), or `(N of M)` / `(part N of M)` anywhere | Marks a merge that is one part of a plan: the plan counts as merged this week only when its plan file says DONE (the marker is removed before `mergePlanPattern` is applied) |
+| `mergePartPattern` | a bracket just before the title's colon after an id such as `ABC-012` or a plain number (`ABC-012 (2 of 2): …`; not a Conventional Commit scope such as `feat(api):`, nor a version such as `v2 (beta):`), or `(N of M)` / `(part N of M)` anywhere | Marks a merge that is one part of a plan: the plan counts as merged this week only when its plan file says DONE (the marker is removed before `mergePlanPattern` is applied) |
 | `summaryModel` | set at install | The small model id for the summary; empty = no summary |
 | `summaryMaxBudgetUsd`, `summaryMaxOutputTokens` | 0.03; 4000 | The summary call's spend cap and output limit |
 | `collectEverySeconds`, `tokensEveryMinutes`, `summaryEveryMinutes` | 120; 5; 15 | The loop's cadences |

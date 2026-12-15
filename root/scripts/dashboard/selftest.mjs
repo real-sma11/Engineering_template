@@ -600,6 +600,21 @@ try {
     const c12c = readData(r12b).codebase || {};
     const h12c = readHtml(r12b);
     check('12 over the time budget: not available, "counting took too long", the rest of the page renders', r.code === 0 && c12c.available === false && /counting took too long/.test(c12c.reason || '') && h12c.includes('<h4 class="strip-h">In work now</h4>') && !existsSync(path.join(out(r12b), 'lines.cache.json')), JSON.stringify(c12c));
+    // A pattern that passes the samples but is catastrophic on a real tracked name: tried on every name in the worker,
+    // stopped, replaced by the default; the page is written within seconds.
+    const r12k = newRepo('hostile-real-name');
+    write(r12k, `${'k'.repeat(35)}!.js`, L12(1)); write(r12k, 'b.test.js', L12(2)); write(r12k, 'one.md', L12(1));
+    git(r12k, 'add', '-A'); git(r12k, 'commit', '-q', '-m', 'x');
+    node(r12k, 'collect.mjs', '--init');
+    writeFileSync(path.join(out(r12k), 'config', 'lines.json'), JSON.stringify({ testPattern: '^(k+)+$' }));
+    const t12k = Date.now();
+    const x12k = spawnSync(process.execPath, [path.join(HERE, 'collect.mjs')], { cwd: r12k, env: ENV, encoding: 'utf8', windowsHide: true, timeout: 40000 });
+    const ms12k = Date.now() - t12k;
+    const c12k = existsSync(path.join(out(r12k), 'data.json')) ? (readData(r12k).codebase || {}) : {};
+    const h12k = existsSync(path.join(out(r12k), 'index.html')) ? readHtml(r12k) : '';
+    check('12 a pattern slow only on a real tracked name: collect finishes in seconds and exits 0', x12k.status === 0 && ms12k < 20000, `${ms12k} ms, status ${x12k.status}`);
+    check('12 ... the default pattern is used (the test file still counts as a test), the page says so and is written', c12k.available && c12k.tests === 2 && /testPattern[^<]*too slow/.test(h12k) && h12k.includes('<h4 class="strip-h">In work now</h4>'), JSON.stringify({ tests: c12k.tests, notes: c12k.notes }));
+    check('12 one file is "1 file", not "1 files"', /\b1 file\b/.test(h12k) && !/\b1 files\b/.test(h12k), (h12k.match(/\(\d+ %, [^)]*\)/g) || []).join(' | '));
     // Wrong-typed values: the default for that key, and a note naming the key.
     writeFileSync(path.join(out(r12b), 'config', 'lines.json'), JSON.stringify({ generatedPattern: { a: 1 }, codeExtensions: 'ts', maxRows: 'x', codeRules: 'x' }));
     r = node(r12b, 'collect.mjs');
@@ -626,8 +641,8 @@ try {
     // The part-marker pattern: a digit before the bracket, so a Conventional Commit scope is not a part.
     const { DEFAULT_SETTINGS } = await import(pathToFileURL(path.join(HERE, 'common.mjs')).href);
     const partRe = new RegExp(DEFAULT_SETTINGS.mergePartPattern, 'i');
-    const isPart = ['ABC-012 (tooling): x (#1)', 'ABC-012 (2 of 2): x (#2)', 'Feature (1 of 3) (#3)', 'Feature (part 2 of 3) (#4)'];
-    const notPart = ['feat(api): plan 012 first step (#31)', 'docs(readme): tidy (#32)', 'fix(core)!: y (#33)', 'Plan 011 first step (#30)'];
+    const isPart = ['ABC-012 (tooling): x (#1)', 'ABC-012 (2 of 2): x (#2)', 'Feature (1 of 3) (#3)', 'Feature (part 2 of 3) (#4)', 'Plan 12 (tooling): x (#5)'];
+    const notPart = ['feat(api): plan 012 first step (#31)', 'docs(readme): tidy (#32)', 'fix(core)!: y (#33)', 'Plan 011 first step (#30)', 'chore(deps-v2): bump (#34)', 'v2 (beta): notes (#35)', 'release 1.2 (rc): x (#36)'];
     check('12 the default part marker matches parts', isPart.every((x) => partRe.test(x)), isPart.filter((x) => !partRe.test(x)).join(' | '));
     check('12 ... and not Conventional Commit scopes', notPart.every((x) => !partRe.test(x)), notPart.filter((x) => partRe.test(x)).join(' | '));
     const r12e = newRepo('conventional');

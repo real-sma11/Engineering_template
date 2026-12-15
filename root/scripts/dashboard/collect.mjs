@@ -490,36 +490,45 @@ async function collectRuns() {
 // Links are never followed: index entries with the symlink (120000) or submodule (160000) mode, a path that is a
 // symbolic link on disk (lstat), and a file whose folder resolves outside the repository (a linked folder or a
 // junction) are all skipped and counted under "skipped" as links.
-const LINES_VERSION = 2;
+const LINES_VERSION = 3;
 let LINES = null;
 let LINES_NOTES = [];      // what was wrong with config/lines.json, shown in the Lines in total box
-// Each changed pattern is tried once, in a worker with a time limit, on long samples that make a catastrophic
-// pattern backtrack; a slow or invalid pattern is replaced by its default (and the page says so).
-function patternIsSlow(source) {
+// A changed testPattern / generatedPattern is user text and a regular expression can take exponential time, which
+// nothing on the main thread could interrupt. So each changed pattern first runs in a worker, with a time limit, over
+// long samples that make a catastrophic pattern backtrack AND over every tracked file name it will meet; only a pattern
+// that finished there is used on the main thread (on those same names). An invalid pattern, or one that does not
+// finish in time, is replaced by its default and the page says so. Default patterns skip the worker. The limit is
+// 2 s plus 1 s per 10,000 tracked names, at most 15 s (the loop gives collect 60 s).
+const patternLimitMs = (n) => Math.min(15000, 2000 + Math.ceil(n / 10)) ;
+function patternFinishes(source, names) {
   return new Promise((resolve) => {
     const code = `const { parentPort, workerData } = require('node:worker_threads');
-      const re = new RegExp(workerData);
+      const re = new RegExp(workerData.source);
       const samples = [];
-      for (const c of ['a', 'x', '0', '/', '.', '-', '_', ' ', 'a/', 'ab', 'a.']) { samples.push(c.repeat(48) + '!'); samples.push(c.repeat(48) + '!.ts'); }
+      for (const c of ['a', 'x', 'k', '0', '/', '.', '-', '_', ' ', 'a/', 'ab', 'a.']) { samples.push(c.repeat(48) + '!'); samples.push(c.repeat(48) + '!.ts'); }
       samples.push('a/'.repeat(60) + 'b.test.ts', 'src/' + 'generated/'.repeat(20) + 'x.generated.ts');
       for (const t of samples) re.test(t);
+      for (const t of workerData.names) re.test(t);
       parentPort.postMessage('ok');`;
     let done = false;
-    const w = new Worker(code, { eval: true, workerData: source });
-    const finish = (slow) => { if (done) return; done = true; clearTimeout(timer); w.terminate().catch(() => {}); resolve(slow); };
-    const timer = setTimeout(() => finish(true), 1500);
-    w.on('message', () => finish(false));
-    w.on('error', () => finish(true));
-    w.on('exit', () => finish(true));
+    const w = new Worker(code, { eval: true, workerData: { source, names } });
+    const finish = (ok) => { if (done) return; done = true; clearTimeout(timer); w.terminate().catch(() => {}); resolve(ok); };
+    const timer = setTimeout(() => finish(false), patternLimitMs(names.length));
+    w.on('message', () => finish(true));
+    w.on('error', () => finish(false));
+    w.on('exit', () => finish(false));
   });
 }
-async function checkLinePatterns() {
-  await Promise.all(['testPattern', 'generatedPattern'].map(async (k) => {
-    if (LINES[k] === DEFAULT_LINES[k]) return;
-    try { new RegExp(LINES[k]); } catch { LINES_NOTES.push(`${k} is not a valid pattern; the default is used`); LINES[k] = DEFAULT_LINES[k]; return; }
-    if (await patternIsSlow(LINES[k])) { LINES_NOTES.push(`${k} is too slow on a test sample; the default is used`); LINES[k] = DEFAULT_LINES[k]; }
+// The effective patterns for this count, and notes for the ones replaced.
+async function linePatternsFor(names) {
+  const notes = [];
+  const eff = { testPattern: LINES.testPattern, generatedPattern: LINES.generatedPattern };
+  await Promise.all(Object.keys(eff).map(async (k) => {
+    if (eff[k] === DEFAULT_LINES[k]) return;
+    try { new RegExp(eff[k]); } catch { notes.push(`${k} is not a valid pattern; the default is used`); eff[k] = DEFAULT_LINES[k]; return; }
+    if (!(await patternFinishes(eff[k], names))) { notes.push(`${k} is too slow on the tracked file names; the default is used`); eff[k] = DEFAULT_LINES[k]; }
   }));
-  LINES_NOTES.sort();
+  return { eff, notes: notes.sort() };
 }
 const insideRepo = new Map();   // folder -> is its real path inside the repository
 let REAL_REPO = null;
@@ -596,7 +605,8 @@ function docKind(name) {
 }
 const byLabel = (a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0);
 async function collectCodebase() {
-  const fail = (reason) => { noteSource('codebase', false, reason); return { available: false, reason, notes: LINES_NOTES }; };
+  let patternNotes = [];
+  const fail = (reason) => { noteSource('codebase', false, reason); return { available: false, reason, notes: [...LINES_NOTES, ...patternNotes] }; };
   if (NO_COMMITS) return fail(noHistory());
   const head = await run('git', ['-C', REPO, 'rev-parse', 'HEAD']);
   if (!head.ok) return fail(`git could not read this checkout (${head.reason})`);
@@ -607,7 +617,7 @@ async function collectCodebase() {
   const cacheFile = path.join(DIR, 'lines.cache.json');
   try {
     const c = JSON.parse(await readFile(cacheFile, 'utf8'));
-    if (c && c.v === LINES_VERSION && c.commit === commit && c.key === key) { noteSource('codebase', true); return { ...c, branch, notes: LINES_NOTES, available: true, cached: true }; }
+    if (c && c.v === LINES_VERSION && c.commit === commit && c.key === key) { noteSource('codebase', true); return { ...c, branch, notes: [...LINES_NOTES, ...(c.patternNotes || [])], available: true, cached: true }; }
   } catch { /* count again */ }
   const t = Date.now();
   const deadline = t + LINES.countBudgetSeconds * 1000;
@@ -616,7 +626,6 @@ async function collectCodebase() {
   const ls = await run('git', ['-C', REPO, 'ls-files', '-s', '-z'], { timeout: 60000 });
   if (!ls.ok) return fail(`git could not list the tracked files (${ls.reason})`);
   const docExt = new Set(LINES.docExtensions), codeExt = new Set(LINES.codeExtensions), locks = new Set(LINES.lockFiles);
-  const testRe = new RegExp(LINES.testPattern), genRe = new RegExp(LINES.generatedPattern);   // checked in checkLinePatterns
   const out = { v: LINES_VERSION, key, commit, docs: 0, code: 0, tests: 0, docFiles: 0, codeFiles: 0, otherFiles: 0, lockFiles: 0, skipped: { binary: 0, large: 0, unreadable: 0, link: 0 } };
   const codeRows = new Map(), docRows = new Map();
   const entries = ls.stdout.split('\0').filter(Boolean).map((e) => { const tab = e.indexOf('\t'); return { mode: e.slice(0, 6), name: e.slice(tab + 1) }; });
@@ -627,6 +636,11 @@ async function collectCodebase() {
     seen.add(e.name);
     if (e.mode === '120000' || e.mode === '160000') out.skipped.link++; else names.push(e.name);
   }
+  // Changed patterns are proved on these names in a worker first (see linePatternsFor).
+  const pats = await linePatternsFor(names);
+  patternNotes = pats.notes;
+  out.patternNotes = patternNotes;
+  const testRe = new RegExp(pats.eff.testPattern), genRe = new RegExp(pats.eff.generatedPattern);
   const countOne = async (name) => {
     if (locks.has(path.posix.basename(name))) { out.lockFiles++; return; }
     const ext = (name.match(/\.([A-Za-z0-9]+)$/) || [])[1];
@@ -676,7 +690,7 @@ async function collectCodebase() {
   const safeOut = scrubDeep(out);
   try { await writeFile(cacheFile, `${jsonText(safeOut)}\n`); } catch { /* the next run counts again */ }
   noteSource('codebase', true);
-  return { ...safeOut, branch, notes: LINES_NOTES, available: true, cached: false };
+  return { ...safeOut, branch, notes: [...LINES_NOTES, ...patternNotes], available: true, cached: false };
 }
 
 async function collectMerged(prodCommit) {
@@ -1215,6 +1229,7 @@ function renderStrip(st, wk, tk) {
     ? `<div class="small">${badge('not available')}</div>`
     : `<div class="stat-num"><a href="#needs-you">${st.waiting}</a></div><div class="small muted">${st.waitingNow} waiting now · ${st.comingUp} coming up · <a href="#needs-you">see below</a></div>`);
   const ln = st.codebase;
+  const countOf = (n, one, many) => `${fmtNum(n)} ${Number(n) === 1 ? one : many}`;
   const pctOf = (n, t) => (t ? Math.round((100 * n) / t) : 0);
   // The count is made once per commit (cached): uncommitted edits made after that first count are not followed.
   const where = ln && ln.available ? `tracked files${ln.branch && ln.branch !== 'HEAD' ? ` on ${esc(ln.branch)}` : ''}, as on disk at the first count after commit ${esc(String(ln.commit || '').slice(0, 8))}` : '';
@@ -1226,21 +1241,21 @@ function renderStrip(st, wk, tk) {
       ? `<div class="stat-num">0</div><div class="small muted">no code or document files are tracked (${where})</div>${lnNotes}`
       : `<div class="stat-num">${fmtNum(ln.total)}</div>
     <div class="bar thin" role="img" aria-label="${ln.code} lines of code and ${ln.docs} lines in documents"><span class="seg-done" style="width:${pctOf(ln.code, ln.total)}%"></span></div>
-    <div class="small"><strong>${fmtNum(ln.code)}</strong> code <span class="muted">(${pctOf(ln.code, ln.total)} %, ${fmtNum(ln.codeFiles)} files${ln.tests ? `; ${fmtNum(ln.tests)} of them tests` : ''})</span></div>
-    <div class="small"><strong>${fmtNum(ln.docs)}</strong> documents <span class="muted">(${pctOf(ln.docs, ln.total)} %, ${fmtNum(ln.docFiles)} files)</span></div>
+    <div class="small"><strong>${fmtNum(ln.code)}</strong> code <span class="muted">(${pctOf(ln.code, ln.total)} %, ${countOf(ln.codeFiles, 'file', 'files')}${ln.tests ? `; ${fmtNum(ln.tests)} of them in tests` : ''})</span></div>
+    <div class="small"><strong>${fmtNum(ln.docs)}</strong> documents <span class="muted">(${pctOf(ln.docs, ln.total)} %, ${countOf(ln.docFiles, 'file', 'files')})</span></div>
     <div class="small muted">${where} · lock files, data, records and fixtures not counted${skippedN ? ` · ${fmtNum(skippedN)} link, binary, very large or unreadable file${skippedN === 1 ? '' : 's'} skipped` : ''}</div>${lnNotes}`));
   const lrow = (label, n, of, extra = '', cls = '') => `<tr class="${cls}"><td>${esc(label)}</td><td class="n">${fmtNum(n)}</td><td class="n muted">${extra}</td><td class="b"><div class="bar thin" aria-hidden="true"><span class="seg-done" style="width:${Math.min(100, pctOf(n, of))}%"></span></div></td></tr>`;
   const has = ln && ln.available && ln.total > 0;
   const nonTest = has ? ln.code - ln.tests : 0;
   const codeRows = has && Array.isArray(ln.codeBy) ? ln.codeBy.filter((g) => g.rows && g.rows.length) : [];
   const maxCode = Math.max(1, ...codeRows.flatMap((g) => g.rows.map((r) => r.code)));
-  const codeBox = !has ? '' : statCell('Code without tests, by part', !codeRows.length ? '<div class="small muted">none: no code files are tracked</div>' : `<div class="stat-num">${fmtNum(nonTest)} <span class="stat-of">lines</span></div>
-    <div class="small muted">plus ${fmtNum(ln.tests)} lines of tests, shown per part in the grey column</div>
+  const codeBox = !has ? '' : statCell('Code without tests, by part', !codeRows.length ? '<div class="small muted">none: no code files are tracked</div>' : `<div class="stat-num">${fmtNum(nonTest)} <span class="stat-of">${Number(nonTest) === 1 ? 'line' : 'lines'}</span></div>
+    <div class="small muted">plus ${countOf(ln.tests, 'line', 'lines')} of tests, shown per part in the grey column</div>
     <table class="lines-t"><thead><tr><th>Part</th><th class="n">Code</th><th class="n">Tests</th><th></th></tr></thead><tbody>${codeRows.map((g) => `${lrow(g.group, g.code, nonTest, fmtNum(g.tests), 'lines-g')}${g.rows.map((r) => lrow(r.label, r.code, maxCode, r.tests ? fmtNum(r.tests) : '—')).join('')}`).join('')}</tbody></table>
     <div class="small muted">Bars: a group against all code without tests; a part against the largest part. Generated code and migrations are listed on their own.</div>`);
   const docRows = has && Array.isArray(ln.docsBy) ? ln.docsBy : [];
   const maxDoc = Math.max(1, ...docRows.map((r) => r.lines));
-  const docBox = !has ? '' : statCell('Documents, by kind', !docRows.length ? '<div class="small muted">none: no document files are tracked</div>' : `<div class="stat-num">${fmtNum(ln.docs)} <span class="stat-of">lines</span></div>
+  const docBox = !has ? '' : statCell('Documents, by kind', !docRows.length ? '<div class="small muted">none: no document files are tracked</div>' : `<div class="stat-num">${fmtNum(ln.docs)} <span class="stat-of">${Number(ln.docs) === 1 ? 'line' : 'lines'}</span></div>
     <div class="small muted">the grey column is the number of files</div>
     <table class="lines-t"><thead><tr><th>Kind</th><th class="n">Lines</th><th class="n">Files</th><th></th></tr></thead><tbody>${docRows.map((r) => lrow(r.label, r.lines, maxDoc, fmtNum(r.files))).join('')}</tbody></table>`);
   const byPart = has ? `<div class="strip-group strip-wide"><h4 class="strip-h">Codebase, by part</h4><div class="strip strip-2">${codeBox}${docBox}</div></div>` : '';
@@ -2064,7 +2079,6 @@ async function main() {
   LINES = linesRead.lines;
   if (linesRead.source.startsWith('invalid')) LINES_NOTES.push(`config/lines.json is ${linesRead.source}; the defaults are used`);
   if (linesRead.invalid.length) LINES_NOTES.push(`lines settings partly invalid (config/lines.json): ${linesRead.invalid.join(', ')}; the defaults are used for them`);
-  await checkLinePatterns();
   if (LINES_NOTES.length) noteSource('lines settings', false, LINES_NOTES.join('; '));
   if (source !== 'file') noteSource('settings', source === 'missing', `config/settings.json is ${source}; the defaults are used`);
   await mkdir(DIR, { recursive: true });

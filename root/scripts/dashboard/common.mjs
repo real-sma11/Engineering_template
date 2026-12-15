@@ -100,8 +100,9 @@ export const DEFAULT_SETTINGS = {
   // A merge that is one part of a plan ("ABC-012 (2 of 2): …", "ABC-012 (tooling): …", "… (1 of 3) (#40)"): the plan
   // counts as merged this week only when its plan file on the default branch says DONE. The marker is removed from
   // the subject before mergePlanPattern is applied.
-  // A digit must come just before a bracket at the colon, so a Conventional Commit scope ("feat(api): …") is no part.
-  mergePartPattern: '\\s*(?:(?<=\\d)\\s*\\([^)#]*\\)(?=\\s*:)|\\((?:part )?\\d+ of \\d+\\))',
+  // A bracket at the colon counts only after an id: LETTERS-digits ("ABC-012") or a plain number standing alone
+  // ("Plan 12"), so a Conventional Commit scope ("feat(api):") or a version ("v2 (beta):", "1.2 (rc):") is no part.
+  mergePartPattern: '\\s*(?:(?<=(?:^|[\\s(])(?:[A-Za-z][A-Za-z0-9]*-\\d+|\\d+))\\s*\\([^)#]*\\)(?=\\s*:)|\\((?:part )?\\d+ of \\d+\\))',
   summaryModel: null,                 // model id for summarize.mjs; empty, or an unfilled install placeholder = no summary
   summaryMaxBudgetUsd: 0.03,
   summaryMaxOutputTokens: 4000,
