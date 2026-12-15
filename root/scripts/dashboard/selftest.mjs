@@ -8,7 +8,7 @@
 // Usage: node scripts/dashboard/selftest.mjs [--keep]   (--keep leaves the temp folders for a look; their path is
 // printed). Exit 0 = every check passed.
 
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, realpathSync, readdirSync, copyFileSync, utimesSync, statSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, realpathSync, readdirSync, copyFileSync, utimesSync, statSync, symlinkSync } from 'node:fs';
 import { spawnSync, execFileSync, spawn } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -473,6 +473,7 @@ try {
     const html10 = readHtml(r10);
     check('10 the page shows the Codebase group and the by-part group', html10.includes('<h4 class="strip-h">Codebase</h4>') && html10.includes('<h4 class="strip-h">Codebase, by part</h4>') && html10.includes('strip-groups strip-groups-4'));
     check('10 "Lines in total" shows 80, with 54 code and 26 documents', /Lines in total<\/div><div class="stat-num">80<\/div>/.test(html10) && /<strong>54<\/strong> code/.test(html10) && /<strong>26<\/strong> documents/.test(html10));
+    check('10 the box says the count is of the files as on disk at the first count after the commit', /as on disk at the first count after commit/.test(html10), (html10.match(/tracked files[^<]{0,200}/) || [''])[0]);
     check('10 labels are escaped and scrubbed (no markup, no path)', html10.includes('Build tools &lt;b&gt;x&lt;/b&gt; (a local path)') && html10.includes('Special &lt;i&gt;notes&lt;/i&gt;') && !html10.includes('Secret Stuff') && !JSON.stringify(d10).includes('Secret Stuff') && !html10.includes('<b>x</b>'));
     check('10 no NaN on the page', !/NaN/.test(pageText(html10)));
     // The cache: same commit and version -> the cached numbers are used; another version -> counted again.
@@ -544,6 +545,100 @@ try {
     node(r11b, 'collect.mjs');
     const w11b = readData(r11b).week;
     check('11 from the plan files touched: plan 7 (two parts, DONE) counts once; plan 8 (a part, not DONE) does not', w11b.available && JSON.stringify(w11b.mergedPlans) === '[7]' && w11b.mergedTasks === 3, JSON.stringify({ plans: w11b.mergedPlans, tasks: w11b.mergedTasks }));
+  }
+  // ------------------------------------------------------------ 12. the codebase count: links, hostile settings, part markers
+  console.log('\n12. Codebase: links are never followed, hostile or wrong-typed settings, the part-marker pattern');
+  {
+    const L12 = (n) => [...Array(n)].map((_, i) => `l${i}`).join('\n') + '\n';
+    const r12 = newRepo('links');
+    write(r12, 'a.js', L12(3)); write(r12, 'README.md', L12(2));
+    const outside = path.join(ROOT, 'outside-12');
+    mkdirSync(path.join(outside, 'dir'), { recursive: true });
+    writeFileSync(path.join(outside, 'secret.md'), L12(777));
+    writeFileSync(path.join(outside, 'dir', 'inner.md'), L12(555));
+    git(r12, 'add', '-A');
+    const blob = (text) => execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: r12, env: ENV, input: text, encoding: 'utf8' }).trim();
+    // (a) an index entry with the symlink mode whose file on disk is a plain copy (a checkout without symlink support)
+    git(r12, 'update-index', '--add', '--cacheinfo', `120000,${blob(outside)},link-by-mode.md`);
+    writeFileSync(path.join(r12, 'link-by-mode.md'), L12(777));
+    // (b) a tracked file inside a folder that is a link (junction on Windows) to a folder outside the repository
+    let dirLink = true;
+    try { symlinkSync(path.join(outside, 'dir'), path.join(r12, 'linkdir'), 'junction'); } catch { dirLink = false; }
+    git(r12, 'update-index', '--add', '--cacheinfo', `100644,${blob(L12(555))},linkdir/inner.md`);
+    // (c) an index entry with the plain-file mode whose path on disk is a symlink (needs symlink rights on Windows)
+    let fileLink = true;
+    try { symlinkSync(path.join(outside, 'secret.md'), path.join(r12, 'disk-link.md'), 'file'); } catch { fileLink = false; }
+    git(r12, 'update-index', '--add', '--cacheinfo', `100644,${blob(L12(777))},disk-link.md`);
+    git(r12, 'commit', '-q', '-m', 'Links');
+    node(r12, 'collect.mjs', '--init');
+    r = node(r12, 'collect.mjs');
+    const c12 = readData(r12).codebase || {};
+    check('12 a link is never read: only the 3 code and 2 document lines inside the repository are counted', c12.available && c12.code === 3 && c12.docs === 2 && c12.total === 5, JSON.stringify({ code: c12.code, docs: c12.docs, total: c12.total, skipped: c12.skipped }));
+    check(`12 the skipped links are counted (${1 + (dirLink ? 1 : 0) + (fileLink ? 1 : 0)} of them)`, c12.skipped && c12.skipped.link === 1 + (dirLink ? 1 : 0) + (fileLink ? 1 : 0), JSON.stringify(c12.skipped));
+    check('12 the outside files\' line counts never appear', !/\b(777|555)\b/.test(JSON.stringify(c12)), JSON.stringify(c12.docsBy));
+    if (!dirLink) console.log('      (no folder link could be made here: the linked-folder case was not exercised)');
+    if (!fileLink) console.log('      (no file symlink could be made here, e.g. Windows without symlink rights: the on-disk symlink case was not exercised)');
+
+    // A hostile pattern: tested once before use, replaced by the default, the page still renders in time.
+    const r12b = newRepo('hostile');
+    write(r12b, `${'a'.repeat(32)}!.js`, L12(1)); write(r12b, 'b.test.js', L12(2));
+    git(r12b, 'add', '-A'); git(r12b, 'commit', '-q', '-m', 'x');
+    node(r12b, 'collect.mjs', '--init');
+    writeFileSync(path.join(out(r12b), 'config', 'lines.json'), JSON.stringify({ testPattern: '^(a+)+$', generatedPattern: '(' }));
+    const t12 = Date.now();
+    r = node(r12b, 'collect.mjs');
+    const ms12 = Date.now() - t12;
+    const c12b = readData(r12b).codebase || {};
+    check('12 a catastrophic testPattern does not stop the page: collect exits 0 well inside the budget', r.code === 0 && ms12 < 30000, `${ms12} ms; ${r.out}`);
+    check('12 ... the slow and the invalid pattern are replaced by the defaults (the test file still counts as a test)', c12b.available && c12b.tests === 2 && c12b.code === 3, JSON.stringify({ tests: c12b.tests, code: c12b.code }));
+    const h12b = readHtml(r12b);
+    check('12 ... and the page says which patterns were replaced', /testPattern[^<]*too slow/.test(h12b) && /generatedPattern[^<]*not a valid pattern/.test(h12b), (h12b.match(/lines\.json[^<]{0,200}/g) || []).join(' | '));
+    // The time budget: a count that takes longer stops, the boxes say so, the rest of the page renders.
+    writeFileSync(path.join(out(r12b), 'config', 'lines.json'), JSON.stringify({ countBudgetSeconds: 0.000001 }));
+    rmSync(path.join(out(r12b), 'lines.cache.json'), { force: true });
+    r = node(r12b, 'collect.mjs');
+    const c12c = readData(r12b).codebase || {};
+    const h12c = readHtml(r12b);
+    check('12 over the time budget: not available, "counting took too long", the rest of the page renders', r.code === 0 && c12c.available === false && /counting took too long/.test(c12c.reason || '') && h12c.includes('<h4 class="strip-h">In work now</h4>') && !existsSync(path.join(out(r12b), 'lines.cache.json')), JSON.stringify(c12c));
+    // Wrong-typed values: the default for that key, and a note naming the key.
+    writeFileSync(path.join(out(r12b), 'config', 'lines.json'), JSON.stringify({ generatedPattern: { a: 1 }, codeExtensions: 'ts', maxRows: 'x', codeRules: 'x' }));
+    r = node(r12b, 'collect.mjs');
+    const c12d = readData(r12b).codebase || {};
+    const h12d = readHtml(r12b);
+    check('12 wrong-typed lines.json values: defaults used (the .js files still count)', c12d.available && c12d.code === 3, JSON.stringify({ code: c12d.code }));
+    check('12 ... and the page names each wrong key', /lines settings partly invalid[^<]*codeExtensions[^<]*generatedPattern[^<]*maxRows/.test(h12d) && /codeRules/.test(h12d), (h12d.match(/lines settings[^<]{0,200}/) || [''])[0]);
+
+    // Rule labels holding paths and markup: absent from the cache file, data.json and both pages.
+    const r12f = newRepo('label-privacy');
+    write(r12f, 'tools/x.py', L12(4)); write(r12f, 'docs/adr/a.md', L12(2));
+    git(r12f, 'add', '-A'); git(r12f, 'commit', '-q', '-m', 'x');
+    node(r12f, 'collect.mjs', '--init');
+    writeFileSync(path.join(out(r12f), 'config', 'lines.json'), JSON.stringify({
+      codeRules: [{ prefix: 'tools/', group: '<script>alert(1)</script> /home/ann lee/Private Folder/x', label: 'C:\\Users\\Ann Lee\\Secret Stuff\\x' }],
+      docRules: [{ prefix: 'docs/adr/', label: '\\\\server\\share\\Board Minutes\\x' }] }));
+    node(r12f, 'collect.mjs');
+    for (const f of ['lines.cache.json', 'data.json', 'index.html', 'publish.html']) {
+      const t = readFileSync(path.join(out(r12f), f), 'utf8');
+      const hit = ['Ann Lee', 'Secret Stuff', 'Private Folder', 'Board Minutes', 'ann lee', '<script>alert'].filter((x) => t.includes(x));
+      check(`12 rule labels with paths and markup: nothing of them in ${f}`, !hit.length, hit.join(' | '));
+    }
+
+    // The part-marker pattern: a digit before the bracket, so a Conventional Commit scope is not a part.
+    const { DEFAULT_SETTINGS } = await import(pathToFileURL(path.join(HERE, 'common.mjs')).href);
+    const partRe = new RegExp(DEFAULT_SETTINGS.mergePartPattern, 'i');
+    const isPart = ['ABC-012 (tooling): x (#1)', 'ABC-012 (2 of 2): x (#2)', 'Feature (1 of 3) (#3)', 'Feature (part 2 of 3) (#4)'];
+    const notPart = ['feat(api): plan 012 first step (#31)', 'docs(readme): tidy (#32)', 'fix(core)!: y (#33)', 'Plan 011 first step (#30)'];
+    check('12 the default part marker matches parts', isPart.every((x) => partRe.test(x)), isPart.filter((x) => !partRe.test(x)).join(' | '));
+    check('12 ... and not Conventional Commit scopes', notPart.every((x) => !partRe.test(x)), notPart.filter((x) => partRe.test(x)).join(' | '));
+    const r12e = newRepo('conventional');
+    write(r12e, 'docs/plans/011_a.md', plan('011', 'a', 'IN PROGRESS', 0, 3)); write(r12e, 'docs/plans/012_b.md', plan('012', 'b', 'IN PROGRESS', 0, 3));
+    git(r12e, 'add', '-A'); git(r12e, 'commit', '-q', '-m', 'Plans');
+    write(r12e, 'docs/plans/011_a.md', plan('011', 'a', 'IN PROGRESS', 2, 1)); git(r12e, 'add', '-A'); git(r12e, 'commit', '-q', '-m', 'Plan 011 first step (#30)');
+    write(r12e, 'docs/plans/012_b.md', plan('012', 'b', 'IN PROGRESS', 2, 1)); git(r12e, 'add', '-A'); git(r12e, 'commit', '-q', '-m', 'feat(api): plan 012 first step (#31)');
+    node(r12e, 'collect.mjs', '--init');
+    node(r12e, 'collect.mjs');
+    const w12 = readData(r12e).week;
+    check('12 a Conventional Commit merge keeps its plan (both plans merged this week)', JSON.stringify([...w12.mergedPlans].sort()) === '[11,12]', JSON.stringify(w12.mergedPlans));
   }
 } catch (e) {
   check('the self-test ran to the end', false, e && e.stack ? e.stack : String(e));

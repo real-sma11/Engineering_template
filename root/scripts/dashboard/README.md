@@ -103,9 +103,20 @@ extension is a code or a document extension in `config/lines.json`. Lock files (
 `go.sum`, …) are left out; data, records, images and fixtures (any other extension, such as `.json`, `.txt`,
 `.html`) are not counted. A file with a NUL byte in its first 8 KB is binary and skipped, and so is a file larger
 than `maxFileMegabytes` (50 MB); files above 8 MB are read as a stream. Test files (`testPattern`) count in the code
-total and in their part's grey column. The count is made once per commit and kept in `lines.cache.json` (with a
-version number and the lines settings, so changing either counts again); a dirty checkout is counted as it is on
-disk. The first count of a large repository takes seconds, not minutes; later refreshes reuse it.
+total and in their part's grey column. Links are never followed: a tracked symbolic link or submodule, a path that is
+a link on disk, and a file inside a folder that leads outside the repository (a linked folder or a junction) are
+skipped and counted with the skipped files.
+
+The count is made once per commit and kept in `lines.cache.json` (with a version number and the lines settings, so
+changing either counts again). It is of the tracked files as they were on disk at the first count after each
+commit: uncommitted edits made later are not followed until the next commit (the box says so). The first count of a
+large repository takes seconds, not minutes; later refreshes reuse it.
+
+A slow pattern could stall the page, so `testPattern` and `generatedPattern` are tried once on long test samples
+before use (with a time limit, outside the main work): a pattern that is invalid or too slow is replaced by its
+default, and the Lines in total box says so. A count that still takes longer than `countBudgetSeconds` (30) stops: the
+Codebase boxes say "not available — counting took too long" and the rest of the page is written as usual. A key of
+`lines.json` with the wrong type keeps its default, and the box names it ("lines settings partly invalid").
 
 Code by part: a `codeRules` entry wins first (path prefix → group and label); then generated code (`generatedPattern`)
 is its own group, a row per generated folder; then each `migrationsDirs` folder is a row of "Migrations"; then each
@@ -177,6 +188,7 @@ commit production runs), `production.deployedDate`, `production.note`, `notYetLi
 | `docRules` | none | `[{ "prefix": "docs/adr/", "label": "Decision records" }]`; wins over the rest |
 | `maxRows` | 30 | Rows shown per box; the rest are summed into "Other" |
 | `maxFileMegabytes` | 50 | Larger files are skipped (the box says how many were skipped) |
+| `countBudgetSeconds` | 30 | A count that takes longer stops; the Codebase boxes then say "not available" |
 
 **`settings.json`** — every key is optional; a missing key keeps its default:
 
@@ -199,7 +211,7 @@ commit production runs), `production.deployedDate`, `production.note`, `notYetLi
 | `requiredChecks` | every CI job named "… gate" | The checks a pull request card lists as required |
 | `lockNames` | none | Plain words for lock folder names |
 | `mergePlanPattern` | none | A pattern on a merge commit's title whose group 1 is the plan number; without it, a merged pull request belongs to the numbered plan files it changed |
-| `mergePartPattern` | a bracket just before the title's colon (`ABC-012 (2 of 2): …`), or `(N of M)` / `(part N of M)` anywhere | Marks a merge that is one part of a plan: the plan counts as merged this week only when its plan file says DONE (the marker is removed before `mergePlanPattern` is applied) |
+| `mergePartPattern` | a bracket after a digit, just before the title's colon (`ABC-012 (2 of 2): …`; not a Conventional Commit scope such as `feat(api):`), or `(N of M)` / `(part N of M)` anywhere | Marks a merge that is one part of a plan: the plan counts as merged this week only when its plan file says DONE (the marker is removed before `mergePlanPattern` is applied) |
 | `summaryModel` | set at install | The small model id for the summary; empty = no summary |
 | `summaryMaxBudgetUsd`, `summaryMaxOutputTokens` | 0.03; 4000 | The summary call's spend cap and output limit |
 | `collectEverySeconds`, `tokensEveryMinutes`, `summaryEveryMinutes` | 120; 5; 15 | The loop's cadences |
@@ -228,8 +240,9 @@ commit production runs), `production.deployedDate`, `production.note`, `notYetLi
   or a short form such as `a:/b` that looks like a drive. Keep hand-kept notes free of private details you would
   not want on the page.
 - The Codebase groups show only relative folder names (as the repository names them) and the labels of your rules;
-  both go through the same path removal and HTML escaping as every other text, and `lines.cache.json` holds only
-  counts and those labels. File contents are read to count line breaks and are never stored or shown.
+  both go through the same path removal and HTML escaping as every other text. `lines.cache.json` holds only counts and
+  those labels, in the same scrubbed form; it and `data.json` write `<` as `\u003c`, so no raw markup sits in them.
+  File contents are read to count line breaks and are never stored or shown; links are never followed.
 - Links on the page point only to `https://` addresses; any other address is shown as plain text.
 
 ## A copy for your phone (optional)

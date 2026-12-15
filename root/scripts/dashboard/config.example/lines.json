@@ -10,5 +10,6 @@
   "codeRules": [],
   "docRules": [],
   "maxRows": 30,
-  "maxFileMegabytes": 50
+  "maxFileMegabytes": 50,
+  "countBudgetSeconds": 30
 }

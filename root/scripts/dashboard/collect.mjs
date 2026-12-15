@@ -14,7 +14,8 @@
 //                                                 list files start empty (add --keep-examples to keep the samples)
 //   Options: --repo <dir> --out <dir> --config <dir> (see common.mjs).
 
-import { readFile, writeFile, stat, readdir, rename, open, mkdir, copyFile } from 'node:fs/promises';
+import { readFile, writeFile, stat, lstat, realpath, readdir, rename, open, mkdir, copyFile } from 'node:fs/promises';
+import { Worker } from 'node:worker_threads';
 import { existsSync, createReadStream } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
@@ -173,6 +174,8 @@ function guardHtml(html) {
   if (out !== html) GUARD_HITS++;
   return out;
 }
+// JSON text with "<" written as \u003c (the same data when parsed): no raw markup in the files on disk.
+const jsonText = (v, indent) => JSON.stringify(v, null, indent).replace(/</g, '\\u003c');
 function scrubDeep(v) {
   if (typeof v === 'string') return scrub(v);   // no exemptions: scrub() leaves https:// addresses alone
   if (Array.isArray(v)) return v.map(scrubDeep);
@@ -484,12 +487,60 @@ async function collectRuns() {
 // 8 MB are read whole, larger ones as a stream. The count is cached per commit in lines.cache.json (output folder),
 // with a version number and a key of the lines settings, so a 2-minute refresh only counts again after a new commit.
 // Every label is a relative folder name or a rule's label: the facts go through the path scrub like everything else.
-const LINES_VERSION = 1;
+// Links are never followed: index entries with the symlink (120000) or submodule (160000) mode, a path that is a
+// symbolic link on disk (lstat), and a file whose folder resolves outside the repository (a linked folder or a
+// junction) are all skipped and counted under "skipped" as links.
+const LINES_VERSION = 2;
 let LINES = null;
+let LINES_NOTES = [];      // what was wrong with config/lines.json, shown in the Lines in total box
+// Each changed pattern is tried once, in a worker with a time limit, on long samples that make a catastrophic
+// pattern backtrack; a slow or invalid pattern is replaced by its default (and the page says so).
+function patternIsSlow(source) {
+  return new Promise((resolve) => {
+    const code = `const { parentPort, workerData } = require('node:worker_threads');
+      const re = new RegExp(workerData);
+      const samples = [];
+      for (const c of ['a', 'x', '0', '/', '.', '-', '_', ' ', 'a/', 'ab', 'a.']) { samples.push(c.repeat(48) + '!'); samples.push(c.repeat(48) + '!.ts'); }
+      samples.push('a/'.repeat(60) + 'b.test.ts', 'src/' + 'generated/'.repeat(20) + 'x.generated.ts');
+      for (const t of samples) re.test(t);
+      parentPort.postMessage('ok');`;
+    let done = false;
+    const w = new Worker(code, { eval: true, workerData: source });
+    const finish = (slow) => { if (done) return; done = true; clearTimeout(timer); w.terminate().catch(() => {}); resolve(slow); };
+    const timer = setTimeout(() => finish(true), 1500);
+    w.on('message', () => finish(false));
+    w.on('error', () => finish(true));
+    w.on('exit', () => finish(true));
+  });
+}
+async function checkLinePatterns() {
+  await Promise.all(['testPattern', 'generatedPattern'].map(async (k) => {
+    if (LINES[k] === DEFAULT_LINES[k]) return;
+    try { new RegExp(LINES[k]); } catch { LINES_NOTES.push(`${k} is not a valid pattern; the default is used`); LINES[k] = DEFAULT_LINES[k]; return; }
+    if (await patternIsSlow(LINES[k])) { LINES_NOTES.push(`${k} is too slow on a test sample; the default is used`); LINES[k] = DEFAULT_LINES[k]; }
+  }));
+  LINES_NOTES.sort();
+}
+const insideRepo = new Map();   // folder -> is its real path inside the repository
+let REAL_REPO = null;
+async function folderInside(dir) {
+  if (insideRepo.has(dir)) return insideRepo.get(dir);
+  let ok = false;
+  try {
+    const real = await realpath(dir);
+    const a = process.platform === 'win32' ? real.toLowerCase() : real;
+    const b = process.platform === 'win32' ? REAL_REPO.toLowerCase() : REAL_REPO;
+    ok = a === b || a.startsWith(b.endsWith(path.sep) ? b : b + path.sep);
+  } catch { ok = false; }
+  insideRepo.set(dir, ok);
+  return ok;
+}
 async function countFileLines(file) {
   let st;
-  try { st = await stat(file); } catch { return { skip: 'unreadable' }; }
+  try { st = await lstat(file); } catch { return { skip: 'unreadable' }; }
+  if (st.isSymbolicLink()) return { skip: 'link' };
   if (!st.isFile()) return { skip: 'unreadable' };
+  if (!(await folderInside(path.dirname(file)))) return { skip: 'link' };
   if (st.size > LINES.maxFileMegabytes * 1024 * 1024) return { skip: 'large' };
   const isBinary = (b) => b.subarray(0, 8192).includes(0);
   if (st.size <= 8 * 1024 * 1024) {
@@ -545,7 +596,7 @@ function docKind(name) {
 }
 const byLabel = (a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0);
 async function collectCodebase() {
-  const fail = (reason) => { noteSource('codebase', false, reason); return { available: false, reason }; };
+  const fail = (reason) => { noteSource('codebase', false, reason); return { available: false, reason, notes: LINES_NOTES }; };
   if (NO_COMMITS) return fail(noHistory());
   const head = await run('git', ['-C', REPO, 'rev-parse', 'HEAD']);
   if (!head.ok) return fail(`git could not read this checkout (${head.reason})`);
@@ -556,18 +607,26 @@ async function collectCodebase() {
   const cacheFile = path.join(DIR, 'lines.cache.json');
   try {
     const c = JSON.parse(await readFile(cacheFile, 'utf8'));
-    if (c && c.v === LINES_VERSION && c.commit === commit && c.key === key) { noteSource('codebase', true); return { ...c, branch, available: true, cached: true }; }
+    if (c && c.v === LINES_VERSION && c.commit === commit && c.key === key) { noteSource('codebase', true); return { ...c, branch, notes: LINES_NOTES, available: true, cached: true }; }
   } catch { /* count again */ }
   const t = Date.now();
-  const ls = await run('git', ['-C', REPO, 'ls-files', '-z'], { timeout: 60000 });
+  const deadline = t + LINES.countBudgetSeconds * 1000;
+  try { REAL_REPO = await realpath(REPO); } catch { return fail('the repository folder could not be resolved'); }
+  // -s gives each entry's mode: "<mode> <object> <stage>\t<path>".
+  const ls = await run('git', ['-C', REPO, 'ls-files', '-s', '-z'], { timeout: 60000 });
   if (!ls.ok) return fail(`git could not list the tracked files (${ls.reason})`);
   const docExt = new Set(LINES.docExtensions), codeExt = new Set(LINES.codeExtensions), locks = new Set(LINES.lockFiles);
-  let testRe, genRe;
-  try { testRe = new RegExp(LINES.testPattern); } catch { testRe = new RegExp(DEFAULT_LINES.testPattern); }
-  try { genRe = new RegExp(LINES.generatedPattern); } catch { genRe = new RegExp(DEFAULT_LINES.generatedPattern); }
-  const out = { v: LINES_VERSION, key, commit, docs: 0, code: 0, tests: 0, docFiles: 0, codeFiles: 0, otherFiles: 0, lockFiles: 0, skipped: { binary: 0, large: 0, unreadable: 0 } };
+  const testRe = new RegExp(LINES.testPattern), genRe = new RegExp(LINES.generatedPattern);   // checked in checkLinePatterns
+  const out = { v: LINES_VERSION, key, commit, docs: 0, code: 0, tests: 0, docFiles: 0, codeFiles: 0, otherFiles: 0, lockFiles: 0, skipped: { binary: 0, large: 0, unreadable: 0, link: 0 } };
   const codeRows = new Map(), docRows = new Map();
-  const names = ls.stdout.split('\0').filter(Boolean);
+  const entries = ls.stdout.split('\0').filter(Boolean).map((e) => { const tab = e.indexOf('\t'); return { mode: e.slice(0, 6), name: e.slice(tab + 1) }; });
+  const seen = new Set();
+  const names = [];
+  for (const e of entries) {
+    if (seen.has(e.name)) continue;       // a file in a merge conflict is listed once per stage
+    seen.add(e.name);
+    if (e.mode === '120000' || e.mode === '160000') out.skipped.link++; else names.push(e.name);
+  }
   const countOne = async (name) => {
     if (locks.has(path.posix.basename(name))) { out.lockFiles++; return; }
     const ext = (name.match(/\.([A-Za-z0-9]+)$/) || [])[1];
@@ -590,7 +649,10 @@ async function collectCodebase() {
     if (isTest) row.tests += n; else row.code += n;
     codeRows.set(k, row);
   };
-  for (let i = 0; i < names.length; i += 64) await Promise.all(names.slice(i, i + 64).map(countOne));
+  for (let i = 0; i < names.length; i += 64) {
+    await Promise.all(names.slice(i, i + 64).map(countOne));
+    if (Date.now() > deadline) return fail(`counting took too long (over ${LINES.countBudgetSeconds} s); check the patterns in config/lines.json`);
+  }
   out.total = out.docs + out.code;
   // Code by part: the groups in a fixed order (rule groups, workspace folders, generated, migrations, the rest); the
   // maxRows largest rows are shown and each group's other rows are summed into one "Other (N parts)" row.
@@ -610,9 +672,11 @@ async function collectCodebase() {
   const docRest = docsAll.slice(LINES.maxRows);
   if (docRest.length) out.docsBy.push({ label: `Other (${docRest.length} kind${docRest.length === 1 ? '' : 's'})`, lines: docRest.reduce((a, r) => a + r.lines, 0), files: docRest.reduce((a, r) => a + r.files, 0), other: true });
   out.countMs = Date.now() - t;
-  try { await writeFile(cacheFile, `${JSON.stringify(out)}\n`); } catch { /* the next run counts again */ }
+  // The cache holds the scrubbed form only (rule labels are user text), with "<" escaped like data.json.
+  const safeOut = scrubDeep(out);
+  try { await writeFile(cacheFile, `${jsonText(safeOut)}\n`); } catch { /* the next run counts again */ }
   noteSource('codebase', true);
-  return { ...out, branch, available: true, cached: false };
+  return { ...safeOut, branch, notes: LINES_NOTES, available: true, cached: false };
 }
 
 async function collectMerged(prodCommit) {
@@ -948,7 +1012,8 @@ async function collectWeek() {
 
   // Plans merged this week (newest merge first). A plan merged twice counts once, on its later day. A plan that
   // landed in several pull requests (mergePartPattern) counts once, on the day of its last part, and only when its
-  // plan file on the default branch says DONE (a part of a plan still in work does not count).
+  // plan file in the main checkout says DONE: the same file, chosen the same way (choosePlanFile), that the rest of the
+  // page reads for a plan's status (a part of a plan still in work does not count).
   const byCommit = await planFilesByCommit([since]);
   const planDay = new Map();
   for (const r of rows) if (!isPartMerge(r.subject)) for (const n of plansOfCommit(r.hash, r.subject, byCommit)) if (!planDay.has(n)) planDay.set(n, r.date);
@@ -958,9 +1023,8 @@ async function collectWeek() {
     for (const n of plansOfCommit(r.hash, r.subject, byCommit)) {
       if (planDay.has(n)) continue;
       if (!doneOnMain.has(n)) {
-        let done = false;
-        for (const f of (await planFilesIn(plansDirOf(REPO), n)) || []) { try { if (/^DONE\b/i.test(statusOf(await readHead(f)) || '')) done = true; } catch { /* next */ } }
-        doneOnMain.set(n, done);
+        const pick = await choosePlanFile(await planFilesIn(plansDirOf(REPO), n));
+        doneOnMain.set(n, !!pick && pick.word === 'DONE');
       }
       if (doneOnMain.get(n)) planDay.set(n, r.date);
     }
@@ -1152,17 +1216,19 @@ function renderStrip(st, wk, tk) {
     : `<div class="stat-num"><a href="#needs-you">${st.waiting}</a></div><div class="small muted">${st.waitingNow} waiting now · ${st.comingUp} coming up · <a href="#needs-you">see below</a></div>`);
   const ln = st.codebase;
   const pctOf = (n, t) => (t ? Math.round((100 * n) / t) : 0);
-  const where = ln && ln.available ? `tracked files${ln.branch && ln.branch !== 'HEAD' ? ` on ${esc(ln.branch)}` : ''} at ${esc(String(ln.commit || '').slice(0, 8))}` : '';
-  const skippedN = ln && ln.available && ln.skipped ? (ln.skipped.binary || 0) + (ln.skipped.large || 0) + (ln.skipped.unreadable || 0) : 0;
+  // The count is made once per commit (cached): uncommitted edits made after that first count are not followed.
+  const where = ln && ln.available ? `tracked files${ln.branch && ln.branch !== 'HEAD' ? ` on ${esc(ln.branch)}` : ''}, as on disk at the first count after commit ${esc(String(ln.commit || '').slice(0, 8))}` : '';
+  const lnNotes = ln && Array.isArray(ln.notes) && ln.notes.length ? ln.notes.map((x) => `<div class="small">${badge('check')} ${esc(x)}</div>`).join('') : '';
+  const skippedN = ln && ln.available && ln.skipped ? (ln.skipped.binary || 0) + (ln.skipped.large || 0) + (ln.skipped.unreadable || 0) + (ln.skipped.link || 0) : 0;
   const codebase = !ln ? '' : group('Codebase', 1, statCell('Lines in total', !ln.available
-    ? `<div class="small">${badge('not available')} ${esc(ln.reason)}</div>`
+    ? `<div class="small">${badge('not available')} ${esc(ln.reason)}</div>${lnNotes}`
     : !ln.total
-      ? `<div class="stat-num">0</div><div class="small muted">no code or document files are tracked (${where})</div>`
+      ? `<div class="stat-num">0</div><div class="small muted">no code or document files are tracked (${where})</div>${lnNotes}`
       : `<div class="stat-num">${fmtNum(ln.total)}</div>
     <div class="bar thin" role="img" aria-label="${ln.code} lines of code and ${ln.docs} lines in documents"><span class="seg-done" style="width:${pctOf(ln.code, ln.total)}%"></span></div>
     <div class="small"><strong>${fmtNum(ln.code)}</strong> code <span class="muted">(${pctOf(ln.code, ln.total)} %, ${fmtNum(ln.codeFiles)} files${ln.tests ? `; ${fmtNum(ln.tests)} of them tests` : ''})</span></div>
     <div class="small"><strong>${fmtNum(ln.docs)}</strong> documents <span class="muted">(${pctOf(ln.docs, ln.total)} %, ${fmtNum(ln.docFiles)} files)</span></div>
-    <div class="small muted">${where} · lock files, data, records and fixtures not counted${skippedN ? ` · ${fmtNum(skippedN)} binary, very large or unreadable file${skippedN === 1 ? '' : 's'} skipped` : ''}</div>`));
+    <div class="small muted">${where} · lock files, data, records and fixtures not counted${skippedN ? ` · ${fmtNum(skippedN)} link, binary, very large or unreadable file${skippedN === 1 ? '' : 's'} skipped` : ''}</div>${lnNotes}`));
   const lrow = (label, n, of, extra = '', cls = '') => `<tr class="${cls}"><td>${esc(label)}</td><td class="n">${fmtNum(n)}</td><td class="n muted">${extra}</td><td class="b"><div class="bar thin" aria-hidden="true"><span class="seg-done" style="width:${Math.min(100, pctOf(n, of))}%"></span></div></td></tr>`;
   const has = ln && ln.available && ln.total > 0;
   const nonTest = has ? ln.code - ln.tests : 0;
@@ -1996,7 +2062,10 @@ async function main() {
   applySettings(settings);
   const linesRead = await readLinesSettings(CONFIG);
   LINES = linesRead.lines;
-  if (linesRead.source.startsWith('invalid')) noteSource('lines settings', false, `config/lines.json is ${linesRead.source}; the defaults are used`);
+  if (linesRead.source.startsWith('invalid')) LINES_NOTES.push(`config/lines.json is ${linesRead.source}; the defaults are used`);
+  if (linesRead.invalid.length) LINES_NOTES.push(`lines settings partly invalid (config/lines.json): ${linesRead.invalid.join(', ')}; the defaults are used for them`);
+  await checkLinePatterns();
+  if (LINES_NOTES.length) noteSource('lines settings', false, LINES_NOTES.join('; '));
   if (source !== 'file') noteSource('settings', source === 'missing', `config/settings.json is ${source}; the defaults are used`);
   await mkdir(DIR, { recursive: true });
   await detectRepo();
@@ -2033,7 +2102,7 @@ async function main() {
   // cannot leak a path.
   const safe = scrubDeep(data);
   if (JSON.stringify(safe) !== JSON.stringify(data)) GUARD_HITS++;
-  await writeAtomic(path.join(DIR, 'data.json'), JSON.stringify(safe, null, 2));
+  await writeAtomic(path.join(DIR, 'data.json'), jsonText(safe, 2));
   await writeAtomic(path.join(DIR, 'index.html'), guardHtml(renderPage(safe, 'local')));
   await writeAtomic(path.join(DIR, 'publish.html'), guardHtml(renderPage(safe, 'publish')));
   const off = Object.entries(sources).filter(([, v]) => !v.ok).map(([k]) => k);

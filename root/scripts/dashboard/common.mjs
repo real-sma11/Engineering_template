@@ -100,7 +100,8 @@ export const DEFAULT_SETTINGS = {
   // A merge that is one part of a plan ("ABC-012 (2 of 2): …", "ABC-012 (tooling): …", "… (1 of 3) (#40)"): the plan
   // counts as merged this week only when its plan file on the default branch says DONE. The marker is removed from
   // the subject before mergePlanPattern is applied.
-  mergePartPattern: '\\s*(?:\\([^)#]*\\)(?=\\s*:)|\\((?:part )?\\d+ of \\d+\\))',
+  // A digit must come just before a bracket at the colon, so a Conventional Commit scope ("feat(api): …") is no part.
+  mergePartPattern: '\\s*(?:(?<=\\d)\\s*\\([^)#]*\\)(?=\\s*:)|\\((?:part )?\\d+ of \\d+\\))',
   summaryModel: null,                 // model id for summarize.mjs; empty, or an unfilled install placeholder = no summary
   summaryMaxBudgetUsd: 0.03,
   summaryMaxOutputTokens: 4000,
@@ -129,22 +130,34 @@ export const DEFAULT_LINES = {
   docRules: [],                      // [{ "prefix": "docs/adr/", "label": "Decision records" }] — win over the rest
   maxRows: 30,                       // rows shown per box; the rest are summed into one "Other" row
   maxFileMegabytes: 50,              // larger files are not counted (listed as skipped)
+  countBudgetSeconds: 30,            // a count that takes longer stops; the Codebase boxes then say so
 };
 
+// Reads config/lines.json. A key with the wrong type (or an unusable value) keeps its default and is named in
+// `invalid`, so the page can say which keys were not used.
 export async function readLinesSettings(configDir) {
   const r = await readJsonFile(path.join(configDir, 'lines.json'));
   const v = r.ok && r.value && typeof r.value === 'object' && !Array.isArray(r.value) ? r.value : {};
   const s = { ...DEFAULT_LINES };
-  for (const [k, x] of Object.entries(v)) if (k in DEFAULT_LINES && x !== undefined && x !== null) s[k] = x;
-  const list = (x, d) => (Array.isArray(x) ? x.map(String) : d);
-  for (const k of ['codeExtensions', 'docExtensions', 'lockFiles', 'workspaceDirs', 'migrationsDirs', 'agentPaths']) s[k] = list(s[k], DEFAULT_LINES[k]);
+  const invalid = [];
+  const has = (k) => Object.prototype.hasOwnProperty.call(v, k) && v[k] !== undefined && v[k] !== null;
+  const strList = (x) => Array.isArray(x) && x.every((e) => typeof e === 'string' && e.trim() !== '');
+  const ruleList = (x, code) => Array.isArray(x) && x.every((e) => e && typeof e === 'object' && typeof e.prefix === 'string' && e.prefix.trim() !== ''
+    && (e.label === undefined || typeof e.label === 'string') && (!code || e.group === undefined || typeof e.group === 'string'));
+  const take = (k, ok) => { if (!has(k)) return; if (ok(v[k])) s[k] = v[k]; else invalid.push(k); };
+  for (const k of ['codeExtensions', 'docExtensions', 'lockFiles', 'workspaceDirs', 'migrationsDirs', 'agentPaths']) take(k, strList);
+  for (const k of ['testPattern', 'generatedPattern']) take(k, (x) => typeof x === 'string' && x !== '');
+  take('codeRules', (x) => ruleList(x, true));
+  take('docRules', (x) => ruleList(x, false));
+  take('maxRows', (x) => Number.isInteger(x) && x >= 1 && x <= 500);
+  take('maxFileMegabytes', (x) => typeof x === 'number' && x > 0 && x <= 4096);
+  take('countBudgetSeconds', (x) => typeof x === 'number' && x > 0 && x <= 300);
+  for (const k of Object.keys(v)) if (!(k in DEFAULT_LINES)) invalid.push(k);
   s.codeExtensions = s.codeExtensions.map((e) => e.replace(/^\./, '').toLowerCase());
   s.docExtensions = s.docExtensions.map((e) => e.replace(/^\./, '').toLowerCase());
-  s.codeRules = (Array.isArray(s.codeRules) ? s.codeRules : []).filter((x) => x && typeof x.prefix === 'string' && x.prefix).map((x) => ({ prefix: x.prefix.replace(/\\/g, '/'), group: String(x.group || 'Other code'), label: String(x.label || x.prefix) }));
-  s.docRules = (Array.isArray(s.docRules) ? s.docRules : []).filter((x) => x && typeof x.prefix === 'string' && x.prefix).map((x) => ({ prefix: x.prefix.replace(/\\/g, '/'), label: String(x.label || x.prefix) }));
-  const n = Number(s.maxRows); s.maxRows = Number.isInteger(n) && n >= 1 ? Math.min(n, 500) : DEFAULT_LINES.maxRows;
-  const mb = Number(s.maxFileMegabytes); s.maxFileMegabytes = mb > 0 ? mb : DEFAULT_LINES.maxFileMegabytes;
-  return { lines: s, source: r.ok ? 'file' : r.missing ? 'missing' : `invalid (${r.error})` };
+  s.codeRules = s.codeRules.map((x) => ({ prefix: x.prefix.replace(/\\/g, '/'), group: String(x.group || 'Other code'), label: String(x.label || x.prefix) }));
+  s.docRules = s.docRules.map((x) => ({ prefix: x.prefix.replace(/\\/g, '/'), label: String(x.label || x.prefix) }));
+  return { lines: s, invalid, source: r.ok ? (Array.isArray(r.value) || typeof r.value !== 'object' || !r.value ? 'invalid (not an object)' : 'file') : r.missing ? 'missing' : `invalid (${r.error})` };
 }
 
 export async function readJsonFile(file) {
