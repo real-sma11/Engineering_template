@@ -62,12 +62,14 @@ function noteSource(name, ok, reason = '') { sources[name] = { ok, reason: ok ? 
 // the home and temp folders), in every form it takes: as written, with / or \, JSON-escaped (\\), URL-encoded or as a
 // file:/// URL, in any letter case; or (2) any other path-looking start: a drive letter (not inside a URL), a UNC
 // share, file://, ~/ or a Unix root folder (/home, /Users, /tmp, ...). From there it runs on, across spaces, to the
-// end of its clause: the first word that ends in , ; . ! ? or : (the punctuation is kept), a quote, < > | a backtick
-// or the line end. So "C:\Users\Mary Ann Lee\x.md and more" becomes "(a local path)" (a little prose after a path may
-// be hidden: accepted), while "paths: C:\a, C:\b; done" keeps "; done" and "see D:\x\y. Next" keeps ". Next".
-// A leaked fragment is never accepted. An apostrophe inside a word ("O'Brien") does not end a path; one followed by a
-// space, punctuation or the end of the text does (a closing quote). A folder name that itself holds ", " or "; " ends
-// the path early: such names are rare, and the rest of the name then shows.
+// end of its run: a quote, < > | a backtick or the line end. A word ending in , ; . ! ? or : ends it earlier (the
+// punctuation is kept) only when no later word of the run holds a \ or / (a URL's "://" does not count): so
+// "C:\Users\Mary Ann Lee\x.md and more" and "...\OneDrive - Acme, Inc\Clients\x.xlsx" become "(a local path)",
+// "see D:\x\y. Next sentence here." keeps ". Next sentence here." and "paths: C:\a, C:\b; done" reads
+// "paths: (a local path); done". Hiding a little prose after a path is accepted; a leaked fragment never is.
+// An apostrophe inside a word ("O'Brien") does not end a path; one followed by a space, punctuation or the end does
+// (a closing quote). Best effort: a path broken over two lines continues when the next line's first word holds a
+// separator.
 const LOCAL_PATH = '(a local path)';
 const escapeRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const GENERIC_START = [
@@ -103,17 +105,45 @@ function isEnd(t, i) {
   if (c === undefined || c === '"' || c === '<' || c === '>' || c === '|' || c === BACKTICK || c === '\r' || c === '\n') return true;
   return c === "'" && (i + 1 >= t.length || /[\s,;.!?:)\]}'"]/.test(t[i + 1]));
 }
+// Does a word from i on, before the run ends, still hold a path separator (a URL's "://" does not count)? Then a
+// word ending in punctuation before it is still inside the path ("OneDrive - Acme, Inc\Clients", "Smith, John/x").
+function laterSeparator(t, i) {
+  while (!isEnd(t, i)) {
+    while (t[i] === ' ' || t[i] === '\t') i++;
+    const a = i;
+    while (!isEnd(t, i) && t[i] !== ' ' && t[i] !== '\t') i++;
+    const w = t.slice(a, i);
+    if (/[\\/]/.test(w) && !w.includes('://')) return true;
+  }
+  return false;
+}
+// Best effort for a path broken over two lines: the next line's first word holds a separator (not a URL).
+function nextLineContinues(t, i) {
+  let k = i;
+  if (t[k] === '\r') k++;
+  if (t[k] !== '\n') return -1;
+  k++;
+  while (t[k] === ' ' || t[k] === '\t') k++;
+  let e = k;
+  while (!isEnd(t, e) && t[e] !== ' ' && t[e] !== '\t') e++;
+  const w = t.slice(k, e);
+  return w && /[\\/]/.test(w) && !w.includes('://') ? k : -1;
+}
 // Where a path that has started ends (i = just after its start): the clause rule above.
 function pathEnd(t, i) {
   for (;;) {
     while (!isEnd(t, i) && t[i] !== ' ' && t[i] !== '\t') i++;
     let j = i;
     while (j > 0 && /[,;.!?:]/.test(t[j - 1])) j--;
-    if (j < i) return j;
-    if (isEnd(t, i)) return i;
+    if (j < i && !laterSeparator(t, i)) return j;
     let k = i;
     while (t[k] === ' ' || t[k] === '\t') k++;
-    if (isEnd(t, k)) return i;
+    if (isEnd(t, k)) {
+      const n = j < i ? -1 : nextLineContinues(t, k);
+      if (n < 0) return i;
+      i = n;
+      continue;
+    }
     i = k;
   }
 }
@@ -142,7 +172,7 @@ function guardHtml(html) {
   return out;
 }
 function scrubDeep(v) {
-  if (typeof v === 'string') return /^https:\/\/github\.com\//.test(v) ? v : scrub(v);
+  if (typeof v === 'string') return scrub(v);   // no exemptions: scrub() leaves https:// addresses alone
   if (Array.isArray(v)) return v.map(scrubDeep);
   if (v && typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) o[k] = scrubDeep(x); return o; }
   return v;
@@ -643,7 +673,8 @@ async function collectRulings() {
   noteSource('rulings', !!list, r.reason || 'config/rulings.json is not a list');
   if (!list) return { available: false, reason: r.reason || 'config/rulings.json is not a list', list: [] };
   // An entry is { date, plan?, text } or { date, plan?, what, said } (what was asked, what the owner said).
-  const textOf = (x) => (x.text ? String(x.text) : [x.what, x.said ? `you said: ${x.said}` : null].filter(Boolean).join(' — '));
+  // Each part is scrubbed on its own before they are joined, so a path in "what" cannot swallow "you said: …".
+  const textOf = (x) => (x.text ? scrub(String(x.text)) : [x.what ? scrub(String(x.what)) : null, x.said ? `you said: ${scrub(String(x.said))}` : null].filter(Boolean).join(' — '));
   const all = list.filter((x) => x && (x.text || x.what)).map((x) => ({ date: x.date || null, plan: x.plan ?? null, text: textOf(x) }));
   const today = localDayKey(T0);
   let shown = all.filter((x) => x.date === today), day = today, isToday = true;
@@ -1611,7 +1642,8 @@ function renderPage(data, variant = 'local') {
   // Inline-script safety: "<" becomes the six characters backslash-u003c (no "</script>" can
   // close the block) and the two JS line separators are escaped the same way.
   const BSL = String.fromCharCode(92);
-  const json = JSON.stringify(data).split("<").join(`${BSL}u003c`).split(String.fromCharCode(0x2028)).join(`${BSL}u2028`).split(String.fromCharCode(0x2029)).join(`${BSL}u2029`);
+  // The embedded facts are scrubbed again here (they come from scrubbed facts; this keeps it so by construction).
+  const json = JSON.stringify(scrubDeep(data)).split("<").join(`${BSL}u003c`).split(String.fromCharCode(0x2028)).join(`${BSL}u2028`).split(String.fromCharCode(0x2029)).join(`${BSL}u2029`);
   const when = `<time data-local datetime="${esc(data.generatedAt)}">${esc(fmtTime(data.generatedAt))}</time>`;
   const header = pub
     ? `<div class="top" role="banner">

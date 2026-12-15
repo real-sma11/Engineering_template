@@ -101,7 +101,15 @@ async function main() {
   if (args.flags.has('--status')) {
     const s = loopState();
     if (s.stale) removeStale();
-    console.log(s.pid ? `run-loop: running (pid ${s.pid}); log: ${path.relative(ctx.repo, LOG_FILE)}` : s.stale ? 'run-loop: not running (stale pid file removed)' : 'run-loop: not running');
+    let line = s.pid ? `run-loop: running (pid ${s.pid}); log: ${path.relative(ctx.repo, LOG_FILE)}` : s.stale ? 'run-loop: not running (stale pid file removed)' : 'run-loop: not running';
+    if (s.pid) {
+      // The page's age tells a live loop from a process number reused after a reboot (no automatic takeover).
+      let age = null;
+      try { age = Date.now() - statSync(path.join(OUT, 'data.json')).mtimeMs; } catch { /* no page yet */ }
+      line += age === null ? '; no page written yet' : `; page updated ${Math.round(age / 60000)} min ago`;
+      if (age !== null && age > 3 * collectEveryMs) line += '; the page is stale: if this is after a reboot, delete .project-map/dashboard/loop.pid and run --detach';
+    }
+    console.log(line);
     return 0;
   }
   if (args.flags.has('--stop')) {

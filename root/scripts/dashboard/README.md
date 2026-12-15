@@ -37,9 +37,10 @@ the dashboard). It writes `loop.pid` and `loop.log` in `.project-map/dashboard/`
 on the safe side: a `loop.pid` counts as a running loop while a process with its number exists (a sleeping computer
 never makes a live loop look stopped). A `loop.pid` whose process has ended is removed by the next `--status`,
 `--stop` or `--detach` ("stale pid file removed"). Each loop exits by itself when `loop.pid` no longer names it.
-Node cannot tell, without extra tools, whether a process number was given to another program after a restart: if
-`--status` keeps saying "running" when no loop can be running (just after a reboot), delete
-`.project-map/dashboard/loop.pid`, then `--detach`. Each step also runs on its own: `node scripts/dashboard/tokens.mjs` (token
+Node cannot tell, without extra tools, whether a process number was given to another program after a restart, so
+`--status` prints the page's age beside "running" and adds "the page is stale" when it is older than three refresh
+intervals: if that is after a reboot, delete `.project-map/dashboard/loop.pid`, then `--detach` (nothing takes over
+by itself). Each step also runs on its own: `node scripts/dashboard/tokens.mjs` (token
 counts; `--rebuild` reads every log again), `node scripts/dashboard/summarize.mjs` (`--force` writes a summary even
 when the facts did not change; `--print-facts` prints exactly what the model would be given, and calls nothing).
 
@@ -169,12 +170,24 @@ commit production runs), `production.deployedDate`, `production.note`, `notYetLi
 - Nothing leaves this computer except the `gh` calls to GitHub (read-only) and the summary call (the facts only).
 - `tokens.mjs` reads the Claude Code session logs for numbers only: it never copies, stores or prints what was said,
   and `tokens.json` holds totals only (no session ids, no file names).
-- `data.json`, the pages and the facts sent to the summary model never hold an absolute path of this computer, a
-  token or a key: the collector removes them before writing. The folders it knows (the project, its parent folder,
+- In `data.json`, the pages and the facts sent to the summary model, the collector removes absolute paths of this
+  computer, tokens and keys before writing (within the limits below). The folders it knows (the project, its parent folder,
   the output and config folders, your home and temp folders) are removed in every form they take (with `/` or `\`,
   URL-encoded, as a `file:///` address, any letter case), with the rest of the path after them; any other
   path-looking text (a drive letter, `~/`, `/home/…`, `/Users/…` and other Unix roots, a network share) is removed
   up to its end, spaces included, and shows as "(a local path)".
+- What the scrub guarantees: every string that reaches `data.json`, the pages (the embedded data included) or the
+  summary facts goes through it, with no exceptions, and once more just before each file is written. A path runs
+  across spaces to the next quote, `<`, `>`, `|`, backtick or line end; it stops earlier at a word ending in
+  `, ; . ! ? :` only when no later word on that stretch holds a `\` or `/`. So folder names with spaces, commas,
+  full stops or apostrophes are removed whole.
+- What it does not guarantee: it finds paths by their shape, so a path written without its start (a bare
+  `Users\Ann\x` with no drive letter, or a folder name on its own such as "Secret Stuff") is not recognised; a path
+  broken over two lines is caught only when the next line starts with a word holding a `\` or `/`; and it may hide
+  ordinary text after a path, up to the end of that line when a later word holds a `/` or `\` ("see C:\x. Pick
+  this and/or that" loses everything after "see"; "paths: C:\a, C:\b; done" reads "paths: (a local path); done"),
+  or a short form such as `a:/b` that looks like a drive. Keep hand-kept notes free of private details you would
+  not want on the page.
 - Links on the page point only to `https://` addresses; any other address is shown as plain text.
 
 ## A copy for your phone (optional)

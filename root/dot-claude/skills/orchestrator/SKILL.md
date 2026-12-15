@@ -135,7 +135,8 @@ in the same plan; if it is a new feature or a new decision, it goes to the owner
     - `rulings.json` with every ruling, the same day;
     - `waves.json` whenever `docs/plan_sequence.md` changes;
     - `defects.json` whenever a defect is found or fixed.
-  - at session start, `node scripts/dashboard/run-loop.mjs --status`, and `--detach` when it is not running;
+  - at session start, `node scripts/dashboard/run-loop.mjs --status`, and `--detach` when it is not running; when it
+    says running but "the page is stale", delete `.project-map/dashboard/loop.pid`, then `--detach`;
   - never commit `.project-map/`.
 
 ## 8. Usage awareness

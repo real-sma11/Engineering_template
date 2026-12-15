@@ -301,7 +301,7 @@ try {
     const r8 = (() => { const d = path.join(PARENT, 'repo one'); mkdirSync(d); git(d, 'init', '-q'); git(d, 'symbolic-ref', 'HEAD', 'refs/heads/main'); return path.resolve(git(d, 'rev-parse', '--show-toplevel')); })();
     const dash8 = path.join(r8, 'scripts', 'dashboard');
     copyScripts(dash8);
-    git(r8, 'remote', 'add', 'origin', 'https://github.com/example/example.git');
+    git(r8, 'remote', 'add', 'origin', 'https://github.com/home/data.git');   // addresses holding /home/ and /data/
     write(r8, 'docs/plans/001_a.md', plan('001', 'a', 'IN PROGRESS', 1, 1));
     git(r8, 'add', 'docs'); git(r8, 'commit', '-q', '-m', `ABC-001: fix ${r8}\\sub dir\\f.md and https://example.com/app/z (#3)`);
     nodeIn(dash8, r8, env8, 'collect.mjs', '--init');
@@ -326,12 +326,17 @@ try {
       twoPaths: `copy ${OTHER}\\a b\\x to D:\\c d\\y then continue`,
       lists: 'paths: C:\\a, C:\\b; done',
       sentence: 'see D:\\x\\y. Next sentence here.',
+      ghStart: 'https://github.com/o/r/pull/12 needs a look, logs in E:\\Users\\Ann Lee\\Secret Stuff\\x.log and more',
+      oneDrive: `see ${HOME8}\\OneDrive - Acme, Inc\\Clients\\Big Deal.xlsx and more`,
+      commaName: '/home/u/Smith, John/x and more',
+      bang: 'E:\\Stuff\\Hello World! Again\\x and more',
+      initials: 'E:\\Users\\J. R. Smith\\x.md and more',
       prose: 'Prose: and/or, 1/2, docs/plans, 2026/01/02, https://github.com/x/y, https://example.com/app/z?q=1, ratio 3:1 at 10:30, Note: done. a /tmp b, visit https://example.com/C:/x or s3://bucket/k.',
     };
     writeFileSync(path.join(cfg8, 'human.json'), JSON.stringify(Object.entries(notes).map(([k, v]) => ({ what: k, kind: 'decision', since: now8, note: v }))));
     writeFileSync(path.join(OTHER, 'progress.md'), `Working in ${OTHER}\\deep dir\\x and ${r8}\\y\n`);
     const stageWithPath = `building at ${OTHER}\\st`;
-    writeFileSync(path.join(cfg8, 'active.json'), JSON.stringify([{ plan: 1, title: 'one', wave: '1', stage: stageWithPath, stageSince: now8, note: notes.twoPaths, progressFile: path.join(OTHER, 'progress.md') }]));
+    writeFileSync(path.join(cfg8, 'active.json'), JSON.stringify([{ plan: 1, title: 'one', wave: '1', stage: stageWithPath, stageSince: now8, branch: 'plan/001_x', note: 'https://github.com/example/example/tree/main/data/home/x then C:\\Users\\Ann Lee\\Secret Stuff\\y.md and more', progressFile: path.join(OTHER, 'progress.md') }]));
     writeFileSync(path.join(cfg8, 'settings.json'), JSON.stringify({ projectName: 'Paths', summaryModel: `model in ${OTHER}\\m`, defaultBranch: 'main',
       stages: [{ name: stageWithPath, what: `runs in ${OTHER}\\w x` }, 'verifying', 'merged'], parkedStage: { name: `parked in ${OTHER}\\p q` },
       workflowNames: { CI: `checks in ${OTHER}\\c` }, requiredChecks: [`gate at ${OTHER}\\g`] }));
@@ -339,6 +344,11 @@ try {
     writeFileSync(path.join(cfg8, 'rulings.json'), JSON.stringify([{ date: now8.slice(0, 10), text: notes.threeWords }]));
     writeFileSync(path.join(cfg8, 'defects.json'), JSON.stringify([{ what: notes.linux, foundBy: notes.unc, note: notes.projectFiles }]));
     writeFileSync(path.join(cfg8, 'deploy.json'), JSON.stringify({ production: { commit: 'abc', note: notes.homeSpace }, notYetLive: [{ plan: 1, title: notes.knownSub }], pausedJobsNote: notes.unknownSpaced }));
+    // A stand-in gh (as in scenario 6) whose addresses hold /data/ and /home/: they must survive and stay links.
+    const PR8 = 'https://github.com/home/data/pull/12', RUN8 = 'https://github.com/home/data/actions/runs/7';
+    write(r8, 'pr', `const a=process.argv.slice(2);if(a[0]==='list'){console.log(JSON.stringify([{number:12,title:'t',isDraft:true,headRefName:'plan/001_x',url:'${PR8}',updatedAt:new Date().toISOString()}]))}else{console.log(JSON.stringify({number:12,state:'OPEN',isDraft:true,url:'${PR8}',statusCheckRollup:[]}))}`);
+    write(r8, 'run', `console.log(JSON.stringify([{databaseId:7,name:'CI',status:'completed',conclusion:'success',headBranch:'plan/001_x',event:'push',url:'${RUN8}',createdAt:new Date().toISOString()}]))`);
+    env8.DASHBOARD_GH = process.execPath;
     r = nodeIn(dash8, r8, env8, 'collect.mjs');
     check('8 collect exits 0', r.code === 0, r.out);
     check('8 every field was scrubbed by its own check (the final path check found nothing left)', !/final path check/.test(r.out), r.out);
@@ -347,7 +357,7 @@ try {
     const outs = { 'data.json': readFileSync(path.join(out(r8), 'data.json'), 'utf8'), 'index.html': readHtml(r8), 'publish.html': readFileSync(path.join(out(r8), 'publish.html'), 'utf8'), 'phone.html': readFileSync(path.join(out(r8), 'phone.html'), 'utf8'), 'summarize facts': facts8.out };
     const needles = ['repo one', 'REPO ONE', 'repo%20one', 'Proj Area', 'proj area', 'PROJ AREA', 'Proj%20Area', '[z]$1', 'John Smith', 'John%20Smith', 'Home Dir', 'other place', 'cfg dir', 'cfg%20dir', '(old)', 'wt001',
       'Team Share', 'Some Folder', 'Shared Drive', 'Team Q', 'Q Stuff', 'Mary Ann', 'Ann Lee', 'Lee\\Documents', 'My Project', 'Project Files', 'jane q', 'q doe', 'jane doe', 'doe/', 'proj x', 'a b/c', 'a b c', 'b c/x',
-      'End Folder', 'last file', 'deep dir', 'sub dir', 'Docs Two', 'secret dir', '.env.local', 'notes.md', 'n.md', 'x.docx', 'c d', 'w x', 'p q', 'v w', path.basename(ROOT), ...pathForms(HOME8)];
+      'End Folder', 'last file', 'Secret Stuff', 'Inc\\Clients', 'Big Deal', 'Smith, John', 'John/x', 'Again\\', 'R. Smith', 'J. R.', 'deep dir', 'sub dir', 'Docs Two', 'secret dir', '.env.local', 'notes.md', 'n.md', 'x.docx', 'c d', 'w x', 'p q', 'v w', path.basename(ROOT), ...pathForms(HOME8)];
     for (const [n, t] of Object.entries(outs)) { const hit = needles.filter((x) => t.includes(x)); check(`8 no fragment of a local path in ${n}`, !hit.length, `found: ${hit.join(' | ')}`); }
     const d8 = JSON.parse(outs['data.json']);
     const after = Object.fromEntries(d8.needsYou.items.map((x) => [x.what, x.note]));
@@ -356,6 +366,12 @@ try {
     check('8 prose survives: URLs, ratios, times and slashes in words are left alone', after.prose === notes.prose, after.prose);
     check('8 the stage holding a path is still matched to its card (scrubbed the same way)', d8.strip.byStage.length === 1 && d8.strip.byStage[0].plans[0] === 1 && !/other place/.test(d8.strip.byStage[0].stage), JSON.stringify(d8.strip.byStage));
     // A scrubbed page is unchanged by a second scrub (the final guard changes nothing on a clean page).
+    check('8 a note that starts with a GitHub address keeps the address and loses the path', after.ghStart === 'https://github.com/o/r/pull/12 needs a look, logs in (a local path)', after.ghStart);
+    const card8 = d8.active.plans.find((a) => a.plan === 1) || {};
+    check('8 an active note that starts with a GitHub address (with /data/home/ in it) keeps it and loses the path', card8.note === 'https://github.com/example/example/tree/main/data/home/x then (a local path)', card8.note);
+    for (const [k, v] of Object.entries({ oneDrive: 'see (a local path)', commaName: '(a local path)', bang: '(a local path)', initials: '(a local path)' })) check(`8 a folder name with punctuation is removed whole (${k})`, after[k] === v, after[k]);
+    const html8 = outs['index.html'];
+    check('8 the pull-request and run addresses survive and are still links', html8.includes(`href="${PR8}"`) && html8.includes(`href="${RUN8}"`) && outs['data.json'].includes(RUN8), [PR8, RUN8].map((u) => html8.includes(`href="${u}"`)).join(' '));
     check('8 the plain-text views of the notes show "(a local path)"', after.threeWords.includes('(a local path)') && after.endOfNote.includes('(a local path)'));
   }
 
@@ -381,7 +397,11 @@ try {
       const beat9 = path.join(out(r9), 'loop.heartbeat');
       writeFileSync(beat9, 'x');
       for (const f of [pidFile, beat9]) utimesSync(f, old, old);
+      const data9 = path.join(out(r9), 'data.json');
+      await wait(() => existsSync(data9), 30000);
+      if (existsSync(data9)) utimesSync(data9, old, old);
       r = node(r9, 'run-loop.mjs', '--status');
+      check('9 --status shows the page age and says the page is stale when it is old (no takeover)', /page updated \d+ min ago; the page is stale: if this is after a reboot, delete .*loop\.pid and run --detach/.test(r.out) && pidIn() === A.pid, r.out);
       check('9 after the computer slept (old file times) the live loop is still "running"', /run-loop: running \(pid /.test(r.out), r.out);
       r = loopOnce(r9);
       check('9 ... and no second loop starts', /already running/.test(r.out) && A.exitedAt == null, r.out);

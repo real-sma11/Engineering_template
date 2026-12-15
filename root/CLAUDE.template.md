@@ -814,7 +814,8 @@ every 15 minutes (the defaults), only when the facts changed. Its hand-kept file
   - `waves.json` whenever `docs/plan_sequence.md` changes;
   - `defects.json` whenever a defect is found or fixed.
 - At the start of each session, check the loop (`node scripts/dashboard/run-loop.mjs --status`) and start it if it is not
-  running (`--detach`); it stops when the computer restarts.
+  running (`--detach`); it stops when the computer restarts. If `--status` says running but "the page is stale" (more
+  than three refresh intervals old, typically after a reboot), delete `.project-map/dashboard/loop.pid`, then `--detach`.
 - Never commit anything under `.project-map/`. A private phone copy (`wrap-publish.mjs`) is published only when the
   owner asks, owner-only, never public.
 
