@@ -97,6 +97,10 @@ export const DEFAULT_SETTINGS = {
   requiredChecks: null,               // null = every job named "... gate" in .github/workflows/*.yml
   lockNames: {},                      // { "<lock folder name>": "<plain words>" }
   mergePlanPattern: null,             // regex on a merge commit's subject, group 1 = plan number; null = the plan files it touched
+  // A merge that is one part of a plan ("ABC-012 (2 of 2): …", "ABC-012 (tooling): …", "… (1 of 3) (#40)"): the plan
+  // counts as merged this week only when its plan file on the default branch says DONE. The marker is removed from
+  // the subject before mergePlanPattern is applied.
+  mergePartPattern: '\\s*(?:\\([^)#]*\\)(?=\\s*:)|\\((?:part )?\\d+ of \\d+\\))',
   summaryModel: null,                 // model id for summarize.mjs; empty, or an unfilled install placeholder = no summary
   summaryMaxBudgetUsd: 0.03,
   summaryMaxOutputTokens: 4000,
@@ -104,6 +108,44 @@ export const DEFAULT_SETTINGS = {
   tokensEveryMinutes: 5,
   summaryEveryMinutes: 15,
 };
+
+// How the Codebase boxes count and group the tracked files: config/lines.json overrides any key (a missing key keeps
+// the default). Paths are relative to the repository root, with "/" separators.
+export const DEFAULT_LINES = {
+  codeExtensions: ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs', 'py', 'rb', 'php', 'go', 'rs', 'java', 'kt', 'kts',
+    'scala', 'swift', 'cs', 'fs', 'c', 'h', 'cc', 'cpp', 'hpp', 'm', 'dart', 'lua', 'r', 'ex', 'exs', 'erl', 'clj', 'vue',
+    'svelte', 'astro', 'css', 'scss', 'sass', 'less', 'sql', 'sh', 'bash', 'zsh', 'ps1', 'psm1', 'cmd', 'bat', 'yml', 'yaml',
+    'toml', 'tf', 'gradle'],
+  docExtensions: ['md', 'mdx', 'rst', 'adoc'],
+  lockFiles: ['pnpm-lock.yaml', 'package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'bun.lock', 'Cargo.lock',
+    'poetry.lock', 'Pipfile.lock', 'uv.lock', 'composer.lock', 'Gemfile.lock', 'go.sum', 'mix.lock', 'pubspec.lock'],
+  testPattern: '(^|/)(__tests__|tests?|e2e)/|\\.(test|spec)\\.[A-Za-z0-9]+$',
+  workspaceDirs: ['apps', 'packages', 'services', 'libs'],   // each child folder gets its own row
+  generatedPattern: '(^|/)generated/|\\.generated\\.[A-Za-z0-9]+$',
+  migrationsDirs: ['db/migrations', 'migrations', 'prisma/migrations', 'supabase/migrations'],
+  agentPaths: ['.claude/', '.codex/', '.cursor/', '.github/instructions/', 'AGENTS.md', 'CLAUDE.md', 'GEMINI.md',
+    '.github/copilot-instructions.md'],
+  codeRules: [],                     // [{ "prefix": "tools/", "group": "Tooling", "label": "Build tools" }] — win over the rest
+  docRules: [],                      // [{ "prefix": "docs/adr/", "label": "Decision records" }] — win over the rest
+  maxRows: 30,                       // rows shown per box; the rest are summed into one "Other" row
+  maxFileMegabytes: 50,              // larger files are not counted (listed as skipped)
+};
+
+export async function readLinesSettings(configDir) {
+  const r = await readJsonFile(path.join(configDir, 'lines.json'));
+  const v = r.ok && r.value && typeof r.value === 'object' && !Array.isArray(r.value) ? r.value : {};
+  const s = { ...DEFAULT_LINES };
+  for (const [k, x] of Object.entries(v)) if (k in DEFAULT_LINES && x !== undefined && x !== null) s[k] = x;
+  const list = (x, d) => (Array.isArray(x) ? x.map(String) : d);
+  for (const k of ['codeExtensions', 'docExtensions', 'lockFiles', 'workspaceDirs', 'migrationsDirs', 'agentPaths']) s[k] = list(s[k], DEFAULT_LINES[k]);
+  s.codeExtensions = s.codeExtensions.map((e) => e.replace(/^\./, '').toLowerCase());
+  s.docExtensions = s.docExtensions.map((e) => e.replace(/^\./, '').toLowerCase());
+  s.codeRules = (Array.isArray(s.codeRules) ? s.codeRules : []).filter((x) => x && typeof x.prefix === 'string' && x.prefix).map((x) => ({ prefix: x.prefix.replace(/\\/g, '/'), group: String(x.group || 'Other code'), label: String(x.label || x.prefix) }));
+  s.docRules = (Array.isArray(s.docRules) ? s.docRules : []).filter((x) => x && typeof x.prefix === 'string' && x.prefix).map((x) => ({ prefix: x.prefix.replace(/\\/g, '/'), label: String(x.label || x.prefix) }));
+  const n = Number(s.maxRows); s.maxRows = Number.isInteger(n) && n >= 1 ? Math.min(n, 500) : DEFAULT_LINES.maxRows;
+  const mb = Number(s.maxFileMegabytes); s.maxFileMegabytes = mb > 0 ? mb : DEFAULT_LINES.maxFileMegabytes;
+  return { lines: s, source: r.ok ? 'file' : r.missing ? 'missing' : `invalid (${r.error})` };
+}
 
 export async function readJsonFile(file) {
   let text;

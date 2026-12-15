@@ -15,12 +15,13 @@
 //   Options: --repo <dir> --out <dir> --config <dir> (see common.mjs).
 
 import { readFile, writeFile, stat, readdir, rename, open, mkdir, copyFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, createReadStream } from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { factsHash } from './facts-hash.mjs';
-import { SCRIPT_DIR, parseArgs, resolveContext, readSettings, run as runCmd, resolveClaude, modelIsSet, weekdayName, weekStart } from './common.mjs';
+import { SCRIPT_DIR, parseArgs, resolveContext, readSettings, readLinesSettings, DEFAULT_LINES, run as runCmd, resolveClaude, modelIsSet, weekdayName, weekStart } from './common.mjs';
 
 const T0 = Date.now();
 // Set in main() from the options and config/settings.json; the renderers read them.
@@ -49,6 +50,7 @@ let REQUIRED_GATES = [];
 let PLAN_FILE_RE = /^(\d{3})_.*\.md$/;
 let IGNORE_PLAN_FILES = new Set();
 let MERGE_PLAN_RE = null;
+let MERGE_PART_RE = null;  // the marker of a merge that is one part of a plan
 const CMD_TIMEOUT_MS = 15000;
 const run = (cmd, args, opts = {}) => runCmd(cmd, args, { cwd: REPO || process.cwd(), timeout: CMD_TIMEOUT_MS, ...opts });
 
@@ -319,8 +321,12 @@ async function planFilesByCommit(sinceArgs) {
   }
   return map;
 }
+const isPartMerge = (subject) => !!(MERGE_PART_RE && MERGE_PART_RE.test(subject));
 function plansOfCommit(hash, subject, byCommit) {
-  if (MERGE_PLAN_RE) { const m = subject.match(MERGE_PLAN_RE); return m && m[1] ? [Number(m[1])] : []; }
+  if (MERGE_PLAN_RE) {
+    const m = subject.match(MERGE_PLAN_RE) || (MERGE_PART_RE ? subject.replace(MERGE_PART_RE, '').match(MERGE_PLAN_RE) : null);
+    return m && m[1] ? [Number(m[1])] : [];
+  }
   if (!isPrMerge(subject)) return [];
   return (byCommit && byCommit.get(hash)) || [];
 }
@@ -469,6 +475,144 @@ async function collectRuns() {
     return { id: x.databaseId, name: x.name, plainName: WORKFLOW_WORDS[x.name] || x.name, status: x.status, conclusion: x.conclusion || null, result, done, branch: x.headBranch, plan: planOfBranch(x.headBranch), onMain, event, createdAt: x.createdAt, url: `${GH_WEB}/actions/runs/${x.databaseId}` };
   });
   return { available: true, inProgress: runs.filter((x) => !x.done), recent: runs.filter((x) => x.done).slice(0, 5) };
+}
+
+// ---------------------------------------------------------------- the codebase: lines in the tracked files
+// Lines in the files git tracks in this checkout: code and documents, by the extensions in config/lines.json. Lock
+// files are left out; data, records, fixtures and anything else that is neither code nor a document are not counted;
+// a file with a NUL byte in its first 8 KB is binary and skipped, and so is a file above maxFileMegabytes. Files up to
+// 8 MB are read whole, larger ones as a stream. The count is cached per commit in lines.cache.json (output folder),
+// with a version number and a key of the lines settings, so a 2-minute refresh only counts again after a new commit.
+// Every label is a relative folder name or a rule's label: the facts go through the path scrub like everything else.
+const LINES_VERSION = 1;
+let LINES = null;
+async function countFileLines(file) {
+  let st;
+  try { st = await stat(file); } catch { return { skip: 'unreadable' }; }
+  if (!st.isFile()) return { skip: 'unreadable' };
+  if (st.size > LINES.maxFileMegabytes * 1024 * 1024) return { skip: 'large' };
+  const isBinary = (b) => b.subarray(0, 8192).includes(0);
+  if (st.size <= 8 * 1024 * 1024) {
+    let buf;
+    try { buf = await readFile(file); } catch { return { skip: 'unreadable' }; }
+    if (isBinary(buf)) return { skip: 'binary' };
+    let n = 0;
+    for (let i = 0; i < buf.length; i++) if (buf[i] === 10) n++;
+    if (buf.length && buf[buf.length - 1] !== 10) n++;
+    return { n };
+  }
+  return new Promise((resolve) => {
+    let n = 0, first = true, last = 10;
+    const s = createReadStream(file);
+    s.on('data', (b) => {
+      if (first) { first = false; if (isBinary(b)) { s.destroy(); resolve({ skip: 'binary' }); return; } }
+      for (let i = 0; i < b.length; i++) if (b[i] === 10) n++;
+      if (b.length) last = b[b.length - 1];
+    });
+    s.on('error', () => resolve({ skip: 'unreadable' }));
+    s.on('end', () => resolve({ n: n + (last !== 10 ? 1 : 0) }));
+  });
+}
+const underPrefix = (name, prefix) => (prefix.endsWith('/') ? name.startsWith(prefix) : name === prefix || name.startsWith(`${prefix}/`));
+const groupName = (dir) => dir.charAt(0).toUpperCase() + dir.slice(1);
+// Where a code file belongs: [group, row label].
+function codePart(name, gen) {
+  const rule = LINES.codeRules.find((r) => underPrefix(name, r.prefix));
+  if (rule) return [rule.group, rule.label];
+  const m = name.match(gen);
+  if (m) {
+    const i = name.search(/(^|\/)generated\//);
+    const label = i >= 0 ? name.slice(0, name.indexOf('generated/', i) + 'generated'.length) : (path.posix.dirname(name) === '.' ? 'Root files' : path.posix.dirname(name));
+    return ['Generated code', label];
+  }
+  const mig = LINES.migrationsDirs.find((d) => underPrefix(name, d.replace(/\/+$/, '')));
+  if (mig) return ['Migrations', mig.replace(/\/+$/, '')];
+  const p = name.split('/');
+  if (p.length > 1 && LINES.workspaceDirs.includes(p[0])) return [groupName(p[0]), p.length > 2 ? p[1] : `(top of ${p[0]})`];
+  return ['Other code', p.length > 1 ? p[0] : 'Root files'];
+}
+// Which kind a document is: a row label.
+function docKind(name) {
+  const rule = LINES.docRules.find((r) => underPrefix(name, r.prefix));
+  if (rule) return rule.label;
+  const plans = String(SETTINGS.plansDir || '').replace(/\\/g, '/').replace(/^\.\/|\/+$/g, '');
+  if (plans && underPrefix(name, plans)) return 'Plans';
+  if (LINES.agentPaths.some((a) => underPrefix(name, a))) return 'Agent instructions';
+  const p = name.split('/');
+  if (p[0] === 'docs') return p.length === 2 ? 'Top of docs' : p[1];
+  if (p.length === 1) return 'Root documents';
+  return 'Notes beside the code';
+}
+const byLabel = (a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0);
+async function collectCodebase() {
+  const fail = (reason) => { noteSource('codebase', false, reason); return { available: false, reason }; };
+  if (NO_COMMITS) return fail(noHistory());
+  const head = await run('git', ['-C', REPO, 'rev-parse', 'HEAD']);
+  if (!head.ok) return fail(`git could not read this checkout (${head.reason})`);
+  const commit = head.stdout.trim();
+  const br = await run('git', ['-C', REPO, 'rev-parse', '--abbrev-ref', 'HEAD']);
+  const branch = br.ok ? br.stdout.trim() : '';
+  const key = createHash('sha256').update(JSON.stringify({ LINES, plans: SETTINGS.plansDir })).digest('hex').slice(0, 16);
+  const cacheFile = path.join(DIR, 'lines.cache.json');
+  try {
+    const c = JSON.parse(await readFile(cacheFile, 'utf8'));
+    if (c && c.v === LINES_VERSION && c.commit === commit && c.key === key) { noteSource('codebase', true); return { ...c, branch, available: true, cached: true }; }
+  } catch { /* count again */ }
+  const t = Date.now();
+  const ls = await run('git', ['-C', REPO, 'ls-files', '-z'], { timeout: 60000 });
+  if (!ls.ok) return fail(`git could not list the tracked files (${ls.reason})`);
+  const docExt = new Set(LINES.docExtensions), codeExt = new Set(LINES.codeExtensions), locks = new Set(LINES.lockFiles);
+  let testRe, genRe;
+  try { testRe = new RegExp(LINES.testPattern); } catch { testRe = new RegExp(DEFAULT_LINES.testPattern); }
+  try { genRe = new RegExp(LINES.generatedPattern); } catch { genRe = new RegExp(DEFAULT_LINES.generatedPattern); }
+  const out = { v: LINES_VERSION, key, commit, docs: 0, code: 0, tests: 0, docFiles: 0, codeFiles: 0, otherFiles: 0, lockFiles: 0, skipped: { binary: 0, large: 0, unreadable: 0 } };
+  const codeRows = new Map(), docRows = new Map();
+  const names = ls.stdout.split('\0').filter(Boolean);
+  const countOne = async (name) => {
+    if (locks.has(path.posix.basename(name))) { out.lockFiles++; return; }
+    const ext = (name.match(/\.([A-Za-z0-9]+)$/) || [])[1];
+    const e = ext ? ext.toLowerCase() : '';
+    const kind = docExt.has(e) ? 'docs' : codeExt.has(e) ? 'code' : null;
+    if (!kind) { out.otherFiles++; return; }
+    const r = await countFileLines(path.join(REPO, name));
+    if (r.skip) { out.skipped[r.skip]++; return; }
+    const n = r.n;
+    out[kind] += n; out[kind === 'docs' ? 'docFiles' : 'codeFiles']++;
+    if (kind === 'docs') {
+      const label = docKind(name); const row = docRows.get(label) || { label, lines: 0, files: 0 };
+      row.lines += n; row.files++; docRows.set(label, row);
+      return;
+    }
+    const isTest = testRe.test(name);
+    if (isTest) out.tests += n;
+    const [group, label] = codePart(name, genRe); const k = `${group}\u0001${label}`;
+    const row = codeRows.get(k) || { group, label, code: 0, tests: 0 };
+    if (isTest) row.tests += n; else row.code += n;
+    codeRows.set(k, row);
+  };
+  for (let i = 0; i < names.length; i += 64) await Promise.all(names.slice(i, i + 64).map(countOne));
+  out.total = out.docs + out.code;
+  // Code by part: the groups in a fixed order (rule groups, workspace folders, generated, migrations, the rest); the
+  // maxRows largest rows are shown and each group's other rows are summed into one "Other (N parts)" row.
+  const all = [...codeRows.values()].sort((x, y) => (y.code + y.tests) - (x.code + x.tests) || byLabel(x, y));
+  const keep = new Set(all.slice(0, LINES.maxRows));
+  const order = [...new Set([...LINES.codeRules.map((r) => r.group), ...LINES.workspaceDirs.map(groupName), 'Generated code', 'Migrations', 'Other code', ...all.map((r) => r.group)])];
+  out.codeBy = order.map((g) => {
+    const mine = all.filter((r) => r.group === g);
+    if (!mine.length) return null;
+    const shown = mine.filter((r) => keep.has(r)).sort((x, y) => y.code - x.code || y.tests - x.tests || byLabel(x, y)).map(({ label, code, tests }) => ({ label, code, tests }));
+    const rest = mine.filter((r) => !keep.has(r));
+    if (rest.length) shown.push({ label: `Other (${rest.length} part${rest.length === 1 ? '' : 's'})`, code: rest.reduce((a, r) => a + r.code, 0), tests: rest.reduce((a, r) => a + r.tests, 0), other: true });
+    return { group: g, code: mine.reduce((a, r) => a + r.code, 0), tests: mine.reduce((a, r) => a + r.tests, 0), rows: shown };
+  }).filter(Boolean);
+  const docsAll = [...docRows.values()].sort((x, y) => y.lines - x.lines || byLabel(x, y));
+  out.docsBy = docsAll.slice(0, LINES.maxRows);
+  const docRest = docsAll.slice(LINES.maxRows);
+  if (docRest.length) out.docsBy.push({ label: `Other (${docRest.length} kind${docRest.length === 1 ? '' : 's'})`, lines: docRest.reduce((a, r) => a + r.lines, 0), files: docRest.reduce((a, r) => a + r.files, 0), other: true });
+  out.countMs = Date.now() - t;
+  try { await writeFile(cacheFile, `${JSON.stringify(out)}\n`); } catch { /* the next run counts again */ }
+  noteSource('codebase', true);
+  return { ...out, branch, available: true, cached: false };
 }
 
 async function collectMerged(prodCommit) {
@@ -802,10 +946,25 @@ async function collectWeek() {
   const prRows = rows.filter((r) => isPrMerge(r.subject));
   for (const r of prRows) bump(daily.prs, r.date);
 
-  // Plans merged this week (newest merge first). A plan merged twice counts once, on its later day.
+  // Plans merged this week (newest merge first). A plan merged twice counts once, on its later day. A plan that
+  // landed in several pull requests (mergePartPattern) counts once, on the day of its last part, and only when its
+  // plan file on the default branch says DONE (a part of a plan still in work does not count).
   const byCommit = await planFilesByCommit([since]);
   const planDay = new Map();
-  for (const r of rows) for (const n of plansOfCommit(r.hash, r.subject, byCommit)) if (!planDay.has(n)) planDay.set(n, r.date);
+  for (const r of rows) if (!isPartMerge(r.subject)) for (const n of plansOfCommit(r.hash, r.subject, byCommit)) if (!planDay.has(n)) planDay.set(n, r.date);
+  const doneOnMain = new Map();
+  for (const r of rows) {
+    if (!isPartMerge(r.subject)) continue;
+    for (const n of plansOfCommit(r.hash, r.subject, byCommit)) {
+      if (planDay.has(n)) continue;
+      if (!doneOnMain.has(n)) {
+        let done = false;
+        for (const f of (await planFilesIn(plansDirOf(REPO), n)) || []) { try { if (/^DONE\b/i.test(statusOf(await readHead(f)) || '')) done = true; } catch { /* next */ } }
+        doneOnMain.set(n, done);
+      }
+      if (doneOnMain.get(n)) planDay.set(n, r.date);
+    }
+  }
   const mergedPlans = [...planDay.keys()];
   let mergedTasks = 0; const notCounted = []; const perPlan = [];
   const dir = plansDirOf(REPO);
@@ -949,7 +1108,7 @@ function computeStrip(data) {
   const nowMs = Date.parse(data.generatedAt);
   const waitingNow = items.filter((x) => { const t = Date.parse(x.since); return !Number.isNaN(t) && t <= nowMs; }).length;
   return {
-    available: true, programme, history: data.history || null, plans: plans.length, waves, done, total, pct: total ? Math.round((100 * done) / total) : 0, notCounted, byStage, parked: parked.map((p) => p.plan), parkedEarlier: parkedAll.length - parked.length, mergedWeek, otherPrsWeek: wk.available && mergedWeek ? Math.max(0, (wk.prsMerged || 0) - mergedWeek.length) : null,
+    available: true, programme, history: data.history || null, codebase: data.codebase || null, plans: plans.length, waves, done, total, pct: total ? Math.round((100 * done) / total) : 0, notCounted, byStage, parked: parked.map((p) => p.plan), parkedEarlier: parkedAll.length - parked.length, mergedWeek, otherPrsWeek: wk.available && mergedWeek ? Math.max(0, (wk.prsMerged || 0) - mergedWeek.length) : null,
     waiting: n.available ? items.length : null, waitingNow, comingUp: n.available ? items.length - waitingNow : null,
   };
 }
@@ -991,7 +1150,36 @@ function renderStrip(st, wk, tk) {
   const waiting = statCell('Waiting on you', st.waiting == null
     ? `<div class="small">${badge('not available')}</div>`
     : `<div class="stat-num"><a href="#needs-you">${st.waiting}</a></div><div class="small muted">${st.waitingNow} waiting now · ${st.comingUp} coming up · <a href="#needs-you">see below</a></div>`);
-  return `<section id="at-a-glance" class="panel"><h2>At a glance</h2><div class="week-h"><h3>Right now</h3></div><div class="strip-groups">${group('In work now', 3, `${plans}${tasks}${waiting}`)}${remaining}${allTime}</div>${renderStageRow(st)}${week}</section>`;
+  const ln = st.codebase;
+  const pctOf = (n, t) => (t ? Math.round((100 * n) / t) : 0);
+  const where = ln && ln.available ? `tracked files${ln.branch && ln.branch !== 'HEAD' ? ` on ${esc(ln.branch)}` : ''} at ${esc(String(ln.commit || '').slice(0, 8))}` : '';
+  const skippedN = ln && ln.available && ln.skipped ? (ln.skipped.binary || 0) + (ln.skipped.large || 0) + (ln.skipped.unreadable || 0) : 0;
+  const codebase = !ln ? '' : group('Codebase', 1, statCell('Lines in total', !ln.available
+    ? `<div class="small">${badge('not available')} ${esc(ln.reason)}</div>`
+    : !ln.total
+      ? `<div class="stat-num">0</div><div class="small muted">no code or document files are tracked (${where})</div>`
+      : `<div class="stat-num">${fmtNum(ln.total)}</div>
+    <div class="bar thin" role="img" aria-label="${ln.code} lines of code and ${ln.docs} lines in documents"><span class="seg-done" style="width:${pctOf(ln.code, ln.total)}%"></span></div>
+    <div class="small"><strong>${fmtNum(ln.code)}</strong> code <span class="muted">(${pctOf(ln.code, ln.total)} %, ${fmtNum(ln.codeFiles)} files${ln.tests ? `; ${fmtNum(ln.tests)} of them tests` : ''})</span></div>
+    <div class="small"><strong>${fmtNum(ln.docs)}</strong> documents <span class="muted">(${pctOf(ln.docs, ln.total)} %, ${fmtNum(ln.docFiles)} files)</span></div>
+    <div class="small muted">${where} · lock files, data, records and fixtures not counted${skippedN ? ` · ${fmtNum(skippedN)} binary, very large or unreadable file${skippedN === 1 ? '' : 's'} skipped` : ''}</div>`));
+  const lrow = (label, n, of, extra = '', cls = '') => `<tr class="${cls}"><td>${esc(label)}</td><td class="n">${fmtNum(n)}</td><td class="n muted">${extra}</td><td class="b"><div class="bar thin" aria-hidden="true"><span class="seg-done" style="width:${Math.min(100, pctOf(n, of))}%"></span></div></td></tr>`;
+  const has = ln && ln.available && ln.total > 0;
+  const nonTest = has ? ln.code - ln.tests : 0;
+  const codeRows = has && Array.isArray(ln.codeBy) ? ln.codeBy.filter((g) => g.rows && g.rows.length) : [];
+  const maxCode = Math.max(1, ...codeRows.flatMap((g) => g.rows.map((r) => r.code)));
+  const codeBox = !has ? '' : statCell('Code without tests, by part', !codeRows.length ? '<div class="small muted">none: no code files are tracked</div>' : `<div class="stat-num">${fmtNum(nonTest)} <span class="stat-of">lines</span></div>
+    <div class="small muted">plus ${fmtNum(ln.tests)} lines of tests, shown per part in the grey column</div>
+    <table class="lines-t"><thead><tr><th>Part</th><th class="n">Code</th><th class="n">Tests</th><th></th></tr></thead><tbody>${codeRows.map((g) => `${lrow(g.group, g.code, nonTest, fmtNum(g.tests), 'lines-g')}${g.rows.map((r) => lrow(r.label, r.code, maxCode, r.tests ? fmtNum(r.tests) : '—')).join('')}`).join('')}</tbody></table>
+    <div class="small muted">Bars: a group against all code without tests; a part against the largest part. Generated code and migrations are listed on their own.</div>`);
+  const docRows = has && Array.isArray(ln.docsBy) ? ln.docsBy : [];
+  const maxDoc = Math.max(1, ...docRows.map((r) => r.lines));
+  const docBox = !has ? '' : statCell('Documents, by kind', !docRows.length ? '<div class="small muted">none: no document files are tracked</div>' : `<div class="stat-num">${fmtNum(ln.docs)} <span class="stat-of">lines</span></div>
+    <div class="small muted">the grey column is the number of files</div>
+    <table class="lines-t"><thead><tr><th>Kind</th><th class="n">Lines</th><th class="n">Files</th><th></th></tr></thead><tbody>${docRows.map((r) => lrow(r.label, r.lines, maxDoc, fmtNum(r.files))).join('')}</tbody></table>`);
+  const byPart = has ? `<div class="strip-group strip-wide"><h4 class="strip-h">Codebase, by part</h4><div class="strip strip-2">${codeBox}${docBox}</div></div>` : '';
+  // Four headed groups sit in two rows (3fr 2fr): eight boxes on one line broke numbers mid-digit.
+  return `<section id="at-a-glance" class="panel"><h2>At a glance</h2><div class="week-h"><h3>Right now</h3></div><div class="strip-groups${codebase ? ' strip-groups-4' : ''}">${group('In work now', 3, `${plans}${tasks}${waiting}`)}${remaining}${allTime}${codebase}${byPart}</div>${renderStageRow(st)}${week}</section>`;
 }
 
 // One horizontal line of stage chips, every stage in order (empty stages dimmed and labelled 0). On a narrow
@@ -1420,6 +1608,17 @@ ul.plain li::before{content:"–";position:absolute;left:0;color:var(--muted)}
 .strip-5{grid-template-columns:repeat(5,minmax(0,1fr))}
 .strip-2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .strip-groups{display:grid;grid-template-columns:3fr 2fr 2fr;gap:10px 16px;align-items:stretch}
+.strip-groups-4{grid-template-columns:3fr 2fr}
+.stat-num{overflow-wrap:normal;word-break:normal}
+.strip-1{grid-template-columns:minmax(0,1fr)}
+.strip-wide{grid-column:1/-1}
+.lines-t{width:100%;border-collapse:collapse;font-size:.82rem;margin:6px 0 4px}
+.lines-t th{font-weight:600;color:var(--muted);text-align:left;padding:2px 6px 2px 0;border-bottom:1px solid var(--line)}
+.lines-t td{padding:1px 6px 1px 0;vertical-align:middle;overflow-wrap:anywhere}
+.lines-t .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;overflow-wrap:normal}
+.lines-t .b{width:26%;padding-right:0}.lines-t .b .bar{margin:0}
+.lines-t tr.lines-g td{font-weight:700;padding-top:7px}
+.lines-t tr:not(.lines-g) td:first-child{padding-left:12px}
 .strip-group{min-width:0;display:flex;flex-direction:column}.strip-group>.strip{flex:1}
 .strip-h{margin:0 0 6px;padding:4px 10px;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);text-align:center;border:1px solid var(--line);border-radius:8px;background:var(--card)}
 .week-h{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;margin:12px 0 6px}.week-h h3{margin:0}
@@ -1491,7 +1690,7 @@ table.tok tr.tot th,table.tok tr.tot td{font-weight:700}
 .est{color:var(--warn);font-weight:600}
 footer{color:var(--muted);font-size:.8rem;padding:4px 2px 24px}
 @media (max-width:1100px){.strip-5{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:1300px){.strip-groups{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1300px){.strip-groups,.strip-groups-4{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:900px){.strip,.strip-5{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:760px){.sumgrid{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:480px){main{padding-block:12px}.cards{grid-template-columns:minmax(0,1fr)}.panel{padding:12px}.tp-l{font-size:.55rem}h1{font-size:1.2rem}}
@@ -1784,6 +1983,7 @@ function applySettings(s) {
   try { PLAN_FILE_RE = new RegExp(s.planFilePattern); } catch { PLAN_FILE_RE = /^(\d{3})_.*\.md$/; }
   IGNORE_PLAN_FILES = new Set(Array.isArray(s.ignorePlanFiles) ? s.ignorePlanFiles.map(String) : []);
   try { MERGE_PLAN_RE = s.mergePlanPattern ? new RegExp(s.mergePlanPattern) : null; } catch { MERGE_PLAN_RE = null; }
+  try { MERGE_PART_RE = s.mergePartPattern ? new RegExp(s.mergePartPattern, 'i') : null; } catch { MERGE_PART_RE = null; }
 }
 
 async function main() {
@@ -1794,6 +1994,9 @@ async function main() {
   if (args.flags.has('--init')) { await initConfig(CONFIG, args.flags.has('--keep-examples')); return; }
   const { settings, source } = await readSettings(CONFIG);
   applySettings(settings);
+  const linesRead = await readLinesSettings(CONFIG);
+  LINES = linesRead.lines;
+  if (linesRead.source.startsWith('invalid')) noteSource('lines settings', false, `config/lines.json is ${linesRead.source}; the defaults are used`);
   if (source !== 'file') noteSource('settings', source === 'missing', `config/settings.json is ${source}; the defaults are used`);
   await mkdir(DIR, { recursive: true });
   await detectRepo();
@@ -1810,13 +2013,13 @@ async function main() {
     collectMap(),
   ]);
   for (const p of active.plans) delete p.prConfigured;
-  const history = await collectHistory(waves);
+  const [history, codebase] = await Promise.all([collectHistory(waves), collectCodebase()]);
   const data = scrubDeep({
     generatedAt: new Date(T0).toISOString(),
     project: PROJECT,
     defaultBranch: MAIN_NAME,
     stages: STAGES,
-    needsYou, active, defects, prs, runs, locks, waves, merged, throughput, deploy, rulings, launch, usage, week, tokens, history,
+    needsYou, active, defects, prs, runs, locks, waves, merged, throughput, deploy, rulings, launch, usage, week, tokens, history, codebase,
     summary,
     map,
     sources,

@@ -156,7 +156,8 @@ The details are in the two guides.
 
 An optional page that shows where the project stands: the plans being worked on and the stage each is in, how many
 tasks are done, what is waiting on you, this week's merges and commits, the pull requests and CI runs, the launch list,
-the open defects, token use, and a few lines in plain words. Open `.project-map/dashboard/index.html` in a browser.
+the open defects, token use, how many lines of code and documents the project has (by part), and a few lines in
+plain words. Open `.project-map/dashboard/index.html` in a browser.
 
 - **Start it:** `node scripts/dashboard/run-loop.mjs --detach` (the AI does this when you want it). **Stop it:**
   `node scripts/dashboard/run-loop.mjs --stop`. It stops when the computer restarts.

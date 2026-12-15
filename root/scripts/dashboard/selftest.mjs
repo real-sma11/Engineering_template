@@ -428,6 +428,123 @@ try {
       for (const p of procs) if (p.exitedAt == null) { try { p.kill(); } catch { /* ignore */ } }
     }
   }
+  // ------------------------------------------------------------ 10. the codebase: lines by part and by kind
+  console.log('\n10. Codebase: lines in total, code by part (tests in their own column), documents by kind, the cache');
+  {
+    const r10 = newRepo('codebase');
+    const lines = (n, word = 'line') => [...Array(n)].map((_, i) => `${word} ${i}`).join('\n') + '\n';
+    const files = {
+      'apps/web/src/a.ts': 10, 'apps/web/src/a.test.ts': 4, 'apps/mobile/b.tsx': 5,
+      'packages/core/generated/types.ts': 7, 'packages/core/src/x.ts': 3,
+      'db/migrations/001_init.sql': 6,
+      'scripts/build.mjs': 8, 'scripts/__tests__/build.test.mjs': 2,
+      'e2e/journey.spec.ts': 3, 'setup.sh': 2, 'tools/rule/x.py': 4,
+      'docs/plans/001_x.md': 5, 'docs/guides/g.md': 6, 'docs/top.md': 2, 'README.md': 3,
+      '.claude/skills/s.md': 4, 'AGENTS.md': 1, 'packages/core/README.md': 2, 'docs/special/s.md': 3,
+      // not counted: a lock file, data, a binary file and a "code" file that holds binary bytes
+      'pnpm-lock.yaml': 100, 'data/records.json': 50,
+    };
+    for (const [f, n] of Object.entries(files)) write(r10, f, lines(n));
+    writeFileSync(path.join(r10, 'image.png'), Buffer.from([137, 80, 78, 71, 0, 0, 10, 10]));
+    writeFileSync(path.join(r10, 'packages/core/src/blob.ts'), Buffer.from([0, 1, 2, 10, 10, 10]));
+    git(r10, 'add', '-A'); git(r10, 'commit', '-q', '-m', 'Layout');
+    r = node(r10, 'collect.mjs', '--init');
+    const cfg10 = path.join(out(r10), 'config');
+    check('10 --init copies lines.json', existsSync(path.join(cfg10, 'lines.json')));
+    writeFileSync(path.join(cfg10, 'lines.json'), JSON.stringify({
+      codeRules: [{ prefix: 'tools/', group: 'Tooling', label: 'Build tools <b>x</b> C:\\Users\\Ann Lee\\Secret Stuff\\x' }],
+      docRules: [{ prefix: 'docs/special/', label: 'Special <i>notes</i>' }],
+    }));
+    r = node(r10, 'collect.mjs');
+    check('10 collect exits 0', r.code === 0, r.out);
+    let d10 = readData(r10);
+    const cb = d10.codebase || {};
+    check('10 totals: 54 code lines (9 of them tests), 26 document lines, 80 in all; 11 code and 8 document files',
+      cb.available && cb.code === 54 && cb.tests === 9 && cb.docs === 26 && cb.total === 80 && cb.codeFiles === 11 && cb.docFiles === 8,
+      JSON.stringify({ code: cb.code, tests: cb.tests, docs: cb.docs, total: cb.total, codeFiles: cb.codeFiles, docFiles: cb.docFiles }));
+    const rowsOf = (g) => ((cb.codeBy || []).find((x) => x.group === g) || { rows: [] }).rows.map((x) => `${x.label}:${x.code}/${x.tests}`).join(' ');
+    check('10 a rule wins over the defaults (tools/ -> its own group, first)', (cb.codeBy || [])[0] && cb.codeBy[0].group === 'Tooling' && cb.codeBy[0].code === 4, JSON.stringify((cb.codeBy || []).map((g) => g.group)));
+    check('10 workspace folders: one row per child (Apps: web 10 code + 4 tests, mobile 5)', rowsOf('Apps') === 'web:10/4 mobile:5/0', rowsOf('Apps'));
+    check('10 generated code is its own group, outside the package', rowsOf('Generated code') === 'packages/core/generated:7/0' && rowsOf('Packages') === 'core:3/0', `${rowsOf('Generated code')} | ${rowsOf('Packages')}`);
+    check('10 migrations are their own row', rowsOf('Migrations') === 'db/migrations:6/0', rowsOf('Migrations'));
+    check('10 everything else: one row per top-level folder, root files together, tests in their column', rowsOf('Other code') === 'scripts:8/2 Root files:2/0 e2e:0/3', rowsOf('Other code'));
+    const docs10 = (cb.docsBy || []).map((x) => `${x.label}:${x.lines}/${x.files}`).join(' ');
+    check('10 documents by kind (a doc rule wins; docs/ children named after the folder)', docs10 === 'guides:6/1 Agent instructions:5/2 Plans:5/1 Root documents:3/1 Special <i>notes</i>:3/1 Notes beside the code:2/1 Top of docs:2/1', docs10);
+    const html10 = readHtml(r10);
+    check('10 the page shows the Codebase group and the by-part group', html10.includes('<h4 class="strip-h">Codebase</h4>') && html10.includes('<h4 class="strip-h">Codebase, by part</h4>') && html10.includes('strip-groups strip-groups-4'));
+    check('10 "Lines in total" shows 80, with 54 code and 26 documents', /Lines in total<\/div><div class="stat-num">80<\/div>/.test(html10) && /<strong>54<\/strong> code/.test(html10) && /<strong>26<\/strong> documents/.test(html10));
+    check('10 labels are escaped and scrubbed (no markup, no path)', html10.includes('Build tools &lt;b&gt;x&lt;/b&gt; (a local path)') && html10.includes('Special &lt;i&gt;notes&lt;/i&gt;') && !html10.includes('Secret Stuff') && !JSON.stringify(d10).includes('Secret Stuff') && !html10.includes('<b>x</b>'));
+    check('10 no NaN on the page', !/NaN/.test(pageText(html10)));
+    // The cache: same commit and version -> the cached numbers are used; another version -> counted again.
+    const cacheFile = path.join(out(r10), 'lines.cache.json');
+    check('10 the count is cached in lines.cache.json (output folder, gitignored)', existsSync(cacheFile));
+    const c = existsSync(cacheFile) ? JSON.parse(readFileSync(cacheFile, 'utf8')) : {};
+    writeFileSync(cacheFile, JSON.stringify({ ...c, total: 999999 }));
+    node(r10, 'collect.mjs');
+    check('10 cache hit: the same commit reuses the cached count', (readData(r10).codebase || {}).total === 999999, JSON.stringify(readData(r10).codebase));
+    writeFileSync(cacheFile, JSON.stringify({ ...c, total: 999999, v: -1 }));
+    node(r10, 'collect.mjs');
+    check('10 cache miss on another version number: counted again', (readData(r10).codebase || {}).total === 80, JSON.stringify(readData(r10).codebase));
+    write(r10, 'apps/web/src/new.ts', lines(20));
+    git(r10, 'add', '-A'); git(r10, 'commit', '-q', '-m', 'More code');
+    node(r10, 'collect.mjs');
+    check('10 cache miss on a new commit: counted again', (readData(r10).codebase || {}).total === 100, JSON.stringify(readData(r10).codebase));
+
+    // The cap: at most maxRows rows per box; the rest summed into "Other".
+    const r10b = newRepo('codebase-cap');
+    [['a', 9], ['b', 8], ['c', 7], ['d', 3], ['e', 2], ['f', 1]].forEach(([dname, n]) => { write(r10b, `${dname}/x.js`, lines(n)); write(r10b, `docs/${dname}/n.md`, lines(n)); });
+    git(r10b, 'add', '-A'); git(r10b, 'commit', '-q', '-m', 'Many parts');
+    node(r10b, 'collect.mjs', '--init');
+    writeFileSync(path.join(out(r10b), 'config', 'lines.json'), JSON.stringify({ maxRows: 3 }));
+    node(r10b, 'collect.mjs');
+    const cbb = readData(r10b).codebase || { codeBy: [], docsBy: [] };
+    const capCode = cbb.codeBy.map((g) => g.rows.map((x) => `${x.label}:${x.code}`).join(' ')).join(' | ');
+    check('10 the cap: the 3 largest code rows, the rest in "Other (3 parts)"', capCode === 'a:9 b:8 c:7 Other (3 parts):6', capCode);
+    const capDocs = cbb.docsBy.map((x) => `${x.label}:${x.lines}/${x.files}`).join(' ');
+    check('10 the cap: the 3 largest document kinds, the rest in "Other (3 kinds)"', capDocs === 'a:9/1 b:8/1 c:7/1 Other (3 kinds):6/3', capDocs);
+
+    // No code and no documents (only data): the boxes say so, no NaN, no empty table.
+    const r10c = newRepo('codebase-data-only');
+    write(r10c, 'data.json', '{}\n');
+    git(r10c, 'add', '-A'); git(r10c, 'commit', '-q', '-m', 'Data only');
+    node(r10c, 'collect.mjs', '--init');
+    r = node(r10c, 'collect.mjs');
+    const h10c = readHtml(r10c);
+    check('10 a repository with no code and no documents: 0 lines, "none" shown, no NaN, no empty table', r.code === 0 && (readData(r10c).codebase || {}).total === 0 && /no code or document files are tracked/.test(h10c) && !/NaN/.test(pageText(h10c)) && !/<tbody><\/tbody>/.test(h10c), r.out);
+  }
+
+  // ------------------------------------------------------------ 11. a plan merged in several pull requests
+  console.log('\n11. A plan merged in two pull requests counts once, and only when its plan file says DONE');
+  {
+    const r11 = newRepo('multi-pr');
+    write(r11, 'docs/plans/005_split.md', plan('005', 'split', 'IN PROGRESS', 1, 1));
+    write(r11, 'docs/plans/006_tooling.md', plan('006', 'tooling', 'IN PROGRESS', 1, 2));
+    git(r11, 'add', '-A'); git(r11, 'commit', '-q', '-m', 'Plans');
+    write(r11, 'a.js', '1\n'); git(r11, 'add', '-A'); git(r11, 'commit', '-q', '-m', 'ABC-005 (1 of 2): first half (#10)');
+    write(r11, 'b.js', '1\n'); git(r11, 'add', '-A'); git(r11, 'commit', '-q', '-m', 'ABC-006 (tooling): a part of a plan still in work (#11)');
+    write(r11, 'docs/plans/005_split.md', plan('005', 'split', 'DONE (2026-01-09)', 2, 0));
+    git(r11, 'add', '-A'); git(r11, 'commit', '-q', '-m', 'ABC-005 (2 of 2): second half (#12)');
+    node(r11, 'collect.mjs', '--init');
+    writeFileSync(path.join(out(r11), 'config', 'settings.json'), JSON.stringify({ mergePlanPattern: '^ABC-(\\d{3})\\b' }));
+    node(r11, 'collect.mjs');
+    const w11 = readData(r11).week;
+    check('11 with a title pattern: plan 5 (two parts, DONE) counts once; plan 6 (a part, not DONE) does not', w11.available && JSON.stringify(w11.mergedPlans) === '[5]' && w11.mergedTasks === 2 && w11.prsMerged === 3, JSON.stringify({ plans: w11.mergedPlans, tasks: w11.mergedTasks, prs: w11.prsMerged }));
+    // Without a title pattern the plans come from the plan files the merges touched; the same rule applies to parts.
+    const r11b = newRepo('multi-pr-files');
+    write(r11b, 'docs/plans/007_a.md', plan('007', 'a', 'IN PROGRESS', 1, 1));
+    write(r11b, 'docs/plans/008_b.md', plan('008', 'b', 'IN PROGRESS', 0, 2));
+    git(r11b, 'add', '-A'); git(r11b, 'commit', '-q', '-m', 'Plans');
+    write(r11b, 'docs/plans/007_a.md', plan('007', 'a', 'IN PROGRESS', 2, 1));
+    git(r11b, 'add', '-A'); git(r11b, 'commit', '-q', '-m', 'Feature a, part 1 of 2 (1 of 2) (#20)');
+    write(r11b, 'docs/plans/008_b.md', plan('008', 'b', 'IN PROGRESS', 1, 1));
+    git(r11b, 'add', '-A'); git(r11b, 'commit', '-q', '-m', 'Feature b groundwork (1 of 3) (#21)');
+    write(r11b, 'docs/plans/007_a.md', plan('007', 'a', 'DONE (2026-01-09)', 3, 0));
+    git(r11b, 'add', '-A'); git(r11b, 'commit', '-q', '-m', 'Feature a (2 of 2) (#22)');
+    node(r11b, 'collect.mjs', '--init');
+    node(r11b, 'collect.mjs');
+    const w11b = readData(r11b).week;
+    check('11 from the plan files touched: plan 7 (two parts, DONE) counts once; plan 8 (a part, not DONE) does not', w11b.available && JSON.stringify(w11b.mergedPlans) === '[7]' && w11b.mergedTasks === 3, JSON.stringify({ plans: w11b.mergedPlans, tasks: w11b.mergedTasks }));
+  }
 } catch (e) {
   check('the self-test ran to the end', false, e && e.stack ? e.stack : String(e));
 } finally {

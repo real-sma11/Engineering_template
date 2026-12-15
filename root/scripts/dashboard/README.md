@@ -66,6 +66,8 @@ every script against them (no network, no model call). It prints `… passed, 0 
 | At a glance: **In work now** (plans being worked on, their tasks done, what waits on you) | `config/active.json`, each plan's file, `config/human.json` |
 | At a glance: **Remaining** (plans and tasks completed over the current programme) | `config/waves.json` and the plan files |
 | At a glance: **All time, history included** (every plan document) | every file in the plans folder |
+| At a glance: **Codebase** (lines in total: code and documents, with the tests inside the code) | the files git tracks in this checkout, `config/lines.json` |
+| At a glance: **Codebase, by part** (code without tests by part, tests in a grey column; documents by kind) | the same count, grouped as `config/lines.json` says |
 | By stage, merged this week, set aside this week | `config/active.json`, git |
 | This week (pull requests, commits, tasks, lines changed, tokens) and the chart | git, plan files, `tokens.json` |
 | Tokens (counts, cost at list prices, by job) | the local Claude Code session logs (numbers only), `config/prices.json` |
@@ -95,6 +97,25 @@ A plan listed in `waves.json` with no file on the main checkout is shown as: **o
 plans-mirror copy or a git branch with its number (`plan/007_…`) exists; **to be written** when `toBeWritten` lists
 it; otherwise **not written yet**. All three count under "Remaining" (as plans with no tasks yet). Under "All time"
 (every plan document) a plan on its own branch and a plan to be written count; a plan not written yet does not.
+
+How lines are counted (the two Codebase groups): every file git tracks in this checkout (`git ls-files`) whose
+extension is a code or a document extension in `config/lines.json`. Lock files (`pnpm-lock.yaml`, `yarn.lock`,
+`go.sum`, …) are left out; data, records, images and fixtures (any other extension, such as `.json`, `.txt`,
+`.html`) are not counted. A file with a NUL byte in its first 8 KB is binary and skipped, and so is a file larger
+than `maxFileMegabytes` (50 MB); files above 8 MB are read as a stream. Test files (`testPattern`) count in the code
+total and in their part's grey column. The count is made once per commit and kept in `lines.cache.json` (with a
+version number and the lines settings, so changing either counts again); a dirty checkout is counted as it is on
+disk. The first count of a large repository takes seconds, not minutes; later refreshes reuse it.
+
+Code by part: a `codeRules` entry wins first (path prefix → group and label); then generated code (`generatedPattern`)
+is its own group, a row per generated folder; then each `migrationsDirs` folder is a row of "Migrations"; then each
+child of a `workspaceDirs` folder (`apps/web`, `packages/core`, …) is a row of that folder's group; everything else
+is a row per top-level folder in "Other code", with files at the root under "Root files". Documents by kind: a
+`docRules` entry wins; then the plans folder ("Plans"); then `agentPaths` ("Agent instructions"); then each folder
+directly in `docs/` is a row named after it, files at the top of `docs/` are "Top of docs", documents at the root are
+"Root documents", and the rest are "Notes beside the code". Each box shows the `maxRows` largest rows; the rest are
+summed into one "Other" row. A plan merged in several pull requests (`mergePartPattern`) counts once in "plans merged
+this week", on the day of its last part, and only when its plan file says DONE.
 
 ## The hand-kept files (`.project-map/dashboard/config/`)
 
@@ -140,6 +161,23 @@ the provider's pricing page.
 commit production runs), `production.deployedDate`, `production.note`, `notYetLive` (plans merged but not deployed:
 `{ plan, title }`), `pausedJobs` (a count), `pausedJobsNote`, `updated`.
 
+**`lines.json`** — how the Codebase groups count; every key is optional and a missing key keeps its default:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `codeExtensions` | common source, style, script, SQL and config-as-code extensions (`ts`, `py`, `go`, `rs`, `java`, `css`, `sql`, `sh`, `yml`, …) | Counted as code |
+| `docExtensions` | `md`, `mdx`, `rst`, `adoc` | Counted as documents |
+| `lockFiles` | the usual package-manager lock files | File names never counted |
+| `testPattern` | a `__tests__`, `test`, `tests` or `e2e` folder, or `.test.` / `.spec.` in the name | Test code: in the code total and the grey column |
+| `workspaceDirs` | `apps`, `packages`, `services`, `libs` | Each child folder is its own row (a missing folder is simply absent) |
+| `generatedPattern` | a `generated/` folder or `.generated.` in the name | Shown as its own group |
+| `migrationsDirs` | `db/migrations`, `migrations`, `prisma/migrations`, `supabase/migrations` | Each is a row of "Migrations" |
+| `agentPaths` | `.claude/`, `.codex/`, `.cursor/`, `AGENTS.md`, `CLAUDE.md`, … | Documents counted as "Agent instructions" |
+| `codeRules` | none | `[{ "prefix": "tools/", "group": "Tooling", "label": "Build tools" }]`; wins over the rest |
+| `docRules` | none | `[{ "prefix": "docs/adr/", "label": "Decision records" }]`; wins over the rest |
+| `maxRows` | 30 | Rows shown per box; the rest are summed into "Other" |
+| `maxFileMegabytes` | 50 | Larger files are skipped (the box says how many were skipped) |
+
 **`settings.json`** — every key is optional; a missing key keeps its default:
 
 | Key | Default | Meaning |
@@ -161,6 +199,7 @@ commit production runs), `production.deployedDate`, `production.note`, `notYetLi
 | `requiredChecks` | every CI job named "… gate" | The checks a pull request card lists as required |
 | `lockNames` | none | Plain words for lock folder names |
 | `mergePlanPattern` | none | A pattern on a merge commit's title whose group 1 is the plan number; without it, a merged pull request belongs to the numbered plan files it changed |
+| `mergePartPattern` | a bracket just before the title's colon (`ABC-012 (2 of 2): …`), or `(N of M)` / `(part N of M)` anywhere | Marks a merge that is one part of a plan: the plan counts as merged this week only when its plan file says DONE (the marker is removed before `mergePlanPattern` is applied) |
 | `summaryModel` | set at install | The small model id for the summary; empty = no summary |
 | `summaryMaxBudgetUsd`, `summaryMaxOutputTokens` | 0.03; 4000 | The summary call's spend cap and output limit |
 | `collectEverySeconds`, `tokensEveryMinutes`, `summaryEveryMinutes` | 120; 5; 15 | The loop's cadences |
@@ -188,6 +227,9 @@ commit production runs), `production.deployedDate`, `production.note`, `notYetLi
   this and/or that" loses everything after "see"; "paths: C:\a, C:\b; done" reads "paths: (a local path); done"),
   or a short form such as `a:/b` that looks like a drive. Keep hand-kept notes free of private details you would
   not want on the page.
+- The Codebase groups show only relative folder names (as the repository names them) and the labels of your rules;
+  both go through the same path removal and HTML escaping as every other text, and `lines.cache.json` holds only
+  counts and those labels. File contents are read to count line breaks and are never stored or shown.
 - Links on the page point only to `https://` addresses; any other address is shown as plain text.
 
 ## A copy for your phone (optional)

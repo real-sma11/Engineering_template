@@ -256,7 +256,8 @@ You can also ask "where are we?" at any time.
 If you want it, the AI keeps a live status page for you: `.project-map/dashboard/index.html` in the project
 folder. Double-click it to open it in your browser; it reloads itself every minute. It shows the plans being worked on
 and the stage each is in, how many tasks are done, what is waiting on you (oldest first), this week's merges and
-commits, the pull requests and CI runs, the launch list, the open defects, token use, and a few lines in plain words.
+commits, the pull requests and CI runs, the launch list, the open defects, token use, how many lines of code and
+documents the project has (by part), and a few lines in plain words.
 
 - **Start and stop:** the AI starts it with `node scripts/dashboard/run-loop.mjs --detach` when you say yes, and
   again at the start of a session (it stops when the computer restarts). To stop it yourself:

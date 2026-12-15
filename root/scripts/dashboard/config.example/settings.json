@@ -15,6 +15,7 @@
   "requiredChecks": null,
   "lockNames": {},
   "mergePlanPattern": null,
+  "mergePartPattern": "\\s*(?:\\([^)#]*\\)(?=\\s*:)|\\((?:part )?\\d+ of \\d+\\))",
   "quietStages": ["building", "verifying"],
   "quietAfterMinutes": 90,
   "summaryModel": "{{MODEL_CHEAP}}",
