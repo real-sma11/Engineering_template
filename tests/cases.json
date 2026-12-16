@@ -5,6 +5,7 @@
     "startup resume and compact include complete skills, detect stale policy and nested shadows",
     "the remembered policy digest lives in the Git directory, owner-only, and nothing is left in the temporary folder",
     "a memory folder another client created is bound by an explicit command that never replaces a binding",
+    "a registered handoff is found under any name of its worktree folder, never through a link inside the worktree",
     "project memory requires consent, rejects collision and validates registered handoffs"
   ],
   "guard.test.mjs": [

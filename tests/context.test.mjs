@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {kit,active,fixture,ok,read,write,node,git,hook,enable} from './helpers.mjs';
 // The briefing a session hook returned. A refusal is the whole briefing, so tests compare it exactly.
 const brief=out=>JSON.parse(out).hookSpecificOutput.additionalContext;
@@ -86,7 +87,8 @@ test('a memory folder another client created is bound by an explicit command tha
   write(memory,'MEMORY.md','existing index');
   assert.equal(call('--bind','--consent').status,2,'a plain bind refuses a folder it did not create');
   assert.equal(call('--bind','--existing').status,2,'consent is required');
-  assert.equal(ok(call('--bind','--consent','--existing')).trim(),memory);
+  // The command prints the canonical folder (a temporary folder can be given in 8.3 short form on Windows).
+  assert.equal(ok(call('--bind','--consent','--existing')).trim(),path.join(fs.realpathSync.native(home),'.claude','projects',slug,'memory'));
   const binding=JSON.parse(read(memory,'.engineering-binding.json'));
   assert.equal(binding.main,fs.realpathSync.native(r));
   assert.equal(read(memory,'MEMORY.md'),'existing index');
@@ -97,6 +99,42 @@ test('a memory folder another client created is bound by an explicit command tha
   assert.match(read(memory,'.engineering-binding.json'),/elsewhere/);
   const empty=path.join(path.dirname(r),'empty-home');
   assert.equal(run(r,process.execPath,['.codex/session.mjs','--bind','--consent','--existing'],'',{HOME:empty,USERPROFILE:empty}).status,2,'--existing needs the folder to exist');
+});
+test('a registered handoff is found under any name of its worktree folder, never through a link inside the worktree',t=>{
+  const r=active(t), base=path.dirname(r), home=path.join(base,'private');
+  fs.mkdirSync(home);
+  const call=()=>run(r,process.execPath,['.codex/session.mjs'],JSON.stringify({cwd:r,session_id:'names',hook_event_name:'SessionStart',source:'startup'}),{HOME:home,USERPROFILE:home});
+  const mem=ok(run(r,process.execPath,['.codex/session.mjs','--bind','--consent'],'',{HOME:home,USERPROFILE:home})).trim();
+  write(mem,'MEMORY.md','Test memory');
+  write(r,'docs/handoff/001_test.md','local');
+  git(r,'add','--','docs/handoff');git(r,'commit','-qm','fixture');
+  const sibling=path.join(base,'a long worktree folder name');
+  git(r,'worktree','add','-q','-b','plan/001_names',sibling);
+  const expected=JSON.stringify([path.join(fs.realpathSync.native(sibling),'docs','handoff','001_test.md')]);
+  const via=path.join(base,'via');
+  fs.symlinkSync(sibling,via,'junction');
+  const names=[via];
+  if(process.platform==='win32'){
+    names.push(sibling.toUpperCase());
+    const short=execFileSync('cmd.exe',['/d','/s','/c','"for %I in ("'+sibling+'") do @echo %~sI"'],{encoding:'utf8',windowsVerbatimArguments:true}).trim();
+    // A volume with 8.3 names turned off returns the long name; the other names still cover the comparison.
+    if(short.toLowerCase()!==sibling.toLowerCase())names.push(short);
+  }
+  for(const name of names){
+    write(mem,'project_state.md',path.join(name,'docs','handoff','001_test.md'));
+    const said=brief(ok(call()));
+    assert.ok(said.includes('Verified handoff paths: '+expected),name+': '+said.slice(0,120));
+  }
+  const elsewhere=path.join(base,'elsewhere');
+  write(elsewhere,'001_test.md','UNRELATED_DATA');
+  fs.rmSync(path.join(sibling,'docs','handoff'),{recursive:true});
+  fs.symlinkSync(elsewhere,path.join(sibling,'docs','handoff'),'junction');
+  for(const name of [sibling,via]){
+    write(mem,'project_state.md',path.join(name,'docs','handoff','001_test.md'));
+    const out=ok(call());
+    assert.match(brief(out),/^STOP\. /,'a link inside the worktree is refused');
+    assert.doesNotMatch(out,/UNRELATED_DATA/);
+  }
 });
 test('project memory requires consent, rejects collision and validates registered handoffs',t=>{
   const r=active(t), home=path.join(path.dirname(r),'private');

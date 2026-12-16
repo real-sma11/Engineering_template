@@ -71,3 +71,17 @@ The fix-check passed with fixes, with no blocker or major. Each item was closed 
 | Guard self-test / dashboard self-test / plan lint | 663/663 / 155 passed / 0 FAIL, 0 WARN |
 | Reviewer's 20 mutations | 19 caught, including both earlier survivors (resume with no record, re-adoption check); the symlink mutant stays equivalent (see above) |
 | Default install and drift output versus `main` | only the two intended scripts differ; drift output byte-identical, filled and unfilled, plain and `--strict` |
+
+## Windows short folder names (first CI run)
+
+The pull request's first Windows run failed two context tests: the hosted runner gives the temporary folder in 8.3
+short form, while Git and `realpathSync.native` give the long form.
+
+| Test | Cause | Change |
+|---|---|---|
+| A memory folder another client created is bound … | Test only: the binding command prints the canonical folder, and the test built its expectation from the short form. | The expectation is canonicalised. |
+| Project memory … validates registered handoffs | Product: `session.mjs` compared a handoff path named in the memory against Git's worktree list lexically, so a worktree named in short form, another letter case or through a link above it was refused. | Worktree paths and the handoff's folder are compared in canonical form. Links inside a worktree are still refused. A new test covers a link above the worktree, other letter case and, where the volume has 8.3 names, the short name, as well as a link inside the worktree (refused). |
+
+Git records worktree paths in canonical form (checked with a worktree added through a junction), so the guard's
+worktree check was already comparing canonical paths on both sides. The whole suite passes with the temporary folder
+given in long form and in 8.3 short form: 38 passed, 0 skipped, 0 temporary folders left.

@@ -6,11 +6,17 @@ import {git,hash,read,safe,requireThat as check} from './files.mjs';
 const root=fs.realpathSync.native(path.dirname(import.meta.dirname));
 const binding='.engineering-binding.json';
 const canon=p=>fs.realpathSync.native(p);
+// Paths are compared only in canonical form, so every name of one folder (an 8.3 short name, another letter case, a
+// link above the worktree) compares equal. A file that may not exist is placed in its canonical parent folder. Links
+// inside a worktree are still refused: the worktree-relative path must match the handoff pattern and safe() walks it
+// with lstat.
+const canonOrResolved=p=>{try{return canon(p)}catch{return path.resolve(p)}};
+const located=p=>{try{return path.join(canon(path.dirname(p)),path.basename(p))}catch{return path.resolve(p)}};
 function project(cwd){
   check(path.isAbsolute(cwd)&&canon(git(cwd,'rev-parse','--show-toplevel'))===root,'Invalid session root');
   const common=canon(git(root,'rev-parse','--path-format=absolute','--git-common-dir'));
-  const trees=git(root,'worktree','list','--porcelain','-z').split('\0').filter(s=>s.startsWith('worktree ')).map(s=>s.slice(9));
-  check(trees.length&&trees.some(p=>path.resolve(p)===path.resolve(root)),'Unregistered worktree');
+  const trees=git(root,'worktree','list','--porcelain','-z').split('\0').filter(s=>s.startsWith('worktree ')).map(s=>canonOrResolved(s.slice(9)));
+  check(trees.length&&trees.includes(root),'Unregistered worktree');
   const main=canon(trees[0]);
   check(canon(git(main,'rev-parse','--path-format=absolute','--git-common-dir'))===common,'Invalid main checkout');
   const slug=main.replace(/[^a-zA-Z0-9]/g,'-');
@@ -42,7 +48,7 @@ function bind(p,existing){
   console.log(p.memory);
 }
 function handoff(p,ref){
-  const target=path.resolve(p.main,ref.replaceAll('\\','/'));
+  const target=located(path.resolve(p.main,ref.replaceAll('\\','/')));
   for(const tree of p.trees){
     const rel=path.relative(tree,target).split(path.sep).join('/');
     if(!/^docs\/handoff\/\d{3,}_[A-Za-z0-9_-]+\.md$/.test(rel))continue;
