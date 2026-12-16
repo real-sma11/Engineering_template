@@ -100,7 +100,7 @@ test('a memory folder another client created is bound by an explicit command tha
   const empty=path.join(path.dirname(r),'empty-home');
   assert.equal(run(r,process.execPath,['.codex/session.mjs','--bind','--consent','--existing'],'',{HOME:empty,USERPROFILE:empty}).status,2,'--existing needs the folder to exist');
 });
-test('a registered handoff is found under any name of its worktree folder, never through a link inside the worktree',t=>{
+test('a registered handoff is found under any name of its worktree folder; a link inside a worktree leads only to a registered worktree',t=>{
   const r=active(t), base=path.dirname(r), home=path.join(base,'private');
   fs.mkdirSync(home);
   const call=()=>run(r,process.execPath,['.codex/session.mjs'],JSON.stringify({cwd:r,session_id:'names',hook_event_name:'SessionStart',source:'startup'}),{HOME:home,USERPROFILE:home});
@@ -132,9 +132,15 @@ test('a registered handoff is found under any name of its worktree folder, never
   for(const name of [sibling,via]){
     write(mem,'project_state.md',path.join(name,'docs','handoff','001_test.md'));
     const out=ok(call());
-    assert.match(brief(out),/^STOP\. /,'a link inside the worktree is refused');
+    assert.match(brief(out),/^STOP\. /,'a link inside the worktree that leaves the registered worktrees is refused');
     assert.doesNotMatch(out,/UNRELATED_DATA/);
   }
+  // A link inside a worktree may lead only to a handoff in a registered worktree: here, the main checkout's.
+  fs.unlinkSync(path.join(sibling,'docs','handoff'));
+  fs.symlinkSync(path.join(r,'docs','handoff'),path.join(sibling,'docs','handoff'),'junction');
+  write(mem,'project_state.md',path.join(sibling,'docs','handoff','001_test.md'));
+  const main=brief(ok(call()));
+  assert.ok(main.includes('Verified handoff paths: '+JSON.stringify([path.join(fs.realpathSync.native(r),'docs','handoff','001_test.md')])),main.slice(0,160));
 });
 test('project memory requires consent, rejects collision and validates registered handoffs',t=>{
   const r=active(t), home=path.join(path.dirname(r),'private');

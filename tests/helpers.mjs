@@ -29,8 +29,21 @@ export const log = 'docs/gate-reports/authority-setup/setup_log.md';
 // fails when any such folder is left behind.
 export const tempPrefix = 'engineering-kit-test-';
 const created = new Set();
-const remove = (dir) => { fs.rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:200}); created.delete(dir); };
-process.on('exit', () => { for (const dir of [...created]) { try { remove(dir); } catch {} } });
+// Removes a throwaway folder. On Windows a process that has not quite exited (a CLI child, a hook it started) still
+// holds a folder it works in, and removal fails with EBUSY or EPERM; the removal is retried for up to `seconds`.
+// Returns null when the folder is gone, or the error code when it still could not be removed (never throws).
+export function removeTemp(dir, seconds = 10) {
+  const until = Date.now() + seconds * 1000;
+  for (;;) {
+    try { fs.rmSync(dir,{recursive:true,force:true}); created.delete(dir); return null; }
+    catch (e) {
+      if (!['EBUSY','EPERM','EACCES','ENOTEMPTY'].includes(e.code) || Date.now() >= until) return e.code || e.message;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250);
+    }
+  }
+}
+const remove = (dir) => { const code = removeTemp(dir); if (code) throw Object.assign(Error('Could not remove '+dir+': '+code),{code}); };
+process.on('exit', () => { for (const dir of [...created]) removeTemp(dir, 2); });
 export function fixture(t,filled=true) {
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),tempPrefix));
   created.add(tmp);

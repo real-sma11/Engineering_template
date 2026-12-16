@@ -62,8 +62,20 @@ function inspectAdoption(p,actual,required){
 }
 function withoutManaged(p,before,info){
   if(p===config){
-    check(info.block && before.toString().replaceAll('\r\n','\n').endsWith(info.block.replaceAll('\r\n','\n')),'Managed configuration changed');
-    return Buffer.from(before.toString().replaceAll('\r\n','\n').slice(0,-info.block.replaceAll('\r\n','\n').length));
+    const lf=info.block?.replaceAll('\r\n','\n'), text=before.toString();
+    check(lf,'Managed configuration changed');
+    // A second copy of the block, or of its first (marker) line, would outlive the removal as an orphaned configuration.
+    const marker=lf.split('\n')[0].trim(), lines=text.split('\n').flatMap((l,i)=>l.trim()===marker?[i+1]:[]);
+    const copies=Math.max(lines.length,text.replaceAll('\r\n','\n').split(lf).length-1);
+    check(copies<=1,'The managed configuration block appears '+copies+' times in '+p+' (its first line "'+marker+'" is on '+
+      (lines.length>1?'lines '+lines.slice(0,-1).join(', ')+' and '+lines.at(-1):'line '+lines.join(''))+
+      '). Delete every copy except the one at the end of the file, then rerun with a new receipt');
+    // The block is cut from the raw bytes, in whichever line-ending form it was saved; every other byte stays as it is.
+    for(const block of [lf,lf.replaceAll('\n','\r\n')]){
+      const tail=Buffer.from(block);
+      if(before.length>=tail.length&&before.subarray(before.length-tail.length).equals(tail))return before.subarray(0,before.length-tail.length);
+    }
+    check(false,'Managed configuration changed');
   }
   check(p===hooks,'Unexpected adoption');
   const obj=json(before);

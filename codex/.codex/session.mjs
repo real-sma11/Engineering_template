@@ -7,9 +7,9 @@ const root=fs.realpathSync.native(path.dirname(import.meta.dirname));
 const binding='.engineering-binding.json';
 const canon=p=>fs.realpathSync.native(p);
 // Paths are compared only in canonical form, so every name of one folder (an 8.3 short name, another letter case, a
-// link above the worktree) compares equal. A file that may not exist is placed in its canonical parent folder. Links
-// inside a worktree are still refused: the worktree-relative path must match the handoff pattern and safe() walks it
-// with lstat.
+// link above the worktree) compares equal. A file that may not exist is placed in its canonical parent folder. A link
+// inside a worktree may lead only to a handoff in a registered worktree: the canonical path must lie in one, match the
+// handoff pattern there, and pass safe(), which walks it with lstat.
 const canonOrResolved=p=>{try{return canon(p)}catch{return path.resolve(p)}};
 const located=p=>{try{return path.join(canon(path.dirname(p)),path.basename(p))}catch{return path.resolve(p)}};
 function project(cwd){

@@ -85,3 +85,12 @@ short form, while Git and `realpathSync.native` give the long form.
 Git records worktree paths in canonical form (checked with a worktree added through a junction), so the guard's
 worktree check was already comparing canonical paths on both sides. The whole suite passes with the temporary folder
 given in long form and in 8.3 short form: 38 passed, 0 skipped, 0 temporary folders left.
+
+## Third pass
+
+| Item | Finding | Change |
+|---|---|---|
+| CI | On Windows the pinned-CLI probe passed and then failed in its own clean-up: the CLI's processes still held the throwaway project (EPERM). | The probe stops and waits for every CLI process it started before clean-up, and reports a folder it still cannot remove as a warning instead of failing. Removal retries for up to 10 seconds; a folder still held is retried once more at exit. A new test holds a folder with a child process. The ordinary suite still fails on any folder left behind. |
+| Minor | Deactivation rewrote an owner's CRLF lines to LF. | The managed block is cut from the raw bytes, in its LF or CRLF form; every other byte is kept. Tested byte for byte. |
+| Nit | A pasted second copy of the managed block outlived deactivation as an orphaned configuration. | Deactivation refuses while the block or its first line appears more than once, naming the lines and what to delete. |
+| Nit | The session hook's comment claimed every link inside a worktree is refused. | Reworded: such a link may lead only to a handoff in a registered worktree. The handoff test pins that case. |

@@ -296,6 +296,24 @@ test('deactivation accepts an owner table before the managed block but never a c
   assert.match(read(r,h),/echo own/);
   ok(drift(r));
 });
+test('deactivation leaves an owner\'s CRLF lines byte for byte and refuses a duplicated managed block',t=>{
+  const r=fixture(t), p='.codex/config.toml', block=read(kit,'codex/'+p);
+  const merged='model = "a"\n'+block;
+  write(r,p,merged);
+  ok(enable(r,'--apply','--adopt='+p+':'+hash(merged)));
+  const pasted='[mcp_servers.x]\n'+block+merged;
+  write(r,p,pasted);
+  const twice=enable(r,'--deactivate','--dry-run','--adopt='+p+':'+hash(pasted));
+  assert.equal(twice.status,1,'a second copy of the managed block would outlive deactivation');
+  assert.match(twice.stderr,/lines 2 and 6/);
+  assert.match(twice.stderr,/delete/i);
+  const owner='# mine\r\n[mcp_servers.x]\r\ncommand = "y"\r\nmodel = "a"\r\n';
+  const crlf=owner+block.replaceAll('\r\n','\n').replaceAll('\n','\r\n');
+  write(r,p,crlf);
+  ok(enable(r,'--deactivate','--apply','--adopt='+p+':'+hash(crlf)));
+  assert.equal(fs.readFileSync(path.join(r,p),'latin1'),Buffer.from(owner).toString('latin1'),'the owner\'s bytes are untouched');
+  ok(drift(r));
+});
 test('kit-free clone checks and refreshes canonical skills while protecting independent edits',t=>{
   const r=active(t), name='orchestrator/SKILL.md', source='.claude/skills/'+name, target='.agents/skills/'+name;
   git(r,'config','core.autocrlf','true');

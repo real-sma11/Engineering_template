@@ -64,7 +64,20 @@ const cfg=[
  'base_url = "http://127.0.0.1:'+server.address().port+'/v1"','wire_api = "responses"',
  'request_max_retries = 0','stream_max_retries = 0','[projects.'+JSON.stringify(root)+']','trust_level = "trusted"',''
 ].join('\n');
-const launch=args=>spawn(executable,args,{cwd:root,env,windowsHide:true,stdio:['pipe','pipe','pipe']});
+// Every CLI process the probe starts, so the clean-up can stop it and wait for it before removing the project.
+const children=new Set();
+const launch=args=>{
+  const c=spawn(executable,args,{cwd:root,env,windowsHide:true,stdio:['pipe','pipe','pipe']});
+  children.add(c);
+  c.once('exit',()=>children.delete(c));
+  return c;
+};
+async function stopChildren(){
+  for(const c of [...children]){
+    if(c.exitCode===null&&c.signalCode===null)c.kill();
+    await Promise.race([once(c,'exit'),new Promise(done=>setTimeout(done,5000).unref())]);
+  }
+}
 async function hooks(){
   const c=launch(['app-server','--listen','stdio://']);
   const timer=setTimeout(()=>c.kill(),20000);
@@ -145,7 +158,12 @@ try{
   console.log('PASS: isolated CLI, three automatic compactions, untrusted control and spill control');
 }finally{
   server.closeAllConnections();server.close();
-  for(const f of cleanup)f();
+  // A passed probe is never failed by its own clean-up. A folder still held after the retries is left to the exit
+  // handler in helpers.mjs, which tries once more.
+  await stopChildren();
+  for(const f of cleanup){
+    try{f()}catch(e){console.warn('WARNING: throwaway project not removed yet ('+(e.code||e.message)+'); retried at exit')}
+  }
 }
 function spawnVersion(){
   return spawnSync(executable,['--version'],{cwd:root,env,windowsHide:true,encoding:'utf8',timeout:10000});

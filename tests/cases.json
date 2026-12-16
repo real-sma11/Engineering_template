@@ -5,7 +5,7 @@
     "startup resume and compact include complete skills, detect stale policy and nested shadows",
     "the remembered policy digest lives in the Git directory, owner-only, and nothing is left in the temporary folder",
     "a memory folder another client created is bound by an explicit command that never replaces a binding",
-    "a registered handoff is found under any name of its worktree folder, never through a link inside the worktree",
+    "a registered handoff is found under any name of its worktree folder; a link inside a worktree leads only to a registered worktree",
     "project memory requires consent, rejects collision and validates registered handoffs"
   ],
   "guard.test.mjs": [
@@ -29,9 +29,11 @@
     "an apply on a committed installation refuses uncommitted changes and names them",
     "after an interrupted run on a committed installation the first message names recovery",
     "deactivation accepts an owner table before the managed block but never a changed managed hook",
+    "deactivation leaves an owner's CRLF lines byte for byte and refuses a duplicated managed block",
     "kit-free clone checks and refreshes canonical skills while protecting independent edits"
   ],
   "runner.test.mjs": [
+    "a throwaway folder a child process holds for a moment is still removed; one held longer is reported, not thrown",
     "empty skipped pending broken and uncollected cases cannot pass via a green sibling"
   ],
   "watch.test.mjs": [
