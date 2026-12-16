@@ -1,5 +1,7 @@
 # Owner's guide
 
+**Using Codex?** The optional local setup is experimental. You can install it with Codex alone and keep Claude available for later. But before Codex may work without you watching, one setup step (making the computer itself stop the AI from changing its own safety scripts) needs someone with system-administration experience. Without that help, use Codex only while you watch it, or use Claude. Ask the setup assistant to follow CODEX_SETUP.md. You control project trust, permissions and access to shared memory. Verify your chosen client before leaving it to supervise work.
+
 For the person who owns the product and decides what it does. You do not need to be an engineer or to read code.
 This guide explains what the setup asks of you, what only you can do, and how to work with the AI afterwards.
 

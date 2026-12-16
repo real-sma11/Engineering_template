@@ -1,5 +1,7 @@
 # Engineering template
 
+**Experimental local Codex support.** The default install remains Claude Code. For Codex CLI or Codex Desktop start with [Codex setup](CODEX_SETUP.md). It explains the optional second step, shared memory, upgrades and independent qualification. Review the [live test matrix](docs/manual_smoke_check.md) before relying on automated operation.
+
 A starter kit that sets up a software project so that one owner and an AI orchestrator can build it safely: written
 law the AI cannot change, a fixed loop every piece of work goes through (plan, review, build, verify, merge), and
 records that survive between sessions. It works for a new, empty project and for a project that already has code.

@@ -1,0 +1,30 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"try{const cp=require('node:child_process'),p=require('node:path'),root=cp.execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8',timeout:4000}).trim();const child=cp.spawnSync(process.execPath,[p.join(root,'.codex','session.mjs')],{stdio:'inherit',timeout:25000});process.exit(child.status===0?0:2)}catch{process.exit(2)}\"",
+            "commandWindows": "node -e \"try{const cp=require('node:child_process'),p=require('node:path'),root=cp.execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8',timeout:4000}).trim();const child=cp.spawnSync(process.execPath,[p.join(root,'.codex','session.mjs')],{stdio:'inherit',timeout:25000});process.exit(child.status===0?0:2)}catch{process.exit(2)}\"",
+            "timeout": 35,
+            "additionalContextLimit": 9500
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "^(Bash|PowerShell)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e \"try{const cp=require('node:child_process'),p=require('node:path'),root=cp.execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8',timeout:4000}).trim();const child=cp.spawnSync(process.execPath,[p.join(root,'.codex','guard.mjs')],{stdio:'inherit',timeout:25000});process.exit(child.status===0?0:2)}catch{process.exit(2)}\"",
+            "commandWindows": "node -e \"try{const cp=require('node:child_process'),p=require('node:path'),root=cp.execFileSync('git',['rev-parse','--show-toplevel'],{encoding:'utf8',timeout:4000}).trim();const child=cp.spawnSync(process.execPath,[p.join(root,'.codex','guard.mjs')],{stdio:'inherit',timeout:25000});process.exit(child.status===0?0:2)}catch{process.exit(2)}\"",
+            "timeout": 35
+          }
+        ]
+      }
+    ]
+  }
+}

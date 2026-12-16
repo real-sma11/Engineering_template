@@ -1,5 +1,9 @@
 # AI setup guide
 
+## Local Codex option
+
+Choose the setup client with the owner before phase 1 and record the choice. For Codex CLI or Desktop read [CODEX_SETUP.md](CODEX_SETUP.md) in full now. Its client-specific steps supersede Claude-only checks below. Preserve all original interview, authority, approval and protection requirements. Use the Claude path by default.
+
 You are the setup AI. This guide is written to you. Follow it phase by phase, in order, from phase 0. At the end of
 setup the project has signed-off authority documents, an installed and tested engineering kit, a seeded memory, a
 protected default branch with a proven CI pipeline, a ruled work order and its first reviewed plan.
@@ -97,6 +101,8 @@ Current phase: <n> — <name> · Next step: <one line> · Waiting on the owner: 
 ---
 
 ## Phase 1 — Machine and accounts
+
+For Codex use Node 24 and the selected local client checks in CODEX_SETUP.md. No Claude account is required.
 
 **Entry:** phase 0 done.
 
@@ -312,6 +318,8 @@ Existing project: `conformance_gaps.md` exists and every gap carries the owner's
 
 ## Phase 5 — Install
 
+For Codex retain the base install and Claude defaults. After filling and merging use the additional Phase 5 steps in CODEX_SETUP.md. Close active clients first. Inspect hooks and restart the selected client.
+
 **Entry:** phase 4 done; `git status` shows no changes you did not make.
 
 **Do:**
@@ -522,6 +530,8 @@ exits 0; the token, SETUP and `.new` checks above print nothing; the hook result
 
 ## Phase 6 — Memory seed and global skills
 
+Use the Codex binding procedure in memory_seed/README.md with consent. Verify explicit whole-file reads.
+
 **Entry:** phase 5 done, in the restarted session.
 
 **Do:**
@@ -550,6 +560,8 @@ nothing; `MEMORY.md` lists every file; the global-skill decision is recorded.
 ---
 
 ## Phase 7 — The setup pull request and branch protection
+
+For an enabled project include the reviewed inventory paths in CODEX_SETUP.md at step 3. Verify tracked files in a fresh clone.
 
 **Entry:** phase 6 done; `gh auth status` shows the account.
 

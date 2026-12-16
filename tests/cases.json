@@ -1,0 +1,53 @@
+{
+  "context.test.mjs": [
+    "default kit versus opt-in capability contract",
+    "role routing preserves effort, limits, role source and parent-only decisions",
+    "startup resume and compact include complete skills, detect stale policy and nested shadows",
+    "the remembered policy digest lives in the Git directory, owner-only, and nothing is left in the temporary folder",
+    "a memory folder another client created is bound by an explicit command that never replaces a binding",
+    "project memory requires consent, rejects collision and validates registered handoffs"
+  ],
+  "guard.test.mjs": [
+    "strict hook handles malformed input and denies the PowerShell assignment",
+    "both parser decisions replay all original fixtures and expose conservative denials",
+    "strict Git context rejects errors and partial records while allowing absent config",
+    "strict worktree listing accepts prunable and bare rows and rejects one bad row in a complete listing",
+    "a stale worktree does not lock out the repair command and a refusal names its reason",
+    "closeout uses installed trunk, rejects conflicts and checks a clean linked branch"
+  ],
+  "install.test.mjs": [
+    "default installation preserves the recorded file set and digests",
+    "preview is inert and repeat activation preserves bytes and setup history",
+    "refuse unsatisfied prerequisites and collisions without partial installation",
+    "deactivation is distinct from damage and activation can repeat",
+    "upgrade changes only verified files and rolls recovery back to previous bytes",
+    "reviewed config adoption binds the precise merged bytes and preserves unrelated keys",
+    "an adopted shared file stays editable through a new receipt while its managed part stays exact",
+    "a project with no trace of the Codex layer gets the drift output it had before the Codex check existed",
+    "an interrupted activation fails drift and names recovery",
+    "an apply on a committed installation refuses uncommitted changes and names them",
+    "after an interrupted run on a committed installation the first message names recovery",
+    "deactivation accepts an owner table before the managed block but never a changed managed hook",
+    "kit-free clone checks and refreshes canonical skills while protecting independent edits"
+  ],
+  "runner.test.mjs": [
+    "empty skipped pending broken and uncollected cases cannot pass via a green sibling"
+  ],
+  "watch.test.mjs": [
+    "deadline floors, launch gaps and stale worker identities are explicit",
+    "CI requires exact attempt, complete jobs and separate matching draft registration",
+    "process arms, records a heartbeat, checks and terminates on matching completion"
+  ],
+  "ci.test.mjs": [
+    "CI skips heavy jobs on drafts at job level and its gate fails a draft or any job that did not succeed",
+    "CI pins every action to a full commit and the Codex CLI to its registry integrity",
+    "watch REST pagination, incomplete evidence, stale attempt and failure log probes"
+  ],
+  "safety.test.mjs": [
+    "refuse conflicting skill trees or unfilled role inputs before enabling either hook",
+    "binary asset round trip, stale copies, deletion and unresolved tokens",
+    "malformed lifecycle and unmanaged runtime edits fail drift",
+    "a stale ready observation cannot pass without a distinct prior draft on that same PR",
+    "an unverified writer or missing heartbeat requires inspection before replacing a worker"
+  ]
+}

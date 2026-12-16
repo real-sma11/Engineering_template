@@ -1,9 +1,11 @@
 # Grok implementation comparison
 
-**Status:** comparison only. Nothing in this kit has been ported.
+**Scope.** This proposal is for Grok. See [local Codex setup](CODEX_SETUP.md) for Codex.
+
+**Status:** comparison only. Grok support remains a proposal.
 **Written:** 2026-12-09.
 **Scope:** the engineering template in this directory, after `install.mjs` has copied `root/` into a project. This file is about that installed harness. It is not about running Grok inside the template folder itself.
-**Sources:** the template files, Grok Build's user guide (`~/.grok/docs/user-guide/`, especially project rules, skills, hooks, memory, subagents, configuration, and permissions), and one live observation of this Grok build against the parent AtomicOS checkout (called out where it is used).
+**Sources:** the template files, Grok Build's user guide (`~/.grok/docs/user-guide/`, especially project rules, skills, hooks, memory, subagents, configuration, and permissions), and one live observation of this Grok build against the larger production repository this kit was extracted from, called the parent repository below (called out where it is used).
 
 ## 1. Conclusion
 
@@ -66,7 +68,7 @@ After that, a Claude Code session works like this:
 
 **Claude.** `root/CLAUDE.template.md` becomes `CLAUDE.md`. Claude Code loads it automatically. The sections are Identity, Starting a Session, Authority Stack, Registry Artifacts, Write-Path Law, Provider Abstraction, Plan Execution, Epic and Task Tracking, Orchestrator and Sub-Agent Protocol, Full-File Ingestion, Testing, Git Workflow, Saving State, Forbidden Patterns, File Routing, Database Migration Workflow, Skill File Reference, Records, Project Map, Working with the Owner, What the AI Must Never Do, and When Uncertain.
 
-**Grok.** `12-project-rules.md` loads `CLAUDE.md` even when `[compat.claude] agents` is off. With compat on, Grok also scans `.claude/rules/` and `.claude/CLAUDE*.md`. The parent AtomicOS repo already has a live `CLAUDE.md` and `Agents.md`. Grok loads both. A port of this template into that repo would add a second copy of the law unless the installer is told the destination already has instructions. This comparison assumes the template's own install into a project, which writes one `CLAUDE.md`.
+**Grok.** `12-project-rules.md` loads `CLAUDE.md` even when `[compat.claude] agents` is off. With compat on, Grok also scans `.claude/rules/` and `.claude/CLAUDE*.md`. The parent repository already has a live `CLAUDE.md` and `Agents.md`. Grok loads both. A port of this template into that repo would add a second copy of the law unless the installer is told the destination already has instructions. This comparison assumes the template's own install into a project, which writes one `CLAUDE.md`.
 
 **Changes inside the installed `CLAUDE.md`:**
 
@@ -128,11 +130,11 @@ The template defines eight roles. The orchestrator is the main session and has n
 
 `model: claude-opus-5-5` and `model: claude-sonnet-5-5` are Claude catalog ids. Grok needs xAI model ids, or no `model` line so the child inherits the parent. Pin the strong tier and the cheap tier under `[subagents.models]` with ids that exist in this Grok (this session is Grok 4.7). The template's `{{MODEL_STRONG}}` and `{{MODEL_CHEAP}}` are filled at setup from `/model`. The setup guide's `/model` step has to list Grok's ids.
 
-**Documented discovery versus this build.** The user guide's agent directories are `~/.grok/agents/` and `.grok/agents/`. The compat `agents` cell scans `~/.claude/` named files and `<dir>/.claude/CLAUDE*.md`. It does not document `.claude/agents/*.md`. In this session, `spawn_subagent`'s type list contained `design-reviewer`, `fixer`, `integrator`, `mechanic`, `planner`, `project-map`, and `reviewer`, matching live files under the parent repo's `.claude/agents/`. `implementer` was absent from that list, and so were the parent repo's `parity-reviewer` and `parity-triage` (those two are AtomicOS UX-parity agents, not part of this template). The parent repo has no `.grok/` directory. Do not treat that enum as a contract, and do not invent why `implementer` was omitted. The port copies all eight template roles into `.grok/agents/` and checks `grok inspect` until `implementer` is registered.
+**Documented discovery versus this build.** The user guide's agent directories are `~/.grok/agents/` and `.grok/agents/`. The compat `agents` cell scans `~/.claude/` named files and `<dir>/.claude/CLAUDE*.md`. It does not document `.claude/agents/*.md`. In this session, `spawn_subagent`'s type list contained `design-reviewer`, `fixer`, `integrator`, `mechanic`, `planner`, `project-map`, and `reviewer`, matching live files under the parent repo's `.claude/agents/`. `implementer` was absent from that list, and so were the parent repo's `parity-reviewer` and `parity-triage` (two agents of that repository's own, not part of this template). The parent repo has no `.grok/` directory. Do not treat that enum as a contract, and do not invent why `implementer` was omitted. The port copies all eight template roles into `.grok/agents/` and checks `grok inspect` until `implementer` is registered.
 
 Spawn prompts must carry the brief. Children do not see the parent conversation and do not auto-load skills unless the brief says to read them. Subagents still do not talk to each other. `send_subagent_message` is off by default. That matches the template.
 
-`project-map` can stay a `spawn_subagent` type. Its AskUserQuestion calls become `ask_user_question`. Any `mcp__github__*` tools in a live AtomicOS project-map file are parent-repo additions. The template's project-map tool list above is the one to port.
+`project-map` can stay a `spawn_subagent` type. Its AskUserQuestion calls become `ask_user_question`. Any `mcp__github__*` tools in the parent repository's live project-map file are its own additions. The template's project-map tool list above is the one to port.
 
 ## 7. Hooks
 

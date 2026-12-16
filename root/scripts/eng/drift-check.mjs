@@ -65,7 +65,8 @@
 // To add a check: push { name, description, run(ctx) } onto CHECKS; run returns an array of
 // { level: 'FAIL' | 'WARN', message } (an empty array means PASS). ctx = { root, strict, read(rel), exists(rel), walk(dir, filter) }.
 
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import {createHash} from 'node:crypto';
+import { lstatSync, existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lintPlans, stripHtmlComments } from './plan-lint.mjs';
@@ -694,7 +695,109 @@ const idempotencyHints = (log, finalState) => {
   return out;
 };
 
+// The Codex installer's recovery journal lives in the Git directory of the worktree (.git, or the directory a linked
+// worktree's .git file names). Read as data; no Git command runs.
+function codexJournal(root) {
+  const dotGit=path.join(root,'.git');
+  const st=lstatSync(dotGit,{throwIfNoEntry:false});
+  let gitDir=null;
+  if(st?.isDirectory())gitDir=dotGit;
+  else if(st?.isFile()){
+    const m=/^gitdir: (.+)$/m.exec(readFileSync(dotGit,'utf8'));
+    if(m)gitDir=path.resolve(root,m[1].trim());
+  }
+  return gitDir&&existsSync(path.join(gitDir,'engineering-codex-journal'))?'engineering-codex-journal':null;
+}
+// Published copies of .claude/skills files under .agents/skills (what the Codex layer writes). A skill of another tool
+// under .agents/skills that mirrors no .claude/skills path is not a copy.
+function mirroredSkillCopies(root) {
+  const out=[];
+  const visit=(rel)=>{
+    const dir=path.join(root,'.claude/skills',rel);
+    for(const d of readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name))){
+      const p=rel?rel+'/'+d.name:d.name;
+      if(d.isDirectory())visit(p);
+      else if(d.isFile()&&lstatSync(path.join(root,'.agents/skills',p),{throwIfNoEntry:false}))out.push('.agents/skills/'+p);
+    }
+  };
+  if(lstatSync(path.join(root,'.agents/skills'),{throwIfNoEntry:false})&&existsSync(path.join(root,'.claude/skills')))visit('');
+  return out;
+}
+// A project that has never had the Codex layer (no .codex, no activation record, no journal, no skill copy) does not
+// run the check at all, so its drift output is what it was before the check existed.
+const codexTrace=(ctx)=>ctx.exists('.codex')||codexJournal(ctx.root)!==null||mirroredSkillCopies(ctx.root).length>0||
+  (ctx.exists('docs/gate-reports/authority-setup/setup_log.md')&&ctx.read('docs/gate-reports/authority-setup/setup_log.md').includes('codex-event:'));
+
+// Validate the opt-in payload as data. Never import code from .codex during a drift check.
+function codexIntegrity(ctx) {
+  const log='docs/gate-reports/authority-setup/setup_log.md';
+  const inv='.codex/inventory.json';
+  const prefix='.agents/skills/';
+  const marker='- codex-event: ';
+  const assert=(ok,message)=>{if(!ok)throw Error(message)};
+  function file(p){
+    let name=ctx.root;
+    for(const part of p.split('/')){
+      assert(part && !/^(?:\.{1,2}|\.git)$/i.test(part) && !/[\\:\0-\x1f]|[. ]$/.test(part),'Invalid inventory path');
+      name=path.join(name,part);
+      assert(!lstatSync(name,{throwIfNoEntry:false})?.isSymbolicLink(),'Linked path '+p);
+    }
+    return name;
+  }
+  function files(dir){
+    const d=file(dir);
+    if(!existsSync(d))return [];
+    return readdirSync(d).sort().flatMap(name=>{
+      const p=dir+'/'+name;
+      return statSync(file(p)).isDirectory()?files(p):[p];
+    });
+  }
+  const events=ctx.exists(log)?ctx.read(log).split(/\r?\n/).filter(l=>l.includes('codex-event:')).map(l=>{
+    assert(l.startsWith(marker),'Malformed activation record');
+    const e=JSON.parse(l.slice(marker.length));
+    assert(e.schema===1&&['activate','deactivate'].includes(e.action)&&Array.isArray(e.paths)&&
+      e.paths.every(p=>p.startsWith('.codex/'))&&typeof e.version==='string','Bad activation fields');
+    return e;
+  }):[];
+  const last=events.at(-1);
+  const recover='; inspect it, then run node <kit>/enable-codex.mjs --recover --dry-run and --recover --apply from this worktree';
+  assert(!codexJournal(ctx.root),'Interrupted Codex activation, upgrade or removal: a recovery journal is present in the Git directory'+recover);
+  if(!last){
+    const copies=mirroredSkillCopies(ctx.root);
+    assert(!copies.length,'Codex skill copies without an activation record ('+copies.slice(0,3).join(', ')+(copies.length>3?', ...':'')+'): a half-done activation'+recover+', or remove the copies');
+  }
+  if(last?.action!=='activate'){
+    assert(!ctx.exists(inv),'Orphaned Codex inventory');
+    if(ctx.exists('.codex/config.toml'))assert(!ctx.read('.codex/config.toml').includes('# engineering-template:codex'),'Orphaned configuration');
+    if(ctx.exists('.codex/hooks.json'))assert(!/\.codex.{0,12}(?:guard|session)\.mjs/.test(ctx.read('.codex/hooks.json')),'Orphaned hook');
+    for(const p of last?.paths||[]){
+      if(!Object.hasOwn(last.adopted||{},p))assert(!existsSync(file(p)),'Residual managed path '+p);
+    }
+    if(last)for(const p of files('.claude/skills'))assert(!existsSync(file(prefix+p.slice('.claude/skills/'.length))),'Residual skill '+p);
+    return [];
+  }
+  const manifest=JSON.parse(readFileSync(file(inv),'utf8'));
+  assert(manifest.schema===1&&manifest.version===last.version,'Activation version mismatch');
+  const names=Object.keys(manifest.files);
+  assert(JSON.stringify(names.filter(p=>p.startsWith('.codex/')).sort())===JSON.stringify(last.paths),'Changed managed paths');
+  const expected=files('.claude/skills').map(p=>prefix+p.slice('.claude/skills/'.length)).sort();
+  assert(expected.length>=16&&JSON.stringify(expected)===JSON.stringify(names.filter(p=>p.startsWith(prefix)).sort()),'Skill inventory mismatch');
+  assert(JSON.stringify(expected)===JSON.stringify(files('.agents/skills').sort()),'Unexpected or missing published skill');
+  for(const p of names){
+    assert((p.startsWith('.codex/')||p.startsWith(prefix))&&p!==inv,'Unexpected path '+p);
+    const data=readFileSync(file(p));
+    const {binary,sha256}=manifest.files[p];
+    const text=data.toString();
+    const adoptedHint=Object.hasOwn(manifest.adopted||{},p)?'. An adopted shared file: review the whole file, then rerun enable-codex.mjs --dry-run and --apply with --adopt='+p+':'+createHash('sha256').update(data).digest('hex'):'';
+    assert(createHash('sha256').update(binary?data:text.replaceAll('\r\n','\n')).digest('hex')===sha256,'Digest mismatch '+p+adoptedHint);
+    if(p.startsWith(prefix))assert(data.equals(readFileSync(file('.claude/skills/'+p.slice(prefix.length)))),'Refresh skill copy '+p);
+    if(!binary&&/\.(md|json|toml|txt|ya?ml)$/.test(p))assert(![...text.matchAll(TOKEN_RE)].some(m=>m[0]!=='{{PLACEHOLDER}}'),'Unfilled token '+p);
+  }
+  return [];
+}
+
 export const CHECKS = [
+  { name: 'codex-integrity', description: 'activated Codex files, lifecycle and skill parity', run: codexIntegrity },
   {
     name: 'plan-lint',
     description: 'plan files follow the plan format',
@@ -1151,7 +1254,7 @@ export const runChecks = (root, { strict = false, checks = CHECKS } = {}) => {
     exists: (rel) => existsSync(path.join(root, rel)),
     walk: (dir, accept) => walk(path.join(root, dir), accept),
   };
-  return checks.map((c) => {
+  return checks.filter(c=>c.name!=='codex-integrity'||codexTrace(ctx)).map((c) => {
     let findings;
     try {
       findings = c.run(ctx);
