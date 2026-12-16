@@ -1,5 +1,19 @@
 # Manifest
 
+## Optional Codex layer
+
+| Source | Destination and purpose |
+|---|---|
+| CODEX_SETUP.md and enable-codex.mjs | Source kit only. Offline preview, opt-in installation, recovery, version upgrades and deactivation. |
+| codex/version.txt | Source version for the lifecycle record. |
+| codex/.codex/config.toml, hooks.json, runtime.md | Corresponding project .codex files. Discovery, hook registration and operating guide. |
+| codex/.codex/agents/*.toml | Eight native roles beneath .codex/agents. |
+| codex/.codex/files.mjs, guard.mjs, session.mjs, skills.mjs, watch.mjs | Corresponding .codex programs for file checks, shell guard, startup, refresh and supervision. |
+| Filled .claude/skills tree | Generated .agents/skills mirror. Edit originals only. |
+| Generated .codex/inventory.json | Project-specific managed paths, canonical hashes, type and adoption metadata. |
+| tests/ (tests/README.md: how to run them; tests/fixtures/base-install/: the recorded default install and how to regenerate it) and .github/workflows/ci.yml | Kit-only checks. Outside the installation payload. |
+| Top-level docs/ (docs/README.md) | The kit's own engineering records: its plans, gate reports, handoffs, work order, follow-ups and manual checks. Not installed: the same-named files a project receives come from root/docs/. |
+
 Every file in `engineering_template/`, where it ends up, and what it is for. `install.mjs` copies only `root/` into the
 project (renaming `dot-claude/` → `.claude/`, `dot-github/` → `.github/`, `CLAUDE.template.md` → `CLAUDE.md`,
 `*.template.json` → `*.json`). Everything else stays in the template or is copied by the setup AI as noted.

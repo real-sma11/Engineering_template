@@ -204,7 +204,7 @@
 //             work), 2 = blocked (hook protocol), 1 = self-test failed.
 // The decision is the exported pure function decide(command, ctx, { mode }); it does no I/O except through ctx.
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -3051,7 +3051,30 @@ const git = (dir, args) => {
   }
 };
 
-const realCtx = (cwd, projectRoot) => {
+// Codex requires positive evidence. Keep the original Claude lookup behavior by default.
+export const strictGit = (dir, args, run = spawnSync) => {
+  const result = run('git', ['-c', 'core.quotePath=false', '-C', dir, ...args], { encoding: 'utf8', timeout: 4000, windowsHide: true });
+  const { status, stdout: out } = result;
+  if (result.error || result.signal || typeof out !== 'string') throw Error('Git lookup failed');
+  const optional = ['config', 'show-ref', 'merge-base'].includes(args[0]) ||
+    (['rev-parse', 'symbolic-ref'].includes(args[0]) && args.includes('-q'));
+  if (status === 1 && optional && !out && !result.stderr) return null;
+  if (status !== 0 || result.stderr || (out && !out.endsWith('\n'))) throw Error('Uncertain Git result');
+  if (args[0] === 'worktree') {
+    const rows = out.replace(/\r\n/g, '\n');
+    // A row is a bare repository, or a checkout with its HEAD and branch, then the optional `locked` and `prunable`
+    // lines (`git worktree prune` must stay reachable while a stale entry is listed).
+    if (!rows.endsWith('\n\n') || rows.slice(0,-2).split('\n\n').some(row =>
+      !/^worktree (?!")[^\n]+\n(?:bare|HEAD [a-f0-9]{40,64}\n(?:branch refs\/heads\/[^\n]+|detached)(?:\nlocked[^\n]*)?(?:\nprunable[^\n]*)?)$/.test(row))) {
+      throw Error('Incomplete worktree listing');
+    }
+  }
+  return out.trim();
+};
+
+const legacyGit = git;
+export const realCtx = (cwd, projectRoot, { strict = false } = {}) => {
+  const git = strict ? strictGit : legacyGit;
   const branchCache = new Map();
   const ctx = {
     defaultBranch: envBranch() || (git(projectRoot, ['symbolic-ref', '--short', '-q', 'refs/remotes/origin/HEAD']) || '').replace(/^origin\//, '') || 'main',
@@ -3164,7 +3187,7 @@ const realCtx = (cwd, projectRoot) => {
 
 // ---- self test -------------------------------------------------------------------------------------------------
 
-const selfTest = () => {
+export const guardCases = () => {
   const branches = { '/repo': 'main', '/wt/a': 'plan/001_x', '/wt/b': 'plan/002_y', 'C:/work/main': 'main', 'C:/work/wt-c': 'plan/005_c' };
   const refs = { 'plan/001_x': 'branch', 'plan/002_y': 'branch', main: 'branch', 'merged-branch': 'branch', 'squashed-branch': 'branch', 'open-branch': 'branch', 'origin/main': 'detached', v1: 'detached' };
   const testResolve = (b, t) => (/^[A-Za-z]:/.test(t) || /^[A-Za-z]:/.test(b) ? path.win32.resolve(b, t).replace(/\\/g, '/') : path.posix.resolve(b, t));
@@ -3884,6 +3907,12 @@ const selfTest = () => {
     ['gh api repos/o/r/contents/README.md -X PUT -f branch=plan/001_x -f message=m -f content=eA==', P, B, false],
     ["gh api graphql -f query='mutation { createCommitOnBranch(input: {}) { commit { oid } } }'", P, B, true],
   ];
+  return cases;
+};
+
+const selfTest = () => {
+  const cases = guardCases();
+  const S = 'powershell';
   let bad = 0;
   for (const [raw, c, mode, want] of cases) {
     const noAnd = raw.startsWith('MSG-PS-NO-AND:');

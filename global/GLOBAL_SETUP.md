@@ -1,5 +1,7 @@
 # Global setup — the machine and the accounts
 
+For the [local Codex option](../CODEX_SETUP.md) substitute the chosen Codex client and Node 24 for the Claude-only client checks. Run `codex --version` and `codex login status`. Test Desktop independently. Keep scoped workspace permissions and require explicit operator review for trust, GitHub access and any optional global installation.
+
 What must exist outside the project before the engineering model can run: tools on the owner's machine, and settings
 in the owner's accounts. The setup AI checks each item with the command shown and reports the result. When something
 is missing, it tells the owner what to install or set and waits; **the AI never downloads or installs a third-party

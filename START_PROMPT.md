@@ -1,5 +1,7 @@
 # Start prompt
 
+For local Codex CLI or Desktop open the project root and start the prompt below with “Use the experimental local Codex path in engineering_template/CODEX_SETUP.md alongside AI_SETUP_GUIDE.md. Preserve Claude defaults. Stop before trust decisions and live qualification.” Choose one setup client. The Claude directions below remain the default.
+
 Open Claude Code in your project's root folder (the folder that contains `engineering_template/`) and paste the text
 in the first box as your first message. Copy everything between the lines that start with three backticks.
 

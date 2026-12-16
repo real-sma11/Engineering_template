@@ -1,0 +1,113 @@
+# CI for the kit itself (not installed into a project).
+#
+# GitHub counts a SKIPPED required check as satisfied, so branch protection must require `CI gate`, never a heavy job.
+#   - `quick` runs on every event, drafts included (plan lint and the guard self-test).
+#   - `linux` and `windows` run the whole suite and the pinned CLI probe. They skip a draft pull request with a
+#     JOB-level condition; a condition on steps would leave the job green with nothing run.
+#   - `CI gate` always runs. It is red on a draft pull request (or one whose draft flag cannot be read) and red when any
+#     job it needs did not succeed (skipped, cancelled or failed). A manual run (workflow_dispatch) is a full run.
+# Actions are pinned to full commits (the release in the trailing comment). The Codex CLI is installed by version and
+# its installed packages are checked against the registry integrity in tests/codex-cli-pins.json (tests/ci-probe.mjs).
+name: Engineering kit
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: kit-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Check the plan and shared guard
+        shell: bash
+        run: |
+          node root/scripts/eng/plan-lint.mjs --root . docs/plans/001_codex_support.md
+          node root/dot-claude/hooks/guard-bash.mjs --self-test
+  linux:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Run all kit tests
+        shell: bash
+        run: node tests/run.mjs
+      - name: Test the pinned CLI with local scripted responses
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/kit-cli" --ignore-scripts --no-audit --no-fund @openai/codex@0.177.4
+          node tests/ci-probe.mjs
+  windows:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: Run all kit tests
+        shell: bash
+        run: node tests/run.mjs
+      - name: Test the pinned CLI with local scripted responses
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/kit-cli" --ignore-scripts --no-audit --no-fund @openai/codex@0.177.4
+          node tests/ci-probe.mjs
+  gate:
+    name: CI gate
+    needs: [quick, linux, windows]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate the needed jobs
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          QUICK: ${{ needs.quick.result }}
+          LINUX: ${{ needs.linux.result }}
+          WINDOWS: ${{ needs.windows.result }}
+        shell: bash
+        run: |
+          set -u
+          echo "event=$EVENT_NAME draft=${PR_DRAFT:-n/a} quick=$QUICK linux=$LINUX windows=$WINDOWS"
+          fail=0
+          if [ "$EVENT_NAME" = "pull_request" ] && [ "$PR_DRAFT" != "false" ]; then
+            echo "::error::draft pull request: the full run happens when it is marked ready; this gate stays red until then"
+            fail=1
+          fi
+          require_success() {
+            if [ "$2" != "success" ]; then
+              echo "::error::$1 result is '$2'; required: success (skipped and cancelled do not count)"
+              fail=1
+            fi
+          }
+          require_success quick "$QUICK"
+          require_success linux "$LINUX"
+          require_success windows "$WINDOWS"
+          if [ "$fail" -ne 0 ]; then
+            echo "CI gate: FAIL"
+            exit 1
+          fi
+          echo "CI gate: PASS"

@@ -1,5 +1,7 @@
 # Global skills
 
+For local Codex, with separate operator consent and a working approved provider, inspect the entire codebase-memory skill and copy its directory to `~/.agents/skills/codebase-memory/` only if absent. Confirm discovery and provider access in a fresh session. Resolve an existing skill manually. Neither project installer changes global skills.
+
 Skills in this folder are installed **per user**, in `~/.claude/skills/<name>/SKILL.md`, not per project. They
 apply to every project on the machine.
 

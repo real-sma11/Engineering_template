@@ -1,5 +1,15 @@
 # Memory seed
 
+## Local Codex path
+
+Use the following procedure in place of the Claude discovery step when setting up [local Codex](../CODEX_SETUP.md). This is a shared, explicit file store. The optional installer never writes user memory.
+
+1. Identify the project's actual main checkout and common Git directory. Ask the owner for permission for that project only. A refusal leaves files untouched and prevents autonomous operation without shared state. Do not assume Codex will inject these files.
+2. For a fresh project with all clients closed, run `node .codex/session.mjs --bind --consent` from the project root. The command reserves an unused folder based on the main checkout. It records the main and common paths privately in `.engineering-binding.json`. An existing unverified folder, link or collision stops the operation. Never treat a matching slug alone as ownership.
+3. If Claude already created the folder, have the operator confirm the exact project from the main checkout and review its files before access. Then, with all clients closed, run `node .codex/session.mjs --bind --consent --existing` from the project root. It writes `memory/.engineering-binding.json` with the canonical main and common paths (exclusive creation), prints the memory path and never replaces an existing binding: a conflicting binding stops it, and the owner resolves it. Do not write the binding file by hand.
+4. Seed only missing files using steps 2 to 4 below, preserve existing facts and merge index entries. On restart verify the complete explicit reads of MEMORY.md, every HARD entry, project_state.md and the newest numbered handoff. Name the handoff on its own line in backticks. Use the main checkout for relative paths or an absolute path in a registered linked worktree.
+5. When adding Claude later, stop both clients and check where Claude actually writes. If the locations differ, reconcile facts and indexes with the owner first. Do not overwrite or delete existing memory. The current adapter expects the main-path slug. Keep autonomous use blocked until both bindings resolve to one verified location. Never maintain two active histories.
+
 A starter file memory for the AI orchestrator. Claude Code keeps a per-project memory directory that it loads at the
 start of each session (the index `MEMORY.md`, plus the files it links). These files seed it with the engineering
 model's standing rules so the first session already knows them.
