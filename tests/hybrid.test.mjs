@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 import {fixture,git,kit,log,ok,read,run,write} from './helpers.mjs';
 
@@ -95,6 +96,14 @@ function copyKit(ctx,installer=false){
   }
   return dir;
 }
+// Keep an alternate spelling in import.meta.filename even on runners without
+// Windows short names. Only the parent of the kit or checkout is redirected.
+function aliasParent(tmp){
+  const real=path.join(tmp,'real'), alias=path.join(tmp,'alias');
+  fs.mkdirSync(real);
+  fs.symlinkSync(real,alias,'junction');
+  return alias;
+}
 
 test('stock setup retains local hooks and refuses a recorded rerun',t=>{
   const ctx=project(t);
@@ -148,6 +157,15 @@ test('pack emits canonical reviewed bytes and rejects missing or repeated guard 
   const before=snapshot(stage);
   rejected(cli(ctx,packer,'--out',stage),/exist|exclusive|new directory/i);
   assert.deepEqual(snapshot(stage),before);
+  const alias=copyKit({tmp:aliasParent(ctx.tmp)},true);
+  const runPack=()=>cli(ctx,'--preserve-symlinks-main',path.join(alias,'hybrid/pack.mjs'),'--out',stage+' alias');
+  ok(runPack());
+  assert.deepEqual(snapshot(stage+' alias'),before);
+  inert(ctx,()=>cli(ctx,'--preserve-symlinks-main','--preserve-symlinks',path.join(alias,'enable-hybrid.mjs'),'--dry-run'));
+  const hooks=path.join(alias,'root/dot-claude/hooks'), moved=path.join(ctx.tmp,'moved');
+  fs.renameSync(hooks,moved);
+  fs.symlinkSync(moved,hooks,'junction');
+  rejected(runPack(),/unsafe release input/i);
   for(const text of [original.replace(seam,'if (isMain()){'),original+'\n'+seam+'\n}\n']){
     write(copy,source(guard),text);
     rejected(cli(ctx,packer,'--out',stage+' bad'),/guard|entry|isMain/i);
@@ -171,6 +189,24 @@ test('preview predicts the five published files and leaves project index and hom
   commit(r,targets,'Reviewed hybrid');
   inert(ctx,()=>cli(ctx,path.join(kit,'install.mjs'),'--force'),/hybrid/i);
   refuse(ctx,/hybrid|runtime|adapter|hook/i);
+  const clone=path.join(aliasParent(ctx.tmp),'checkout');
+  git(r,'clone','--no-local','-q',r,clone);
+  const viaAlias=(p,...args)=>cli(ctx,'--preserve-symlinks-main',path.join(clone,p),...args);
+  const doctor=viaAlias(boot,'doctor'), replay=viaAlias(guard,'--self-test'), start=viaAlias(session);
+  const imported=cli(ctx,'--preserve-symlinks','--input-type=module','-e',
+    'const g=await import(process.argv[1]); console.log(g.guardCases().length)',pathToFileURL(path.join(clone,guard)).href);
+  for(const result of [doctor,replay,start,imported])ok(result);
+  assert.ok(doctor.stdout.includes(JSON.parse(read(r,lock)).sha256));
+  assert.match(replay.stdout,/663\/663/);
+  assert.match(JSON.parse(start.stdout).hookSpecificOutput.additionalContext,/START HERE/);
+  assert.equal(imported.stdout.trim(),'663');
+  ok(viaAlias(boot,'restore'));
+  const hooks=path.join(clone,'.claude/hooks'), moved=path.join(ctx.tmp,'moved');
+  fs.renameSync(hooks,moved);
+  fs.symlinkSync(moved,hooks,'junction');
+  assert.equal(viaAlias(guard,'--self-test').status,2);
+  assert.match(JSON.parse(ok(viaAlias(session))).hookSpecificOutput.additionalContext,/^STOP\b/);
+  rejected(viaAlias(boot,'doctor'),/unsafe directory or link/i);
 });
 
 test('activation requires reviewed policy event settings registrations and pristine hooks',t=>{
@@ -362,7 +398,7 @@ test('tampered cache is neither accepted nor overwritten even for terminal CRLF'
 test('cache and project links are rejected even when they resolve to the correct bytes',t=>{
   const ctx=release(t), {r,tmp}=ctx;
   healthy(ctx);
-  for(const file of [cache(ctx),path.join(r,vendor),path.join(r,lock),path.join(r,session)]){
+  for(const file of [cache(ctx),path.join(r,vendor),path.join(r,lock),path.join(r,session),path.join(r,boot)]){
     const alias=path.join(tmp,'alias');
     fs.linkSync(file,alias);
     inert(ctx,()=>cli(ctx,boot,'doctor'),/link|unsafe|regular/i);
