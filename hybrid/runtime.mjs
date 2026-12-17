@@ -239,7 +239,7 @@ function checkCodex(root){
 function main(){
   const entry=process.argv[1],parent=path.resolve(entry,'../..'),root=canon(parent);
   const bootstrap='.engineering/runtime.mjs';
-  check(!path.relative(path.join(parent,bootstrap),entry)&&!path.relative(path.join(root,bootstrap),import.meta.filename),
+  check(!path.relative(path.join(parent,bootstrap),entry)&&!path.relative(path.join(root,bootstrap),canon(import.meta.filename)),
     'Unsafe bootstrap path. '+recover);
   const [command,...args]=process.argv.slice(2);
   let pin;
@@ -256,7 +256,7 @@ function main(){
 }
 // Early Node 24 builds do not expose import.meta.main.
 const direct=import.meta.main??(fs.existsSync(process.argv[1])&&
-  !path.relative(canon(process.argv[1]),import.meta.filename));
+  !path.relative(canon(process.argv[1]),canon(import.meta.filename)));
 if(direct){
   try{main()}
   catch(error){

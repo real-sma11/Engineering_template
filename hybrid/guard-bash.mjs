@@ -5,13 +5,15 @@ import {pathToFileURL} from 'node:url';
 
 // Early Node 24 releases predate import.meta.main. Imports must never consume stdin.
 const direct = import.meta.main ?? (fs.existsSync(process.argv[1]) &&
-  fs.realpathSync.native(process.argv[1]) === import.meta.filename);
+  fs.realpathSync.native(process.argv[1]) === fs.realpathSync.native(import.meta.filename));
 let engine;
 try {
   const entry = direct ? process.argv[1] : import.meta.filename;
-  const root = fs.realpathSync.native(path.resolve(entry, '../../..'));
-  const expected = path.join(root, '.claude/hooks/guard-bash.mjs');
-  if (path.relative(expected, import.meta.filename)) throw Error();
+  const parent = path.resolve(entry, '../../..');
+  const root = fs.realpathSync.native(parent);
+  const hook = '.claude/hooks/guard-bash.mjs';
+  if (path.relative(path.join(parent, hook), entry) ||
+      path.relative(path.join(root, hook), fs.realpathSync.native(import.meta.filename))) throw Error();
 
   // The reviewed verifier is itself executable. Refuse redirects before importing it.
   const dir = path.join(root, '.engineering');

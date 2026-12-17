@@ -5,9 +5,11 @@ import {pathToFileURL} from 'node:url';
 
 try {
   const entry = import.meta.main === false ? import.meta.filename : process.argv[1];
-  const root = fs.realpathSync.native(path.resolve(entry, '../../..'));
-  const expected = path.join(root, '.claude/hooks/session-start.mjs');
-  if (path.relative(expected, import.meta.filename)) throw Error();
+  const parent = path.resolve(entry, '../../..');
+  const root = fs.realpathSync.native(parent);
+  const hook = '.claude/hooks/session-start.mjs';
+  if (path.relative(path.join(parent, hook), entry) ||
+      path.relative(path.join(root, hook), fs.realpathSync.native(import.meta.filename))) throw Error();
 
   // Check the bootstrap path before running any project code.
   const dir = path.join(root, '.engineering');

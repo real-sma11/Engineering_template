@@ -7,8 +7,11 @@ import {isUtf8} from 'node:buffer';
 
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 const json=value=>Buffer.from(JSON.stringify(value)+'\n');
+// Node may retain a Windows short name in import.meta.dirname. Resolve the
+// kit root only, so redirects in hybrid/ or root/ still fail the input check.
+const kit=fs.realpathSync.native(path.resolve(import.meta.dirname,'..'));
 function source(rel){
-  const file=path.join(import.meta.dirname,rel);
+  const file=path.join(kit,'hybrid',rel);
   const stat=fs.lstatSync(file);
   if(!stat.isFile() || stat.nlink!==1 || fs.realpathSync.native(file)!==file)
     throw Error('Unsafe release input '+rel);
@@ -107,7 +110,7 @@ export function preflight(root){
 }
 
 const direct=import.meta.main ?? (fs.existsSync(process.argv[1]) &&
-  fs.realpathSync.native(process.argv[1])===import.meta.filename);
+  fs.realpathSync.native(process.argv[1])===fs.realpathSync.native(import.meta.filename));
 if(direct){
   try{
     const [flag,out,...extra]=process.argv.slice(2);
