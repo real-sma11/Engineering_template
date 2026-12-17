@@ -1,0 +1,22 @@
+# Plan 003 design review
+
+## Round 1 · 2026-12-16
+
+Plan `9063206`, source `51f1b22`. Both reviewers requested changes. All findings below were accepted and folded into §§4, 6 and 7. The dispositions describe the revised contract. Implementation evidence belongs in the gates record.
+
+| Finding | Evidence and failure | Revision and proof required |
+|---|---|---|
+| design-1 major | `install.mjs:69–85,124–149` can force stock hooks over a valid pin. | HYB-005 refuses hybrid traces. HYB-003 verifies both adapter hashes. Test forced rerun and substitution. |
+| design-2 major | Terminal CRLF changed the release digest under checkout conversion. | HYB-003 canonicalizes only the payload terminator and keeps exact cache bytes. HYB-005 checks Git attributes. Clone with both autocrlf settings. |
+| design-3 major | `enable-codex.mjs:39–41,156–195` can downgrade the session through a valid older upgrade. | HYB-004 omits the literal token but exports the function. HYB-006 loads kit validation lazily and generates both files. Test old activation and upgrade refusal, legacy copied kits and doctor. |
+| design-4 major | Claude startup lines 58–71 can select another project's memory by slug. | HYB-003/004 check canonical ownership before import. Test collisions and linked checkout precedence. |
+| design-5 minor | New engine sources fail old pristine hook comparison. | HYB-002 emits a standalone staging tree. Test a changed release and rollback without a second install. |
+| design-6 minor | Consumer CI template lines 62–65 use Node 22. | HYB-009 specifies dedicated Node 24 and restoring project tooling. Exercise commands under 24. |
+| security-1 blocker | `codex/.codex/guard.mjs:19–28` trusts the current Claude guard after partial rollback. | HYB-006 adds independent preflight before every route. Substitute stock guard with and without lock and verify denial. |
+| security-2 major | Claude slug lookup ignores Codex ownership records. | HYB-003/004 require verified ownership, explicit consent and safe paths. Test unbound and foreign candidates without leaking pointers. |
+| security-3 blocker | Git status ran the reviewer's configured monitor before refusal. | HYB-005 hardens Git before inspection and avoids importing project code. Compare raw snapshots and marker absence. |
+| security-4 major | `tests/probe.mjs:14–17` runs only stock activation. | HYB-008 exercises both profiles in isolated homes, including hybrid CLI missing-pin controls. |
+| security-5 major | Stock lifecycle cases never inventory generated hybrid files. | HYB-001 adds hybrid lifecycle, receipt, recovery, drift and stale-session controls for HYB-006. |
+| security-6 major | A module crash could satisfy a generic nonzero check. | HYB-001 asserts precise refusal and STOP contracts with healthy controls, unchanged records and no canary leaks. |
+
+One verifier serves activation, startup and recovery. The existing binding format avoids a second memory registry. Default installation and legacy Codex output remain unchanged outside hybrid traces. No owner ruling identified.

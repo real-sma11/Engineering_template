@@ -32,13 +32,17 @@ A maintainer can enable two shared hook engines on a completed installation, ret
 
 Build only from the kit's canonical `root/dot-claude/hooks/` sources. Normalize UTF-8 CRLF to LF. Keep session-start intact. Replace exactly one guard `if (isMain()) {` with `export function runGuard() {`, aborting on mismatch. Use only Node built-ins. Never pack filled project files, addresses, timestamps or machine state.
 
+Export synchronous `pack()` from `hybrid/pack.mjs` returning a Map of consumer-relative slash paths to Buffers. `node hybrid/pack.mjs --out <new-directory>` creates that tree exclusively without a consumer checkout. Copy adapters from `hybrid/` with marker `// engineering-hybrid-v1`. Render the verifier from `hybrid/runtime.mjs` by replacing the single literal `"__HYBRID_HASHES__"` with a JSON object mapping Claude hook basenames to SHA-256 of LF-normalized adapter bytes.
+
 The consumer commits five reviewed files. Two are the existing hook paths with new adapters. Three live under `.engineering/`.
 
 | File | Contract |
 |---|---|
 | `runtime.json` | Deterministic compact JSON plus LF in key order `{schema:1,version,guard,session}`. Both sources are strings. |
 | `runtime-lock.json` | `{schema:1,version,sha256,adapters:1}`. Exact numeric major.minor.patch from `hybrid/version.txt`, initially `0.1.0`. Digest is 64 lowercase hex digits over the LF payload. |
-| `runtime.mjs` | Self-contained local verifier and recovery CLI. Synchronous `load(root)` verifies the project lock, vendor and exact cached artifact and returns the verified cached object. |
+| `runtime.mjs` | Self-contained local verifier and recovery CLI. Synchronous `load(root, expected)` verifies both adapters, lock, vendor and exact cached artifact and returns the verified cached object. |
+
+Export synchronous `seed(root, lockBytes, payloadBytes, dryRun)` for preflight and cache preparation, `restore(root, expected)` for seeding from disk and `checkMemory(root)` for startup. The optional `expected` adapter hashes default to embedded values. Kit callers supply trusted hashes. Validate UTF-8 strictly. The only checkout variation allowed for the compact payload is a terminal CRLF. Verify canonical LF bytes and require the cache byte-for-byte. Doctor also verifies generated Codex guard and session markers when active.
 
 Treat the reviewed commit, bootstrap, lock and registrations as trusted inputs. Digest verification cannot authenticate a rewritten trust root. Require operator isolation of these files, their dependencies and parent directories, and the cache from agents. Close clients for changes and review trust again before reopening.
 
@@ -50,17 +54,23 @@ Validate shape, version, adapter compatibility and hash before use. Reject float
 
 Run `node engineering_template/enable-hybrid.mjs --dry-run` then `--apply` from a clean committed project root with all clients closed. Require a tracked installer event, filled policy and settings, original hook registrations, current unmodified hooks and no active Codex inventory, activation or pending recovery. Compare hooks after LF normalization, allowing only the filled branch name in the guard placeholder comment. Refuse customized targets, existing runtime paths, ignored outputs, Git context overrides, incomplete installs and dirty trees before writes. Never run consumer code during installation.
 
-Preview reports paths and hashes without writes. Apply repeats checks, prepares the cache and publishes the fixed files with exclusive creation for new paths and adjacent temporary files for hook replacement. Recheck original bytes immediately before replacement. Publish the lock last. Verify the result. Return nonzero on failure. There is no force mode. A partial checkout remains offline. Preserve and inspect unexpected edits, then start from the last reviewed commit in a fresh worktree. Never clean or reset the interrupted checkout automatically.
+Before status or any content conversion, disable Git optional locks, lazy fetch, external monitors and hooks. Reject executable filters and unsupported submodule recursion before they run. Check all five targets for filter, ident or working-tree-encoding transformations. Verify using kit code only. The current base installer must refuse hybrid traces even under `--force`, detecting any managed runtime path or either marker before copying. Older installers cannot be trusted to make that check.
 
-Review and commit the five paths. In the same consumer change explicitly add unconditional `restore` and `doctor` commands after Node setup in the required drift job and any job using these hooks. Preserve the aggregate gate, strict drift and exact-head checks. No automated workflow or host configuration edits. Commit hybrid before optionally invoking the existing Codex installer.
+Preview reports paths and hashes without writes. Apply repeats checks, prepares the cache and publishes the fixed files with exclusive creation for new paths and adjacent temporary files for hook replacement. Recheck original bytes immediately before replacement. Publish the lock last. Keep a single `// after-write` test seam after each publication. Verify the result. Return nonzero on failure. There is no force mode. A partial checkout remains offline. Preserve and inspect unexpected edits, then start from the last reviewed commit in a fresh worktree. Never clean or reset the interrupted checkout automatically.
 
-For compatible upgrades generate a new pair of lock and payload from a reviewed kit on a separate clean base. Compare bootstrap and adapters, stop on incompatibility, and review the pair together in a numbered change. Run restore, doctor, guard, startup, drift and project gates before adoption. Roll back by reviewing the previous pair from its commit and repeating the checks. Returning to local hooks requires a coordinated reversal of activation and CI steps, including prior Codex deactivation if present.
+Review and commit the five paths. In the same consumer change explicitly add unconditional `restore` and `doctor` commands under a dedicated Node 24 step, restoring the project Node version for other steps, in the required drift job and any job using these hooks. Preserve the aggregate gate, strict drift and exact-head checks. No automated workflow or host configuration edits. Commit hybrid before optionally invoking the existing Codex installer.
+
+For compatible upgrades generate a new pair of lock and payload with the reviewed kit-only pack command. Compare bootstrap and adapters, stop on incompatibility, and review the pair together in a numbered change. Run restore, doctor, guard, startup, drift and project gates before adoption. Roll back by reviewing the previous pair from its commit and repeating the checks. Returning to local hooks requires a coordinated reversal of activation and CI steps, including prior Codex deactivation if present.
 
 ### Host paths
 
-Import the verified source buffer through a base64 data URL without reopening a path. Claude adapters bind the project directory to their own checkout. Preserve startup output, guard CLI, self-test and all five original exports including literal `export const strictGit`. Run the guard entry only on direct invocation. A loading fault denies with exit 2 on the CLI and throws on import so the Codex guard denies too.
+Import the verified source buffer through a base64 data URL without reopening a path. Claude adapters bind the project directory to their own checkout. Preserve startup output, CLI, self-test and all original exports. Export `strictGit` by name without the literal `export const strictGit` anywhere in the adapter so pre-hybrid Codex installers refuse it. Run the guard entry only on direct invocation.
 
-When enabling Codex on hybrid, generate the managed session file with a mandatory runtime check before briefing. Detect partial hybrid installations even if the lock is missing. Bind the existing session record to policy **and** runtime digest while keeping the reported policy hash accurate. Reject stale resume and compact. Preserve native discovery, adoption, mirror, inventory, binding and recovery. No changes to legacy session bytes. Both hybrid session hooks return a single SessionStart JSON object containing STOP and repair instructions on runtime failure. STOP is advisory. Independent enforcement and full delivery remain qualification requirements.
+Before importing Claude startup, `checkMemory` validates registered Git main and worktree identity. Evaluate the engine's worktree and main slug candidates under the canonical home. Permit absent memory. Reject ambiguous ownership, unsafe links and any populated candidate without matching `.engineering-binding.json` in the existing Codex format `{main,common}` using canonical paths. Never prefer an unverified linked-tree folder. For Claude-only memory the operator confirms ownership and runs `node .engineering/runtime.mjs bind --consent --existing` at the main checkout. Create the binding exclusively in existing safe memory, never replace or auto-bind. Preserve Codex consent.
+
+On Codex activation and upgrade detect hybrid by managed paths or markers, including damaged installations. Lazily load kit modules only on that path. Compare bootstrap and both adapters against pack output, then verify the release with kit code. Generate and inventory both managed files `.codex/guard.mjs` and `.codex/session.mjs` with the same hybrid marker. Require load independently before every guard route (including close-out) and before briefing. Bind the session record to policy **and** verified runtime content while reporting the real policy hash. Reject stale resume and compact without replacing records. Preserve discovery, adoption, mirror, recovery and legacy bytes. Require a hybrid-aware kit for subsequent operations.
+
+Catch dynamic bootstrap import and load failures. Both guards deny with exit 2, Codex reporting `Engineering guard denied`. Imported Claude guard rejects. Both session hooks return exit 0 and one SessionStart JSON object containing STOP with a repair instruction. Never echo source, secrets or raw exceptions. STOP is advisory. Independent enforcement and full delivery remain qualification requirements.
 
 ## 5. Non-Goals
 
@@ -75,14 +85,14 @@ No default migration, automatic updates, new engineering features or live qualif
 
 Write tests first, then integrate the disjoint implementations as one build stage. Run all §7 local gates after integration and again after documentation and review fixes.
 
-- [ ] **HYB-001** — Add the §7 cases to `tests/hybrid.test.mjs` and register each in `tests/cases.json`. *Acceptance:* run the focused suite against the starting tree. Record failures for missing activation and runtime behavior, with passing legacy controls and no fixture failures.
+- [ ] **HYB-001** — Write §7 cases in parallel with one author for `tests/hybrid.test.mjs` (installer, cache, rollback and portability) and one for `tests/hybrid-host.test.mjs` (adapters, memory and Codex lifecycle). The orchestrator then registers each in `tests/cases.json`. *Acceptance:* run the focused suite against the starting tree. Record failures for missing activation and runtime behavior, with passing legacy controls. Demonstrate independent red controls for dependent fault paths once their prerequisites exist.
 - [ ] **HYB-002** [P] — Pack deterministic sources (depends: HYB-001). *Disjoint writes:* `hybrid/version.txt`, `hybrid/pack.mjs`. *Acceptance:* two independent packs yield identical payloads and digests. A changed entry seam refuses packaging.
-- [ ] **HYB-003** [P] — Implement resolution, restore and doctor (depends: HYB-001). *Disjoint writes:* `hybrid/runtime.mjs`. *Acceptance:* offline restore succeeds twice, doctor diagnoses each damaged input, and no other release changes.
+- [ ] **HYB-003** [P] — Implement resolution, restore, memory checks, binding and doctor (depends: HYB-001). *Disjoint writes:* `hybrid/runtime.mjs`. *Acceptance:* offline restore succeeds twice, doctor diagnoses each damaged input, and no other release changes.
 - [ ] **HYB-004** [P] — Implement both local adapters (depends: HYB-001). *Disjoint writes:* `hybrid/guard-bash.mjs`, `hybrid/session-start.mjs`. *Acceptance:* paired outputs, exports and guard replay agree. Corrupted code cannot write the test marker.
-- [ ] **HYB-005** [P] — Implement activation (depends: HYB-001). *Disjoint writes:* `enable-hybrid.mjs`. *Acceptance:* only five project paths differ after apply. Preview and preflight refusals leave project and cache snapshots unchanged.
-- [ ] **HYB-006** [P] — Generate hybrid-aware Codex startup and session identity (depends: HYB-001). *Disjoint writes:* `enable-codex.mjs`. *Acceptance:* both Codex paths refuse missing pins, new sessions accept a valid upgrade and stale sessions stop. Existing lifecycle tests stay green.
+- [ ] **HYB-005** [P] — Implement activation (depends: HYB-001). *Disjoint writes:* `enable-hybrid.mjs`, `install.mjs`. *Acceptance:* only five project paths differ after apply. Preview and preflight refusals leave project and cache snapshots unchanged.
+- [ ] **HYB-006** [P] — Generate hybrid-aware Codex guard, startup and session identity (depends: HYB-001). *Disjoint writes:* `enable-codex.mjs`. *Acceptance:* both Codex paths refuse missing pins, new sessions accept a valid upgrade and stale sessions stop. Existing lifecycle tests stay green.
 - [ ] **HYB-007** — Integrate HYB-002 through HYB-006 and run §7. *Acceptance:* registered hybrid cases pass, including fresh-clone recovery, with unchanged default fixtures.
-- [ ] **HYB-008** [P] — Wire kit quick lint (depends: HYB-007). *Disjoint writes:* `.github/workflows/ci.yml`. *Acceptance:* both plan 001 and 003 lint commands are present and both heavy jobs still run the manifest suite.
+- [ ] **HYB-008** [P] — Extend the pinned CLI probe and wire quick lint (depends: HYB-007). *Disjoint writes:* `.github/workflows/ci.yml`, `tests/probe.mjs`, `tests/ci-probe.mjs`. *Acceptance:* both plan 001 and 003 lint commands are present and both heavy jobs run the manifest suite and both §7 CLI profiles.
 - [ ] **HYB-009** [P] — Publish operator instructions, CI steps, rollback and source ownership (depends: HYB-007). *Disjoint writes:* `HYBRID_SETUP.md`, `README.md`, `MANIFEST.md`, `CODEX_SETUP.md`. *Acceptance:* follow the linked procedure on a disposable base through recovery without any global host edit.
 - [ ] **HYB-010** [P] — Extend qualification procedures (depends: HYB-007). *Disjoint writes:* `docs/manual_smoke_check.md`. *Acceptance:* every §8 condition has an unchecked procedure with evidence requirements.
 - [ ] **HYB-011** — Break verification in an isolated copy (depends: HYB-008 through HYB-010). *Acceptance:* a named negative case goes red when cache verification is bypassed and green after restoration.
@@ -94,17 +104,22 @@ Write tests first, then integrate the disjoint implementations as one build stag
 Run from the kit root on Node 24 with Git. Each command must exit zero after integration.
 
 ```sh
-node --test tests/hybrid.test.mjs
+node --test tests/hybrid.test.mjs tests/hybrid-host.test.mjs
 node tests/run.mjs
 node root/scripts/eng/plan-lint.mjs --root . docs/plans/003_hybrid_runtime.md
 node root/dot-claude/hooks/guard-bash.mjs --self-test
 node root/scripts/dashboard/selftest.mjs
-git diff --exit-code 51f1b22 -- root install.mjs tests/fixtures/base-install
+git diff --exit-code 51f1b22 -- root tests/fixtures/base-install
 ```
 
 Use disposable homes and repositories. Require zero skips and leftovers. Cover dirty, unfilled, customized and active-Codex refusals with positive controls. Replay startup from root, subdirectory and worktree, guard self-test, allowed and denied commands, malformed Codex events, resume and compact. Check skill parity and Codex integrity. Exercise two releases, cache reuse, missing and malformed pins, wrong schema/version/hash, path escapes, links, vendor and cache tampering, interrupted activation or update, rollback and a kit-free clone. Verify neither project state nor unrelated user files leak between projects.
 
-Require hosted quick, Linux and Windows jobs including pinned CLI probes and CI gate. No database or product invariant lane applies.
+- Compare raw project, index and cache snapshots on preview and refusal. Use harmless filter and monitor markers to detect execution. Test forced reinstall, checkout with autocrlf on and off, and upgrades via pack with a changed engine.
+- Exercise colliding slugs, unbound and linked memory, verified main ownership and linked checkout precedence. After a healthy control require exact §4 refusal status, JSON, remedy, rejected import, unchanged records and absent execution and diagnostic canaries for missing or malformed bootstrap, absent vendor, pin faults and corrupted cache. Substitute the stock Claude guard with and without the lock. Require independent Codex denial before command and close-out execution.
+- Prove old Codex setup refuses activation and upgrade. Exercise no-op reruns, valid and stale receipts for both shared files, owner edits, interrupted upgrade and recovery, preserving unrelated keys and events on deactivation, reactivation and kit-free strict drift. Independently change policy and runtime to invalidate resume and compact.
+- Require hosted quick, Linux and Windows jobs and CI gate. Run `node tests/ci-probe.mjs` under the existing pinned setup on each heavy job. Use distinct isolated homes for stock and committed hybrid profiles. Restore before hybrid launch. Assert discovery, complete policy and skills, startup, compact, canary refusal and existing untrusted and spill controls. Also observe missing-pin STOP and denial through the hybrid CLI.
+
+No database or product invariant lane applies.
 
 ## 8. Follow-ups / Out of Scope
 
