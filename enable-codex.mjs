@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import {parseArgs} from 'node:util';
 import {execFileSync} from 'node:child_process';
 import {
-  project,setup,inventory,skills,git,read,safe,list,hash,digest,verifyManifest,
+  project,setup,inventory,skills,git,read,safe,list,hash,digest,validate,verifyManifest,
   requireThat as check,planChange,printChanges,transaction,recover,skillCopies,pruneEmpty
 } from './codex/.codex/files.mjs';
 
@@ -19,7 +19,77 @@ const buf=value=>Buffer.from(JSON.stringify(value,null,2)+'\n');
 const json=bytes=>JSON.parse(bytes.toString());
 const roles=['planner','design-reviewer','reviewer','implementer','integrator','mechanic','fixer','project-map'];
 
-function base(root){
+const marker='// engineering-hybrid-v1';
+const bootstrap='.engineering/runtime.mjs';
+const adapters=['.claude/hooks/guard-bash.mjs','.claude/hooks/session-start.mjs'];
+const guard='.codex/guard.mjs', session='.codex/session.mjs';
+
+// The Codex-only distribution still works on stock projects. Even one remaining
+// marker (including in Codex itself) must prevent a silent downgrade on upgrade.
+async function hybridBootstrap(root){
+  const managed=[bootstrap,'.engineering/runtime.json','.engineering/runtime-lock.json'];
+  if(!managed.some(p=>fs.existsSync(safe(root,p))) &&
+     ![...adapters,guard,session].some(p=>read(root,p)?.includes(marker)))return null;
+  try{
+    const {pack,preflight}=await import('./hybrid/pack.mjs');
+    preflight(root);
+    const {load}=await import('./hybrid/runtime.mjs');
+    const release=pack(),expected={};
+    const trusted=digest(bootstrap,release.get(bootstrap));
+    validate(root,bootstrap,trusted);
+    for(const p of adapters){
+      const entry=digest(p,release.get(p));
+      validate(root,p,entry);
+      expected[path.basename(p)]=entry.sha256;
+    }
+    // Only the kit verifier runs at setup. The consumer may have independently
+    // upgraded the compatible lock and payload since this kit was released.
+    load(root,expected);
+    return trusted.sha256;
+  }catch{
+    check(false,'Hybrid verification failed. Check Git settings, review the bootstrap and adapters against the matching kit, then run doctor and repair before Codex setup');
+  }
+}
+
+// Specialize the two stock hooks before the normal inventory and transaction.
+// An upstream change to any insertion point requires review.
+function generateHybrid(desired,bootstrapHash){
+  const loader=`${marker}
+import {validate} from './files.mjs';
+async function verifiedRuntime(){
+  validate(root,'${bootstrap}',{binary:false,sha256:'${bootstrapHash}'});
+  return import('../${bootstrap}');
+}
+`;
+  function generate(file,edits){
+    let source=desired.get(file).toString().replaceAll('\r\n','\n');
+    for(const [before,after] of edits){
+      const parts=source.split(before);
+      check(parts.length===2,'Review hybrid integration with '+file);
+      source=parts.join(after);
+    }
+    desired.set(file,Buffer.from(loader+source));
+  }
+  generate(guard,[
+    ["const {realCtx,decide,strictGit}=await import('../.claude/hooks/guard-bash.mjs');",`const verifier=await verifiedRuntime();
+  const {guard}=verifier.load(root);
+  const {realCtx,decide,strictGit}=await import('data:text/javascript;base64,'+Buffer.from(guard).toString('base64'));`],
+    ['Engineering guard blocked the operation','Engineering guard denied the operation']
+  ]);
+  generate(session,[
+    ['function briefing(e){',`async function briefing(e){
+  const verifier=await verifiedRuntime();
+  const runtime=verifier.load(root);
+  verifier.checkMemory(root);`],
+    ['additionalContext=briefing(', 'additionalContext=await briefing('],
+    ['const digest=hash(policy);',`const policyHash=hash(policy);
+  const digest=hash(JSON.stringify([policyHash,runtime]));`],
+    ["CLAUDE.md SHA256 '+digest","CLAUDE.md SHA256 '+policyHash"],
+    ['Unverified session context or handoff','Unverified session context, handoff or hybrid runtime. Review the verifier and run doctor']
+  ]);
+}
+
+function base(root,hybrid){
   check(root!==fs.realpathSync.native(import.meta.dirname),'Cannot install on the source kit');
   const log=read(root,setup)?.toString();
   check(log && /^.*installer-run: \d{4}-\d\d-\d\dT\S+Z files-created=\d+ written-as-new=\d+ overwritten=\d+\s*$/m.test(log),'Record the actual base installer-run event first');
@@ -36,7 +106,7 @@ function base(root){
     const role=read(root,'.claude/agents/'+name+'.md')?.toString();
     check(role && role.includes('name: '+name)&&!/\{\{(?!PLACEHOLDER\}\})[A-Z][A-Z0-9_]*\}\}/.test(role),'Missing or unfilled role '+name);
   }
-  for(const [file,token] of [['.claude/hooks/guard-bash.mjs','export const strictGit'],['scripts/eng/drift-check.mjs','codex-integrity'],['scripts/eng/closeout-guard.mjs','--may-ready-or-merge']]){
+  for(const [file,token] of [[adapters[0],hybrid?marker:'export const strictGit'],['scripts/eng/drift-check.mjs','codex-integrity'],['scripts/eng/closeout-guard.mjs','--may-ready-or-merge']]){
     check(read(root,file)?.includes(token),'Merge the reviewed current interface into '+file+' before proceeding');
   }
   return log;
@@ -119,15 +189,17 @@ function requireCommitted(root,expected){
   check(!dirty.length,'Commit or remove these changes first (an existing installation is changed only from a clean tree): '+
     dirty.slice(0,10).join(', ')+(dirty.length>10?', and '+(dirty.length-10)+' more':''));
 }
-function main(){
+async function main(){
   const {values:args}=parseArgs({options});
   if(args.help){console.log(usage);return}
   if(!!args.apply===!!args['dry-run']||[args.upgrade,args.deactivate,args.recover].filter(Boolean).length>1||args.recover&&args.adopt)throw Error(usage);
   const root=project();
   if(args.recover)return recover(root,{dryRun:!args.apply});
-  const log=base(root);
+
   check(!fs.existsSync(path.join(git(root,'rev-parse','--absolute-git-dir'),'engineering-codex-journal')),
     'An earlier run was interrupted: inspect it with --recover --dry-run, then run --recover --apply before continuing');
+  const hybrid=await hybridBootstrap(root);
+  const log=base(root,hybrid);
   const history=log.split(/\r?\n/).filter(x=>x.startsWith('- codex-event: ')).map(x=>JSON.parse(x.slice(15)));
   const last=history.at(-1);
   const oldBytes=read(root,inventory),old=oldBytes&&json(oldBytes);
@@ -165,7 +237,8 @@ function main(){
       desired.set(p,read(kit,p));
     }
     for(const name of roles)check(desired.has('.codex/agents/'+name+'.toml'),'Kit missing '+name);
-    for(const p of [config,hooks,'.codex/runtime.md','.codex/watch.mjs','.codex/guard.mjs','.codex/session.mjs','.codex/skills.mjs'])check(desired.has(p),'Incomplete kit: '+p);
+    for(const p of [config,hooks,'.codex/runtime.md','.codex/watch.mjs',guard,session,'.codex/skills.mjs'])check(desired.has(p),'Incomplete kit: '+p);
+    if(hybrid)generateHybrid(desired,hybrid);
     const files={};
     for(const p of Object.keys(old?.files||{})){
       if(!desired.has(p)){
@@ -212,4 +285,4 @@ function main(){
     pruneEmpty(root,changes.filter(c=>!c.after).map(c=>c.p));
   }
 }
-try{main()}catch(e){console.error('Codex setup:',e.message);process.exitCode=e.conflict?1:2}
+try{await main()}catch(e){console.error('Codex setup:',e.message);process.exitCode=e.conflict?1:2}
