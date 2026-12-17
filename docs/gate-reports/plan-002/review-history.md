@@ -148,4 +148,4 @@ A third "default unchanged" contradiction was found and fixed: making `.gitignor
 
 ### Open
 
-- The owner question in §4.6 (recommendation (b)).
+- None. The owner answered the §4.6 question on 2026-12-16: "B" (plan §4.0 ruling 7).

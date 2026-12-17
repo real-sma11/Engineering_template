@@ -1,12 +1,12 @@
 # Plan 002: Install chosen parts of the kit, keep a project's existing rules documents in a folder the owner chooses, and add a part later
 
-**Status:** PROPOSED — awaiting the owner on the registries question (§4.6)
+**Status:** IN PROGRESS
 **Created:** 2026-12-15
 **Risk class:** Class A — changes the installer, the drift check and the session-start hook that every installed project runs, and how the rules documents (the kit's law) can be set up. No product code; the kit has no registry or invariant of its own.
 **Branch:** `install-components`, new off `main` at `51f1b22` (plan 001 merged as #2; the dashboard as #1, `5dc1280`)
 **Task ID prefix:** CMP
 **Total tasks:** 19 (CMP-001 … CMP-019)
-**Origin:** Owner request, 2026-12-15: "i want the ability in the template to install parts of the template, eg. i already have authority docs, so I don't need that process. or i already have authority docs and claude installed and i just need the codex component." Owner rulings, 2026-12-15 (verbatim): "1a; 2a; 3a with requirement to select directory where authority docs are hosted; 4a; 5a; 6a" (§4.0). Design review rounds 1 and 2, 2026-12-15 (§10); round 2 was the last.
+**Origin:** Owner request, 2026-12-15: "i want the ability in the template to install parts of the template, eg. i already have authority docs, so I don't need that process. or i already have authority docs and claude installed and i just need the codex component." Owner rulings, 2026-12-15 (verbatim): "1a; 2a; 3a with requirement to select directory where authority docs are hosted; 4a; 5a; 6a" (§4.0); 2026-12-16, on the registries question: "B" (§4.0 ruling 7, §4.6). Design review rounds 1 and 2, 2026-12-15 (§10); round 2 was the last.
 **Authority docs:** None (the kit has no authority set). Compatibility baseline, at `main` `51f1b22`: `install.mjs` (whole); `enable-codex.mjs` `base()` (22–45), `requireCommitted()` (109–121), `// after-write` seam (210); `codex/.codex/files.mjs` `digest()` (52–56); `root/scripts/eng/drift-check.mjs` settings reader (649–657), `codexTrace` (728), `codexIntegrity` `file()` (738–745), checks `authority-json` (811), `invariants` (830), `registry-signoff` (897), `placeholders` (950), `index-paths` (1227), `runChecks` (1257); `root/dot-claude/hooks/session-start.mjs` (34, 111); `root/CLAUDE.template.md` §§ Authority Stack, Registry Artifacts, File Routing, Project Map; `root/docs/INDEX.md`; `root/docs/implementation/README.md`; `AI_SETUP_GUIDE.md` phases 0–9 and "Adapting the kit"; `authority_interview/FILLING_PROTOCOL.md` §0a, §7, §8; `CODEX_SETUP.md`; `tests/` (README, `run.mjs`, `cases.json`, `helpers.mjs`, `install.test.mjs`, `fixtures/create-manifest.mjs`, `fixtures/base-install/`); `.github/workflows/ci.yml`.
 
 ---
@@ -63,7 +63,7 @@ Hard dependencies: Claude Code kit → Rules documents (`CLAUDE.template.md:47-6
 
 ### 4.0 Rulings and decisions
 
-**Owner rulings, 2026-12-15:**
+**Owner rulings, 2026-12-15 (1–6) and 2026-12-16 (7):**
 
 1. **Four parts are shown:** "Rules documents", "Claude Code kit" (plans, records and checks are inside it), "Live dashboard", "Codex". Memory stays a yes/no setup question.
 2. **The dashboard can be left out;** it is installed by default.
@@ -71,6 +71,7 @@ Hard dependencies: Claude Code kit → Rules documents (`CLAUDE.template.md:47-6
 4. **One approval message** listing each kept document and its role is the sign-off.
 5. **No machine-checkable rules list:** the kit adds an empty one in the chosen folder, shown in the approval message.
 6. **Codex on a Claude setup this kit did not install:** first add the kit's Claude Code kit, merged with the owner's instructions, then Codex.
+7. **The other lists the kit's rules rely on** (error codes, limits, configurable-variable sources, and the rules-list schema page): the kit adds each one the owner does not have, empty, with a fixed name, in the chosen folder, named in the approval message. Every kit rule stays on.
 
 **Orchestrator decisions:**
 
@@ -204,15 +205,15 @@ A later run in a project with a recorded kept folder reuses that folder without 
 
 **Missing or invalid map:** exit 2. The message names the first problem and, when the map is absent, says to write it first (guide phase 3).
 
-**The approval message (ruling 4, D2, D3)** is sent by the setup AI in plain words. It lists each document in `order` with its role; each file the kit adds (§4.6) with its fixed name; under §4.6 (a), the kit rules that are switched off; that the folder must stay inside the project; and that from now on the AI may not change any file in the folder, the map included, without the owner's ruling. The owner's reply, word for word, and the digests become the first `approvals` entry, and a setup-log Decisions line records it. That is the sign-off.
+**The approval message (ruling 4, D2, D3)** is sent by the setup AI in plain words. It lists each document in `order` with its role; each file the kit adds (§4.6) with its fixed name; that the folder must stay inside the project; and that from now on the AI may not change any file in the folder, the map included, without the owner's ruling. The owner's reply, word for word, and the digests become the first `approvals` entry, and a setup-log Decisions line records it. That is the sign-off.
 
 ### 4.5 The rewrite (D4)
 
 In keep mode, every chosen `.md`/`.json`/`.yml` file is rewritten before comparison and writing; `.mjs` files never are (they read the setting, §4.7). The table in `components.json` is applied in this order:
 
 1. **Blocks.** The Authority Stack list (`CLAUDE.template.md:49-56`) and INDEX's level and registry tables (`root/docs/INDEX.md:16-31`) are regenerated from the map's `order`: each document with its role, as a project-relative path; `other` documents included, absent roles dropped.
-2. **Absent-role lines.** For each kit sentence or table row that names a role nobody has, the table gives a whole replacement line, or deletion. This covers §4.6 (a) and absent `architecture`, `build_sequence` or `glossary`, including `INDEX.md:32` and `implementation/README.md:37,58,61`. No "not kept" text is put inside backticks or a path.
-3. **Paths, longest first.** Each kit path becomes `<folder>/<path of the document with that role>`; `implementation/README.md`'s bare `registries/…` and `build_sequence.md` forms become the full project path. Then the wildcard and folder forms: `docs/authority/registries/*.json` → `<folder>/registries/*.json` under §4.6 (b), the absent-role line under (a); `docs/authority/registries/` → `<folder>/registries/`; `docs/authority/<file>.md` → `<folder>/<file>`; bare `docs/authority/` → `<folder>/`.
+2. **Absent-role lines.** For each kit sentence or table row that names a role nobody has, the table gives a whole replacement line, or deletion. This covers absent `architecture`, `build_sequence` or `glossary`, including `INDEX.md:32` and `implementation/README.md:37,58,61`. No "not kept" text is put inside backticks or a path.
+3. **Paths, longest first.** Each kit path becomes `<folder>/<path of the document with that role>`; `implementation/README.md`'s bare `registries/…` and `build_sequence.md` forms become the full project path. Then the wildcard and folder forms: `docs/authority/registries/*.json` → `<folder>/registries/*.json`; `docs/authority/registries/` → `<folder>/registries/`; `docs/authority/<file>.md` → `<folder>/<file>`; bare `docs/authority/` → `<folder>/`.
 
 **Locating text (R2-M7).** Blocks and absent-role lines are located by exact text stored in `components.json`; no marker is added to `root/`. Each entry must match exactly once in the current `root/` sources.
 
@@ -230,16 +231,19 @@ In keep mode, every chosen `.md`/`.json`/`.yml` file is rewritten before compari
 
 `CLAUDE.template.md:72-110` makes error codes, bounds and configurable-variable sources registry law, and the `invariants` skill points to `invariant_registry.md` for the entry shape (`invariants/SKILL.md:22`). With kept documents these registries usually do not exist.
 
-Ruling 5 already adds `<folder>/invariant_registry.json`: empty, `status: signed_off`, approved through the map. The rest is [NEEDS CLARIFICATION: the kit rules that rely on the error-code list, the list of limits, the list of configurable-variable sources and the rules-list page: (a) the approval message names these rules as switched off for this project, the installer leaves them out of `CLAUDE.md` and the skills, and the setup only checks that none is left; (b) widen ruling 5: the kit also adds these, empty, in your chosen folder (`registries/error_codes.json`, `registries/bounds.json`, `registries/variable_registry_sources.json`, `invariant_registry.md`), each named in the approval message, so every kit rule keeps working. Recommendation (orchestrator): (b). The rules stay on and later entries have a home, at the cost of four small files in your folder.]
+So the kit adds every one of them the owner does not have (rulings 5 and 7). The names are fixed (D8) and stored in `keepAuthority.adds`:
 
-Both answers are designed, and the answer changes only data (`keepAuthority.adds`); the names are fixed (D8):
+| Role | Fixed name under the folder |
+|---|---|
+| `invariant_registry` | `invariant_registry.json` |
+| `error_codes` | `registries/error_codes.json` |
+| `bounds` | `registries/bounds.json` |
+| `variable_sources` | `registries/variable_registry_sources.json` |
+| `invariant_schema` | `invariant_registry.md` |
 
-| | `keepAuthority.adds` (fixed names under the folder) | Absent-role lines used | Phase 5 check |
-|---|---|---|---|
-| (a) | `invariant_registry` → `invariant_registry.json` | `error_codes`, `bounds`, `variable_sources`, `invariant_schema` (the `invariants` skill's shape pointer becomes "the field list in `CLAUDE.md`, Registry Artifacts", `CLAUDE.template.md:98-100`) | `rg -n "error_codes\|bounds\.json\|variable_registry_sources\|invariant_registry\.md" CLAUDE.md .claude docs --glob '!<folder>/**'` finds nothing; every backticked project path starting with `<folder>/` exists |
-| (b) | the above, plus `error_codes` → `registries/error_codes.json`, `bounds` → `registries/bounds.json`, `variable_sources` → `registries/variable_registry_sources.json`, `invariant_schema` → `invariant_registry.md` | none for these roles | the added files pass `registry-signoff` and are hashed in the first approval |
+No absent-role line is needed for these roles. Setup phase 5 checks that the added files pass `registry-signoff` and are hashed in the first approval.
 
-Each kit-added file comes from `keep_authority/` (empty, signed-off registries, and a token-free copy of the schema page), is placed at its fixed name, and is hashed into the approval (§4.4). A role the owner already has (with the kit's shape) is not added. One parameterised case runs both rows from this table.
+Each kit-added file comes from `keep_authority/` (empty, signed-off registries, and a token-free copy of the schema page), is placed at its fixed name, and is hashed into the approval (§4.4). A role the owner already has (with the kit's shape) is not added. One case installs with none of the five roles mapped and expects all five files; a second maps one of them to an owner file with the kit's shape and expects the other four only.
 
 ### 4.7 Checks, hook and the shared path rule
 
@@ -294,7 +298,7 @@ Path (i), "I already have rules documents":
 | 2 | steps 1–10; ask the owner for the folder; step 11 only the survey's documents inventory for that folder (`EXISTING_PROJECT_SURVEY.md` §8), to propose roles and order | code survey §1–§7, §9 |
 | 3 | only G-01, P-01, P-02, C-01, C-07, T-01–T-03, L-05, O-06, O-07 as "what I found" confirmations; draft the map; print kit-added files with `--show` and record their digests | the twelve-stage interview |
 | 4 | the approval message (§4.4); the reply recorded in the map and the setup log | shells, read-back, signing, conformance gaps |
-| 5 | step 2 runs `install.mjs --keep-authority <folder>` once (no `--force`); then as today. The `CLAUDE.md` setup blocks are filled from the kept documents with a `Source:` line per block, and a decision brief goes to the owner where they are silent. Then the §4.6 phase 5 check for the owner's answer | the `docs/authority/*.new` rule |
+| 5 | step 2 runs `install.mjs --keep-authority <folder>` once (no `--force`); then as today. The `CLAUDE.md` setup blocks are filled from the kept documents with a `Source:` line per block, and a decision brief goes to the owner where they are silent. Then the §4.6 phase 5 check | the `docs/authority/*.new` rule |
 | 6 | as today | — |
 | 7 | step 3 also adds the folder by path (`git add -- <folder>`) | — |
 | 8 | step 6's verifier scope reads: the kept documents' digests equal the newest approval; the map equals the approved message; no kept file changed | "authority documents equal the approved read-backs" |
@@ -384,9 +388,7 @@ The kit has no invariant or replay lane.
 
 ## 8. Follow-ups / Out of Scope
 
-The owner's answer to §4.6 is the one open decision. It changes only `keepAuthority.adds`, the absent-role lines used and the phase 5 check. Until it is given, the plan stays PROPOSED. If it is still open at merge, it goes to `docs/follow_ups.md` in the same pull request.
-
-Nothing else is deferred.
+Nothing is deferred.
 
 ## 9. Authority Note
 
