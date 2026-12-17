@@ -88,12 +88,21 @@ export function preflight(root){
   });
   const targets=new Set(pack().keys());
   const paths=[...new Set([...tracked,...targets])];
-  const attrs=git(['check-attr','-z','--stdin','filter','ident','working-tree-encoding'],paths.join('\0')+'\0').split('\0');
-  if(attrs.length!==9*paths.length+1)throw Error('Incomplete Git attribute check');
+  const attrs=git(['check-attr','-z','--stdin','filter','ident'],paths.join('\0')+'\0').split('\0');
+  if(attrs.length!==6*paths.length+1)throw Error('Incomplete Git attribute check');
   for(let i=0;i<attrs.length-1;i+=3){
     const [file,key,value]=attrs.slice(i,i+3);
     if((key==='filter'||targets.has(file)) && !['unset','unspecified'].includes(value))
       throw Error('Unsupported Git attribute: '+key);
+  }
+  // --all omits absent attributes but includes the literal encoding "unspecified".
+  // A disabled encoding and the literal "unset" still look alike. Refuse both
+  // without asking Git to run a content conversion.
+  const outputAttrs=git(['check-attr','-z','--all','--',...targets]).split('\0');
+  if(outputAttrs.length%3!==1)throw Error('Incomplete Git attribute check');
+  for(let i=1;i<outputAttrs.length;i+=3){
+    if(outputAttrs[i]==='working-tree-encoding')
+      throw Error('Unsupported Git attribute: working-tree-encoding');
   }
 }
 

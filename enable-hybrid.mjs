@@ -22,6 +22,12 @@ function parse(raw,label){
   try{return JSON.parse(raw)}
   catch{check(false,'Invalid '+label)}
 }
+function validBranch(root,branch){
+  if(branch.startsWith('-') || branch!==branch.trim() || /[\r\n\u2028\u2029]/u.test(branch))return false;
+  // Match the installed guard, including rejection of shorthand such as @{-1}.
+  try{return git(root,'check-ref-format','--branch',branch)===branch}
+  catch{return false}
+}
 function inspect(root,files){
   preflight(root);
   const journal=path.join(git(root,'rev-parse','--absolute-git-dir'),'engineering-codex-journal');
@@ -58,8 +64,7 @@ function inspect(root,files){
     check(typeof value==='string' && value.trim() && !value.includes('{{'),'Fill '+key+' in '+settings);
   }
   const branch=config.env.ENG_DEFAULT_BRANCH;
-  check(!/[\r\n\u2028\u2029]/u.test(branch),'Invalid settings branch');
-  git(root,'check-ref-format','refs/heads/'+branch);
+  check(validBranch(root,branch),'Invalid settings branch');
   for(const [event,file] of [['SessionStart',session],['PreToolUse',guard]]){
     const command={type:'command',command:'node',args:['${CLAUDE_PROJECT_DIR}/'+file]};
     const registration={hooks:[command]};
