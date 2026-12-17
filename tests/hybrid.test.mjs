@@ -91,7 +91,7 @@ function healthy(ctx){
 }
 function copyKit(ctx,installer=false){
   const dir=path.join(ctx.tmp,'kit copy');
-  for(const p of ['hybrid','root/dot-claude/hooks',...(installer?['enable-hybrid.mjs','codex/.codex']:[])]){
+  for(const p of ['hybrid','root/dot-claude/hooks',...(installer?['enable-hybrid.mjs','enable-codex.mjs','codex']:[])]){
     fs.cpSync(path.join(kit,p),path.join(dir,p),{recursive:true});
   }
   return dir;
@@ -103,6 +103,41 @@ function aliasParent(tmp){
   fs.mkdirSync(real);
   fs.symlinkSync(real,alias,'junction');
   return alias;
+}
+function redirectHybrid(dir,other){
+  const hybrid=path.join(dir,'hybrid');
+  const version=read(other,'hybrid/version.txt').trim();
+  write(other,'hybrid/version.txt',version.replace(/\d+$/,n=>String(Number(n)+1))+'\n');
+  fs.renameSync(hybrid,hybrid+'.original');
+  fs.symlinkSync(path.join(other,'hybrid'),hybrid,'junction');
+}
+function rejectForeignKit(ctx,installer,reason){
+  const tmp=path.join(ctx.tmp,'installer');
+  fs.mkdirSync(tmp);
+  const dir=copyKit({tmp:aliasParent(tmp)},true), other=copyKit(ctx);
+  const script=path.join(dir,installer), marker=path.join(ctx.tmp,'module ran');
+  inert(ctx,()=>cli(ctx,'--preserve-symlinks-main','--preserve-symlinks',script,'--dry-run'));
+  const modules=['hybrid/pack.mjs','hybrid/runtime.mjs'];
+  for(const root of [dir,other])for(const p of modules){
+    fs.appendFileSync(path.join(root,p),'\nfs.appendFileSync('+JSON.stringify(marker)+','+JSON.stringify(p)+');\n');
+  }
+  const refuse=()=>inert(ctx,()=>{
+    const result=cli(ctx,script,'--apply');
+    if(fs.existsSync(marker))assert.fail('Unexpected installer imports: '+fs.readFileSync(marker,'utf8'));
+    return result;
+  },reason);
+  const hybrid=path.join(dir,'hybrid');
+  redirectHybrid(dir,other);
+  refuse();
+  fs.unlinkSync(hybrid);
+  fs.renameSync(hybrid+'.original',hybrid);
+  // Both modules must pass inspection before either is imported.
+  for(const p of modules){
+    const file=path.join(dir,p);
+    fs.linkSync(file,file+'.link');
+    refuse();
+    fs.unlinkSync(file+'.link');
+  }
 }
 
 test('stock setup retains local hooks and refuses a recorded rerun',t=>{
@@ -162,6 +197,14 @@ test('pack emits canonical reviewed bytes and rejects missing or repeated guard 
   ok(runPack());
   assert.deepEqual(snapshot(stage+' alias'),before);
   inert(ctx,()=>cli(ctx,'--preserve-symlinks-main','--preserve-symlinks',path.join(alias,'enable-hybrid.mjs'),'--dry-run'));
+  redirectHybrid(alias,copyKit({tmp:path.join(ctx.tmp,'second')}));
+  const output=stage+' redirected';
+  const result=cli(ctx,path.join(alias,'hybrid/pack.mjs'),'--out',output);
+  if(exists(output,lock))assert.fail('Packed foreign release '+JSON.parse(read(output,lock)).version);
+  rejected(result,/unsafe release input/i);
+  assert.ok(!fs.existsSync(output));
+  fs.unlinkSync(path.join(alias,'hybrid'));
+  fs.renameSync(path.join(alias,'hybrid.original'),path.join(alias,'hybrid'));
   const hooks=path.join(alias,'root/dot-claude/hooks'), moved=path.join(ctx.tmp,'moved');
   fs.renameSync(hooks,moved);
   fs.symlinkSync(moved,hooks,'junction');
@@ -175,6 +218,7 @@ test('pack emits canonical reviewed bytes and rejects missing or repeated guard 
 
 test('preview predicts the five published files and leaves project index and home untouched',t=>{
   const ctx=project(t), {r}=ctx;
+  rejectForeignKit(ctx,'enable-hybrid.mjs',/link.*hybrid/i);
   write(r,guard,lf(read(r,guard)).replace('{{DEFAULT_BRANCH}}','trunk').replaceAll('\n','\r\n'));
   commit(r,[guard],'Fill branch comment');
   const before=snapshot(r), preview=inert(ctx,()=>activate(ctx,'--dry-run')).replaceAll('\\','/');
@@ -328,6 +372,7 @@ test('Git preflight blocks conversion filters and context overrides before inspe
 
   const hybrid=release(t);
   commit(hybrid.r,targets,'Reviewed hybrid');
+  rejectForeignKit(hybrid,'enable-codex.mjs',/Hybrid verification failed/i);
   const codex=()=>cli(hybrid,path.join(kit,'enable-codex.mjs'),'--dry-run');
   inert(hybrid,codex);
   checkDrivers(hybrid.r,()=>inert(hybrid,codex,/Hybrid verification failed/i));
