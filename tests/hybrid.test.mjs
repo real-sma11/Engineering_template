@@ -176,6 +176,20 @@ test('preview predicts the five published files and leaves project index and hom
 test('activation requires reviewed policy event settings registrations and pristine hooks',t=>{
   const ctx=project(t), {r}=ctx;
   inert(ctx,()=>activate(ctx,'--dry-run'));
+  const originalSettings=raw(r,settings), config=JSON.parse(originalSettings);
+  git(r,'switch','-qc','review-fixture');
+  assert.equal(git(r,'check-ref-format','--branch','@{-1}'),config.env.ENG_DEFAULT_BRANCH);
+  for(const branch of ['-invalid','HEAD','@{-1}']){
+    config.env.ENG_DEFAULT_BRANCH=branch;
+    write(r,settings,JSON.stringify(config));
+    commit(r,[settings],'Invalid settings branch '+branch);
+    for(const flag of ['--dry-run','--apply']){
+      inert(ctx,()=>activate(ctx,flag),/Invalid settings branch/);
+    }
+  }
+  write(r,settings,originalSettings);
+  commit(r,[settings],'Restore settings branch');
+  inert(ctx,()=>activate(ctx,'--dry-run'));
   write(r,'dirty','local');
   refuse(ctx,/clean|dirty|untracked|changes/i);
   remove(r,'dirty');
@@ -237,6 +251,14 @@ test('Git preflight blocks conversion filters and context overrides before inspe
   refuse(ctx,/submodule|recurs/i);
   git(r,'config','--unset','submodule.recurse');
   const attrs='.git/info/attributes';
+  for(const value of ['unspecified','unset']){
+    write(r,attrs,vendor+' working-tree-encoding='+value+'\n');
+    for(const flag of ['--dry-run','--apply']){
+      inert(ctx,()=>activate(ctx,flag),/Unsupported Git attribute: working-tree-encoding/);
+    }
+  }
+  write(r,attrs,vendor+' !working-tree-encoding\n');
+  inert(ctx,()=>activate(ctx,'--dry-run'));
   function checkDrivers(projectRoot,expectRefusal){
     for(const driver of ['unset','unspecified']){
       const key='filter.'+driver+'.clean';
