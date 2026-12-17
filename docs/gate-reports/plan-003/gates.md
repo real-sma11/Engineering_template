@@ -88,3 +88,24 @@ These checks do not establish live host isolation, model behavior, worker permis
 The two regression cases in `5c370cd` failed on missing refusals while five-file activation passed. At `f134ec3`, all three focused tests passed without skips. A second scripted Windows run on the corrected sources captured seven local requests. Startup from the root and a subdirectory, the first turn after manual compaction, restart with resume, and clear delivered the full normalized policy and both skills. Fork again produced STOP. These are delivery observations, with no inference or live trust. The fixture's normalized policy SHA-256 was `320b37d064537da404769d323ed9385c425312ac929964dac86d0001d64ae4a3`.
 
 For reproduction, use the pinned CLI's stdio app-server with the loopback fixture in `tests/probe.mjs`. Retain the synthetic thread only inside its disposable home. Use read-only sandboxing and untrusted approvals. Send `thread/start`, `turn/start`, `thread/compact/start`, then another turn. Start a second thread in the docs subdirectory. Restart the app-server, resume the first thread, fork it, then start with `sessionStartSource=clear`. Inspect the full request after each transition, including STOP even if old briefing text remains. Remove disposable homes after exit.
+
+## First hosted dispatch · 17 December 2026
+
+Attempt 1 at `f134ec3` matched [draft event 50128755243](https://github.com/real-sma11/Engineering_template/actions/runs/50128755243). Quick passed. Linux ran 61 cases with zero skips or leftovers, verified two package pins and passed the stock and hybrid CLI probes. [Windows job 154570136733](https://github.com/real-sma11/Engineering_template/actions/runs/50128775075/job/154570136733) passed the first 40 cases then failed eight hybrid cases on Node 24.24.0 and Git 2.56.1.windows.2. The aggregate failed. The watcher could not display raw failing job logs because GitHub CLI suppressed terminal escapes. The parent inspected filtered output from `gh run view --job … --log` and the job list.
+
+The same Windows checkout passed 21/21 with a long temporary directory. Using the 8.3 spelling of a disposable test root for TEMP, TMP and TMPDIR reproduced `Unsafe release input version.txt` and `Unsafe bootstrap path`. The filesystem expanded the alias while the module filename retained it. This broke packing, doctor and recovery for otherwise valid installations. The new tests use a parent alias and preserved module paths so runners without short names exercise the same distinction. They also require rejection of redirected kit sources and linked runtime files.
+
+## Corrected Windows and Linux dispatch · 17 December 2026
+
+The alias tests in `13f8f58` failed on the original code even with long temporary paths. The fix in `2f626803c96f5a75b212f6dcd38fae2488884242` compares native identities and separately checks the entry path. A Windows 8.3 test home passed both pinned CLI profiles, including three denials per profile and missing-pin STOP and denial in hybrid. Both disposable homes were removed after retries. The seven-request app-server observation repeated with the same results, including the fork STOP. The parent discarded an in-flight manifest run that picked up the red tests during editing.
+
+The watcher verified [full dispatch 50131154712](https://github.com/real-sma11/Engineering_template/actions/runs/50131154712), attempt 1, workflow 455890623, draft #3 registration [50131140296](https://github.com/real-sma11/Engineering_template/actions/runs/50131140296) and the exact commit above. The parent read the four job results and logs.
+
+| Job | Result |
+|---|---|
+| quick | All three plan lints had zero failures or warnings. Guard passed 663/663. |
+| linux | 61 passed in 63 seconds, zero skipped, zero temporary folders left. |
+| windows | 61 passed in 161 seconds, zero skipped, zero temporary folders left. |
+| CI gate | PASS with all three dependencies successful. |
+
+Both heavy jobs verified two package integrity pins for Codex CLI 0.177.4. In each profile they observed three shell denials and passed three automatic compactions, untrusted and spill controls. Each hybrid run also observed missing-pin STOP and denial. These results satisfy HYB-008. Each later head requires its own review and dispatch.

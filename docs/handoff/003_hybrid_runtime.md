@@ -2,7 +2,7 @@
 
 ## State
 
-[Draft #3](https://github.com/real-sma11/Engineering_template/pull/3) targets main at `51f1b22`. Nothing has merged or deployed. The transfer imported 20 commits through `9a93de4`. Branch `plan/003_hybrid_runtime` lives at `D:\GitHub\engineering-template-hybrid` on the Windows development host. Preserve the separate `install-components` worktree and main checkout. The first review found two preflight defects. Regression tests are in `5c370cd` and fixes in `f134ec3`. See [gate evidence](../gate-reports/plan-003/gates.md) and [review history](../gate-reports/plan-003/review-history.md).
+[Draft #3](https://github.com/real-sma11/Engineering_template/pull/3) targets main at `51f1b22`. Nothing has merged or deployed. The transfer imported 20 commits through `9a93de4`. Branch `plan/003_hybrid_runtime` lives at `D:\GitHub\engineering-template-hybrid` on the Windows development host. Preserve the separate `install-components` worktree and main checkout. The first review found two preflight defects. Regression tests are in `5c370cd` and fixes in `f134ec3`. Windows CI then exposed a short-path problem. Tests `13f8f58` and fix `2f62680` passed [full dispatch 50131154712](https://github.com/real-sma11/Engineering_template/actions/runs/50131154712). See [gate evidence](../gate-reports/plan-003/gates.md) and [review history](../gate-reports/plan-003/review-history.md).
 
 ## First steps
 

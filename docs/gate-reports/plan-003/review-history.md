@@ -32,3 +32,11 @@ The independent Astra high reviewer found that `hybrid/pack.mjs` accepted `worki
 ### HYB-005 disposition
 
 The new checks in `5c370cd` reproduced both missing refusals on `5736e84`. The integrator fixed them in `f134ec3`. Git's all-attributes view omits absent encoding but reports the two literal names. Refuse any reported output encoding before status or conversion, including an explicitly disabled one whose value is ambiguous. Clearing the attribute with `!working-tree-encoding` remains supported. The installer now checks exact branch spelling using the same Git branch validation as the installed guard. This rejects `HEAD`, a leading dash and previous-branch shorthand. Both preview and apply check for unchanged project, index and cache on refusal. The parent reran both hybrid files with all 21 tests passing.
+
+### Independent fix-check at f134ec3
+
+PASS. In an isolated clone a different GPT-6.3 Astra reviewer at high effort substituted the prior production blobs from `5736e84` under the new tests. Both refusal assertions failed while the five-path control passed. Restoring the reviewed bytes gave three passes and zero skips. Another 35 calls checked encoding values and resets on all five paths. The reviewer found no residual changes or temporary projects.
+
+### Windows path correction
+
+Hosted Windows rejected valid paths. In an independent local reproduction the same directory worked by its long name and failed by its 8.3 name. Regression commit `13f8f58` added a parent alias, a redirected source directory and a linked bootstrap to existing cases. `2f62680` uses a canonical kit root and checks the native identity of each entry against its expected path. All three short-path cases and the adapter parity case passed. Hosted Linux and Windows both passed the manifest and CLI probes. See [dispatch evidence](gates.md).
