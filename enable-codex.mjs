@@ -31,6 +31,9 @@ async function hybridBootstrap(root){
   if(!managed.some(p=>fs.existsSync(safe(root,p))) &&
      ![...adapters,guard,session].some(p=>read(root,p)?.includes(marker)))return null;
   try{
+    // Validate both paths before Node can follow a link and run either module.
+    const source=fs.realpathSync.native(import.meta.dirname);
+    for(const p of ['hybrid/pack.mjs','hybrid/runtime.mjs'])check(read(source,p),'Missing kit module '+p);
     const {pack,preflight}=await import('./hybrid/pack.mjs');
     preflight(root);
     const {load}=await import('./hybrid/runtime.mjs');

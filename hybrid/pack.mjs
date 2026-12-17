@@ -10,12 +10,15 @@ const json=value=>Buffer.from(JSON.stringify(value)+'\n');
 // Node may retain a Windows short name in import.meta.dirname. Resolve the
 // kit root only, so redirects in hybrid/ or root/ still fail the input check.
 const kit=fs.realpathSync.native(path.resolve(import.meta.dirname,'..'));
-function source(rel){
+function input(rel){
   const file=path.join(kit,'hybrid',rel);
   const stat=fs.lstatSync(file);
   if(!stat.isFile() || stat.nlink!==1 || fs.realpathSync.native(file)!==file)
     throw Error('Unsafe release input '+rel);
-  const bytes=fs.readFileSync(file);
+  return file;
+}
+function source(rel){
+  const bytes=fs.readFileSync(input(rel));
   if(!isUtf8(bytes))throw Error('Invalid UTF-8 in '+rel);
   return bytes.toString().replaceAll('\r\n','\n');
 }
@@ -115,6 +118,12 @@ if(direct){
   try{
     const [flag,out,...extra]=process.argv.slice(2);
     if(flag!=='--out'||!out||extra.length)throw Error('Usage: node hybrid/pack.mjs --out <new-directory>');
+    // Node normally follows links before setting import.meta.filename. Bind
+    // the module to the kit the operator named, allowing aliases above it.
+    const entry=path.resolve(process.argv[1]), root=path.dirname(path.dirname(entry));
+    if(fs.realpathSync.native(root)!==kit || path.relative(root,entry)!==path.join('hybrid','pack.mjs') ||
+       !fs.lstatSync(path.dirname(entry)).isDirectory() || input('pack.mjs')!==fs.realpathSync.native(import.meta.filename))
+      throw Error('Unsafe release input hybrid/pack.mjs');
     const files=pack();
     fs.mkdirSync(out);
     for(const [rel,bytes] of files){

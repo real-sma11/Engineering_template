@@ -7,9 +7,8 @@ import {isUtf8} from 'node:buffer';
 import {isDeepStrictEqual} from 'node:util';
 import {spawnSync} from 'node:child_process';
 import {safe,read,hash,setup,inventory,git,requireThat as check} from './codex/.codex/files.mjs';
-import {pack,preflight} from './hybrid/pack.mjs';
-import {seed,load} from './hybrid/runtime.mjs';
 
+const kit=fs.realpathSync.native(import.meta.dirname);
 const guard='.claude/hooks/guard-bash.mjs', session='.claude/hooks/session-start.mjs';
 const lock='.engineering/runtime-lock.json', payload='.engineering/runtime.json';
 const settings='.claude/settings.json';
@@ -29,7 +28,6 @@ function validBranch(root,branch){
   catch{return false}
 }
 function inspect(root,files){
-  preflight(root);
   const journal=path.join(git(root,'rev-parse','--absolute-git-dir'),'engineering-codex-journal');
   check(!stat(journal),'Resolve the Codex recovery journal first');
   check(!stat(safe(root,inventory)),'Deactivate Codex before enabling hybrid');
@@ -80,7 +78,7 @@ function inspect(root,files){
       continue;
     }
     const bytes=read(root,rel),current=text(bytes,rel);
-    const stock=text(read(import.meta.dirname,'root/dot-claude/hooks/'+path.basename(rel)),rel);
+    const stock=text(read(kit,'root/dot-claude/hooks/'+path.basename(rel)),rel);
     const filled=stock.replace('// An unfilled {{DEFAULT_BRANCH}}',()=> '// An unfilled '+branch);
     check(current===stock || rel===guard && current===filled,'Customized hook: '+rel);
     originals.set(rel,bytes);
@@ -105,23 +103,31 @@ function publish(root,files,originals){
     // after-write
   }
   for(const [rel,bytes] of files)check(read(root,rel)?.equals(bytes),'Unexpected change to '+rel);
-  load(root,Object.fromEntries([guard,session].map(rel=>[path.basename(rel),hash(files.get(rel))])));
 }
 
-function main(){
+async function main(){
   const [flag,...rest]=process.argv.slice(2);
   check(!rest.length && ['--apply','--dry-run'].includes(flag),'Usage: node enable-hybrid.mjs (--dry-run | --apply)');
   const root=fs.realpathSync.native(process.cwd());
-  check(root!==fs.realpathSync.native(import.meta.dirname),'Cannot install on the source kit');
-  const files=pack(),originals=inspect(root,files);
+  check(root!==kit,'Cannot install on the source kit');
+  // Validate both paths before Node can follow a link and run either module.
+  for(const p of ['hybrid/pack.mjs','hybrid/runtime.mjs'])check(read(kit,p),'Missing kit module '+p);
+  const {pack,preflight}=await import('./hybrid/pack.mjs');
+  const {seed,load}=await import('./hybrid/runtime.mjs');
+  const files=pack();
+  preflight(root);
+  const originals=inspect(root,files);
   const dryRun=flag==='--dry-run';
   seed(root,files.get(lock),files.get(payload),dryRun);
-  if(!dryRun)publish(root,files,originals);
+  if(!dryRun){
+    publish(root,files,originals);
+    load(root,Object.fromEntries([guard,session].map(rel=>[path.basename(rel),hash(files.get(rel))])));
+  }
   console.log(dryRun?'Preview only':'Review and commit the hybrid release');
   for(const [rel,bytes] of files)console.log(hash(bytes),rel);
 }
 
-try{main()}
+try{await main()}
 catch(error){
   console.error('Hybrid setup stopped.',error.conflict || !error.code && !error.cmd ? error.message : 'Check Git and filesystem access.');
   console.error('Keep clients closed. Preserve interrupted changes and retry in a fresh reviewed worktree.');
