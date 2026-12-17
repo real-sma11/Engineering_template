@@ -52,5 +52,30 @@
     "malformed lifecycle and unmanaged runtime edits fail drift",
     "a stale ready observation cannot pass without a distinct prior draft on that same PR",
     "an unverified writer or missing heartbeat requires inspection before replacing a worker"
+  ],
+  "hybrid.test.mjs": [
+    "stock setup retains local hooks and refuses a recorded rerun",
+    "force cannot replace even an isolated hybrid trace",
+    "pack emits canonical reviewed bytes and rejects missing or repeated guard entries",
+    "preview predicts the five published files and leaves project index and home untouched",
+    "activation requires reviewed policy event settings registrations and pristine hooks",
+    "Git preflight blocks conversion filters and context overrides before inspecting content",
+    "interrupted publication leaves no lock until all four other files are present",
+    "doctor identifies damaged release inputs and restore never trusts a corrupt vendor",
+    "tampered cache is neither accepted nor overwritten even for terminal CRLF",
+    "cache and project links are rejected even when they resolve to the correct bytes",
+    "kit free clones restore the same pinned bytes with autocrlf on and off",
+    "a staged engine upgrade and rollback preserve both immutable releases and the other project"
+  ],
+  "hybrid-host.test.mjs": [
+    "stock hooks and Codex activation still work without a shared runtime",
+    "Codex refuses partial hybrid traces before activation and upgrade",
+    "Claude adapters replay stock guard decisions and bind startup to their own checkout",
+    "Claude memory needs explicit ownership even with colliding slugs and linked checkouts",
+    "both hosts reject damaged releases before executing cached code or recording sessions",
+    "Codex verifies the pin independently before commands and close-out after a partial rollback",
+    "Codex binds resume and compact to both verified content and the real policy",
+    "Codex inventories both generated hooks and recovers an interrupted hybrid upgrade",
+    "hybrid receipts preserve owner keys and events across removal and kit-free reactivation checks"
   ]
 }
