@@ -38,6 +38,10 @@ CI and memory bindings. [Codex](CODEX_SETUP.md) remains optional. No global host
 
 Preview without writes. Check all five paths and hashes. Resolve refusals before continuing. Check for ignored
 outputs, existing runtime files, Git environment overrides, hidden changes, submodules or transforming attributes.
+Confirm Git tracks the CI workflow, `.gitignore` and all four tools in `scripts/eng/`. Resolve each installer
+`.new` file, including ignored sidecars. Review leftover Codex hook markers as a partial installation.
+If a Git filter driver is named `unset` or `unspecified`, Git can report the same name for a disabled or absent
+attribute. Resolve the ambiguous driver configuration before activation.
 Never bypass a refusal with force. Older base installers can overwrite adapters with `--force`. The current
 `install.mjs` refuses hybrid traces even with that option.
 

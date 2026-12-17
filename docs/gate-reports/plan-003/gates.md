@@ -42,6 +42,18 @@ On 17 December 2026, the kit workflow at `e25c12a` and operating instructions at
 | Hybrid | `node --test tests/hybrid.test.mjs tests/hybrid-host.test.mjs` | 21 passed |
 | Legacy output | `git diff --exit-code 51f1b22 -- root tests/fixtures/base-install` | No changes |
 
+## Local review findings
+
+On 17 December, independent review of `1337b14` failed despite green local gates. A healthy install passed and six separate invalid fixtures were accepted. The tests now cover these failures. The same independent fixtures passed against `2d3cb08` after integration.
+
+| Finding | Reproduction | Required result |
+|---|---|---|
+| Git could change the payload on staging | Configure a clean filter named `unset` or `unspecified` and select it for the vendor file | Refuse both before writing |
+| An incomplete base could activate | Remove the tracked drift checker or leave a policy sidecar at `CLAUDE.md.new` | Refuse preview and apply |
+| A forced base install missed a partial hybrid setup | Leave the hybrid marker in just the Codex guard or just the Codex session hook | Stop before copying any files |
+
+This local review is separate from the required final review on the published pull request.
+
 ## Remaining gates
 
 No database, product schema, migration, separate compilation or TypeScript lane applies to this source kit. Installed drift runs against disposable consumers. The source kit has no installed authority registry.
