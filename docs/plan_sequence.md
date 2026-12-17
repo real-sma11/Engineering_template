@@ -7,8 +7,10 @@ This queue tracks changes to the kit. Installed projects receive their own [queu
 | Plan | Requested | State |
 |---|---|---|
 | [001 · Local Codex support](plans/001_codex_support.md) | 14 December 2026 | IN PROGRESS. Windows preview implemented. Release qualification open. |
+| [002 · Install chosen components](plans/002_install_components.md) | 15 December 2026 | SUPERSEDED by 003 before implementation. Keep the registry decision in §4.6. |
+| [003 · Hybrid runtime](plans/003_hybrid_runtime.md) | 16 December 2026 | PROPOSED. Next build on `plan/003_hybrid_runtime`. |
 
-Use the same branch, `plan/001_codex_support`, for the build. The local build preserves the default Claude installation and adds an optional Codex setup. Keep the combined stage open pending independent and live verification.
+Plan 001 shipped as an optional preview in PR #2. Its live qualification remains open. The hybrid preview must preserve the default installation and cannot close those checks by proxy.
 
 | For | Read |
 |---|---|
@@ -20,4 +22,4 @@ Use the same branch, `plan/001_codex_support`, for the build. The local build pr
 | Checks repeated by the orchestrator and their limits | [Planning checks](gate-reports/plan-001/planning-checks.md) |
 | Pre-merge review of the imported preview and its fixes | [Pre-merge review fixes](gate-reports/plan-001/pre-merge-review-fixes.md) |
 
-There are no other queued kit plans in this snapshot. Before reserving another number, fetch the latest branches and run `node root/scripts/eng/next-plan-number.mjs --root . --explain` from the kit root.
+Before reserving another number, fetch the latest branches and run `node root/scripts/eng/next-plan-number.mjs --root . --explain` from the kit root.
