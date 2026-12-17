@@ -7,6 +7,7 @@ This queue tracks changes to the kit. Installed projects receive their own [queu
 | Plan | Requested | State |
 |---|---|---|
 | [001 · Local Codex support](plans/001_codex_support.md) | 14 December 2026 | IN PROGRESS. Windows preview implemented. Release qualification open. |
+| [004 · Hybrid qualification](plans/004_hybrid_qualification.md) | 17 December 2026 | PROPOSED. Depends on the separate [Plan 003 preview](https://github.com/real-sma11/Engineering_template/pull/3) and [owner decisions](gate-reports/plan-004/decisions.md). No pilot authorized. |
 
 Use the same branch, `plan/001_codex_support`, for the build. The local build preserves the default Claude installation and adds an optional Codex setup. Keep the combined stage open pending independent and live verification.
 
@@ -20,4 +21,4 @@ Use the same branch, `plan/001_codex_support`, for the build. The local build pr
 | Checks repeated by the orchestrator and their limits | [Planning checks](gate-reports/plan-001/planning-checks.md) |
 | Pre-merge review of the imported preview and its fixes | [Pre-merge review fixes](gate-reports/plan-001/pre-merge-review-fixes.md) |
 
-There are no other queued kit plans in this snapshot. Before reserving another number, fetch the latest branches and run `node root/scripts/eng/next-plan-number.mjs --root . --explain` from the kit root.
+Plans 002 and 003 are recorded on the separate preview branch. Preserve that queue when reconciling this proposal with main. Before reserving another number, fetch the latest branches and run `node root/scripts/eng/next-plan-number.mjs --root . --explain` from the kit root.
