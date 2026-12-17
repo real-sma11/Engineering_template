@@ -69,14 +69,15 @@ if (path.resolve(dstRoot) === path.resolve(srcRoot) || path.resolve(dstRoot) ===
 // its pin. Keep this check standalone so the stock installer needs only root/.
 function hybridTrace() {
   const stat = (name) => lstatSync(path.join(dstRoot, name), { throwIfNoEntry: false });
-  for (const dir of ['.engineering', '.claude', '.claude/hooks']) {
+  for (const dir of ['.engineering', '.claude', '.claude/hooks', '.codex']) {
     const entry = stat(dir);
     if (entry && !entry.isDirectory()) return true;
   }
   for (const name of ['runtime.mjs', 'runtime.json', 'runtime-lock.json']) {
     if (stat('.engineering/' + name)) return true;
   }
-  for (const name of ['.claude/hooks/guard-bash.mjs', '.claude/hooks/session-start.mjs']) {
+  for (const name of ['.claude/hooks/guard-bash.mjs', '.claude/hooks/session-start.mjs',
+                      '.codex/guard.mjs', '.codex/session.mjs']) {
     const entry = stat(name);
     if (entry && (!entry.isFile() || entry.nlink !== 1 ||
         readFileSync(path.join(dstRoot, name)).includes('// engineering-hybrid-v1'))) return true;

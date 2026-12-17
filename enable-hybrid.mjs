@@ -27,10 +27,21 @@ function inspect(root,files){
   const journal=path.join(git(root,'rev-parse','--absolute-git-dir'),'engineering-codex-journal');
   check(!stat(journal),'Resolve the Codex recovery journal first');
   check(!stat(safe(root,inventory)),'Deactivate Codex before enabling hybrid');
+  for(const file of ['.codex/guard.mjs','.codex/session.mjs']){
+    check(!read(root,file)?.includes('// engineering-hybrid-v1'),'Resolve the partial Codex installation: '+file);
+  }
   check(!git(root,'status','--porcelain=v1','--untracked-files=all'),'Require a clean project without uncommitted changes');
-  const required=[setup,'CLAUDE.md',settings,guard,session];
+  const gates=['.gitignore','.github/workflows/ci.yml','scripts/eng/drift-check.mjs',
+    'scripts/eng/closeout-guard.mjs','scripts/eng/plan-lint.mjs','scripts/eng/next-plan-number.mjs'];
+  const required=[setup,'CLAUDE.md',settings,guard,session,...gates];
   const tracked=new Set(git(root,'ls-files','-z','--',...required).split('\0'));
   for(const file of required)check(tracked.has(file),'Missing tracked base installation file: '+file);
+  for(const file of gates)check(text(read(root,file),file).trim(),'Empty base installation file: '+file);
+  // Include ignored sidecars, which are invisible to status. Limit the scan
+  // to the installer's output trees, including optional dashboard merges.
+  const sidecars=git(root,'ls-files','-z','--cached','--others','--','CLAUDE.md.new',
+    '.claude/*.new','.github/*.new','docs/*.new','scripts/eng/*.new','scripts/dashboard/*.new');
+  check(!sidecars,'Merge installer .new sidecars before activation');
   const ignored=spawnSync('git',['-C',root,'check-ignore','--no-index','--',...files.keys()],{windowsHide:true});
   check(ignored.status===1,'Check Git ignore rules: hybrid outputs must not be ignored');
 

@@ -72,10 +72,13 @@ export function preflight(root){
   if(git(['config','--bool','--get','submodule.recurse'],undefined,true).trim()==='true')
     throw Error('Disable submodule recursion before installation');
 
-  // An unused global filter (e.g. Git LFS) is harmless. Disable every command
-  // anyway, including drivers named "unset" or "unspecified" like Git's output.
+  // check-attr reports the same value for a disabled or absent attribute
+  // and a literal driver with that name. Reject ambiguous configurations
+  // before any conversion. Disable other commands even on unused filters.
   const names=git(['config','--null','--name-only','--list']).split('\0');
   for(const name of new Set(names)){
+    if(/^filter\.(?:unset|unspecified)\.[^.]+$/i.test(name))
+      throw Error('Remove ambiguous Git filter driver named unset or unspecified');
     if(/^filter\..*\.(?:clean|smudge|process)$/is.test(name))disable(name,'');
   }
   const tracked=git(['ls-files','--stage','-v','-z']).split('\0').slice(0,-1).map(row=>{
