@@ -9,6 +9,7 @@ const guard='.claude/hooks/guard-bash.mjs', session='.claude/hooks/session-start
 const lock='.engineering/runtime-lock.json', vendor='.engineering/runtime.json', boot='.engineering/runtime.mjs';
 const targets=[guard,session,lock,vendor,boot].sort();
 const marker='// engineering-hybrid-v1';
+const codexHooks=['.codex/guard.mjs','.codex/session.mjs'];
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const raw=(r,p)=>fs.readFileSync(path.join(r,p));
 const lf=text=>text.replaceAll('\r\n','\n');
@@ -105,12 +106,12 @@ test('stock setup retains local hooks and refuses a recorded rerun',t=>{
 
 test('force cannot replace even an isolated hybrid trace',t=>{
   const ctx=project(t);
-  for(const p of targets){
+  for(const p of [...targets,...codexHooks]){
     const original=exists(ctx.r,p)?raw(ctx.r,p):null;
-    write(ctx.r,p,original?marker+'\n':'damaged');
+    write(ctx.r,p,p.startsWith('.engineering/')?'damaged':marker+'\n');
     inert(ctx,()=>cli(ctx,path.join(kit,'install.mjs'),'--force'),/hybrid/i);
     if(original) write(ctx.r,p,original);
-    else {remove(ctx.r,p);fs.rmdirSync(path.join(ctx.r,'.engineering'))}
+    else {remove(ctx.r,p);fs.rmdirSync(path.join(ctx.r,path.dirname(p)))}
   }
 });
 
@@ -178,7 +179,24 @@ test('activation requires reviewed policy event settings registrations and prist
   write(r,'dirty','local');
   refuse(ctx,/clean|dirty|untracked|changes/i);
   remove(r,'dirty');
+  for(const p of ['scripts/eng/drift-check.mjs','scripts/eng/closeout-guard.mjs',
+      'scripts/eng/plan-lint.mjs','scripts/eng/next-plan-number.mjs','.github/workflows/ci.yml','.gitignore']){
+    const original=raw(r,p);
+    remove(r,p);
+    commit(r,[p],'Remove '+p);
+    refuse(ctx,/missing tracked base/i);
+    write(r,p,original);
+    commit(r,[p],'Restore '+p);
+  }
+  write(r,'.git/info/exclude','*.new\n');
+  write(r,settings+'.new','unresolved');
+  refuse(ctx,/sidecar|\.new/i);
+  remove(r,settings+'.new');
+  remove(r,'.git/info/exclude');
   const changes=[
+    ...codexHooks.map(p=>[p,marker+'\n',/Codex/i]),
+    ['CLAUDE.md.new','unresolved',/sidecar|\.new/i],
+    ['scripts/eng/drift-check.mjs.new','unresolved',/sidecar|\.new/i],
     [log,'# No recorded event',/setup|event|installer/i],
     ['CLAUDE.md','{{PROJECT_NAME}}',/policy|CLAUDE|fill/i],
     [settings,read(kit,'root/dot-claude/settings.template.json'),/settings|fill|branch/i],
@@ -219,6 +237,17 @@ test('Git preflight blocks conversion filters and context overrides before inspe
   refuse(ctx,/submodule|recurs/i);
   git(r,'config','--unset','submodule.recurse');
   const attrs='.git/info/attributes';
+  function checkDrivers(projectRoot,expectRefusal){
+    for(const driver of ['unset','unspecified']){
+      const key='filter.'+driver+'.clean';
+      git(projectRoot,'config',key,'echo called > filtered && cat');
+      write(projectRoot,attrs,vendor+' filter='+driver+'\n');
+      expectRefusal();
+      git(projectRoot,'config','--unset',key);
+    }
+    remove(projectRoot,attrs);
+  }
+  checkDrivers(r,()=>refuse(ctx,/filter/i));
   for(const [i,p] of targets.entries()){
     write(r,attrs,p+' '+['ident','filter=probe','working-tree-encoding=UTF-8'][i%3]+'\n');
     refuse(ctx,/attribute|filter|ident|encoding|transform/i);
@@ -238,6 +267,12 @@ test('Git preflight blocks conversion filters and context overrides before inspe
   refuse(ctx,/filter/i);
   git(r,'status','--porcelain');
   assert.ok(exists(r,'filtered'),'clean filter control');
+
+  const hybrid=release(t);
+  commit(hybrid.r,targets,'Reviewed hybrid');
+  const codex=()=>cli(hybrid,path.join(kit,'enable-codex.mjs'),'--dry-run');
+  inert(hybrid,codex);
+  checkDrivers(hybrid.r,()=>inert(hybrid,codex,/Hybrid verification failed/i));
 });
 
 test('interrupted publication leaves no lock until all four other files are present',t=>{
