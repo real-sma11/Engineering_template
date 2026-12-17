@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
 import {isUtf8} from 'node:buffer';
 
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -43,7 +44,59 @@ export function pack(){
   return files;
 }
 
-if(import.meta.main){
+// Both installers call this once before checking status or converting any content.
+// Keep the restrictions in the CLI environment for subsequent kit Git helpers.
+export function preflight(root){
+  const overrides=/^GIT_(?:DIR|WORK_TREE|COMMON_DIR|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|NAMESPACE|EXEC_PATH|ATTR_SOURCE|CONFIG(?:_COUNT|_PARAMETERS|_KEY_\d+|_VALUE_\d+)?)$/i;
+  if(Object.keys(process.env).some(key=>overrides.test(key)))throw Error('Remove Git environment overrides');
+  const dot=fs.lstatSync(path.join(root,'.git'),{throwIfNoEntry:false});
+  if(!dot || !(dot.isDirectory() || dot.isFile() && dot.nlink===1))throw Error('Run at the Git project root');
+  Object.assign(process.env,{GIT_OPTIONAL_LOCKS:'0',GIT_NO_LAZY_FETCH:'1',GIT_ALLOW_PROTOCOL:'',GIT_CONFIG_COUNT:'0'});
+  function disable(key,value){
+    const i=Number(process.env.GIT_CONFIG_COUNT);
+    process.env['GIT_CONFIG_KEY_'+i]=key;
+    process.env['GIT_CONFIG_VALUE_'+i]=value;
+    process.env.GIT_CONFIG_COUNT=String(i+1);
+  }
+  disable('core.fsmonitor','false');
+  disable('core.hooksPath','/dev/null');
+  disable('core.untrackedCache','false');
+  function git(args,input,optional=false){
+    const result=spawnSync('git',['-C',root,...args],{input,windowsHide:true,maxBuffer:64*1024*1024});
+    if(optional && result.status===1)return '';
+    if(result.status!==0 || !isUtf8(result.stdout))throw Error('Failed Git preflight: '+args[0]);
+    return result.stdout.toString();
+  }
+  const top=git(['rev-parse','--show-toplevel']).trimEnd();
+  if(fs.realpathSync.native(top)!==root)throw Error('Run from the Git project root');
+  if(git(['config','--bool','--get','submodule.recurse'],undefined,true).trim()==='true')
+    throw Error('Disable submodule recursion before installation');
+
+  // An unused global filter (e.g. Git LFS) is harmless. Disable every command
+  // anyway, including drivers named "unset" or "unspecified" like Git's output.
+  const names=git(['config','--null','--name-only','--list']).split('\0');
+  for(const name of new Set(names)){
+    if(/^filter\..*\.(?:clean|smudge|process)$/is.test(name))disable(name,'');
+  }
+  const tracked=git(['ls-files','--stage','-v','-z']).split('\0').slice(0,-1).map(row=>{
+    if(/^..160000 /.test(row))throw Error('Unsupported Git submodule');
+    if(!/^H \d+ [a-f0-9]+ 0\t/.test(row))throw Error('Require a clean index without hidden changes');
+    return row.slice(row.indexOf('\t')+1);
+  });
+  const targets=new Set(pack().keys());
+  const paths=[...new Set([...tracked,...targets])];
+  const attrs=git(['check-attr','-z','--stdin','filter','ident','working-tree-encoding'],paths.join('\0')+'\0').split('\0');
+  if(attrs.length!==9*paths.length+1)throw Error('Incomplete Git attribute check');
+  for(let i=0;i<attrs.length-1;i+=3){
+    const [file,key,value]=attrs.slice(i,i+3);
+    if((key==='filter'||targets.has(file)) && !['unset','unspecified'].includes(value))
+      throw Error('Unsupported Git attribute: '+key);
+  }
+}
+
+const direct=import.meta.main ?? (fs.existsSync(process.argv[1]) &&
+  fs.realpathSync.native(process.argv[1])===import.meta.filename);
+if(direct){
   try{
     const [flag,out,...extra]=process.argv.slice(2);
     if(flag!=='--out'||!out||extra.length)throw Error('Usage: node hybrid/pack.mjs --out <new-directory>');

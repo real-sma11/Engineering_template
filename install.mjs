@@ -27,7 +27,7 @@
 // Exit codes: 0 = done (or dry run done), 1 = refused: the setup log records an earlier run (use --force only if you
 // mean it), 2 = usage error or precondition not met (no root/ folder, not a git repo).
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, copyFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, copyFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -63,6 +63,34 @@ if (!existsSync(path.join(dstRoot, '.git'))) {
 if (path.resolve(dstRoot) === path.resolve(srcRoot) || path.resolve(dstRoot) === path.resolve(here)) {
   console.error('install: run this from the project root, not from inside engineering_template/.');
   process.exit(2);
+}
+
+// A forced base reinstall over even a partial release could silently bypass
+// its pin. Keep this check standalone so the stock installer needs only root/.
+function hybridTrace() {
+  const stat = (name) => lstatSync(path.join(dstRoot, name), { throwIfNoEntry: false });
+  for (const dir of ['.engineering', '.claude', '.claude/hooks']) {
+    const entry = stat(dir);
+    if (entry && !entry.isDirectory()) return true;
+  }
+  for (const name of ['runtime.mjs', 'runtime.json', 'runtime-lock.json']) {
+    if (stat('.engineering/' + name)) return true;
+  }
+  for (const name of ['.claude/hooks/guard-bash.mjs', '.claude/hooks/session-start.mjs']) {
+    const entry = stat(name);
+    if (entry && (!entry.isFile() || entry.nlink !== 1 ||
+        readFileSync(path.join(dstRoot, name)).includes('// engineering-hybrid-v1'))) return true;
+  }
+  return false;
+}
+try {
+  if (hybridTrace()) {
+    console.error('install: hybrid runtime or unsafe hook path detected. Stop and review the installation, even with --force.');
+    process.exit(1);
+  }
+} catch {
+  console.error('install: cannot safely check for a hybrid runtime. Inspect the project before continuing.');
+  process.exit(1);
 }
 
 // Refuse a second run once the setup log records the first one.
