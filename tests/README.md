@@ -5,7 +5,11 @@ not installed into a project.
 
 ## Running them
 
-From the kit root, with Node 24 and Git on the path:
+Run from the kit root with Node 24, Git and Bash on PATH. The CI tests execute the aggregate gate in Bash.
+On Windows, use Git Bash or add the bin directory from your Git for Windows installation to the current PowerShell
+session. Check that `bash -c 'echo ok'` prints `ok`. Run the suite in a clean shell outside any host that injects
+Git configuration overrides. Hybrid activation deliberately refuses those overrides, including `GIT_CONFIG_COUNT`.
+Keep that refusal in place when running the negative controls.
 
 ```
 node tests/run.mjs
@@ -18,6 +22,12 @@ them afterwards.
 
 `tests/ci-probe.mjs` and `tests/probe.mjs` drive a real Codex CLI with scripted local responses; CI installs the pinned
 CLI for them (`.github/workflows/ci.yml`). They are not part of `run.mjs`.
+
+To repeat the scripted CLI checks, set `RUNNER_TEMP` to a new disposable directory and use the exact npm install
+command from the workflow followed by `node tests/ci-probe.mjs`. Use the platform package and version in
+`codex-cli-pins.json`. The probe checks package integrity before launching the native binary. It requires both stock
+and hybrid runs and checks for leftover projects after Windows cleanup retries. A passing probe covers local
+scripted responses only. Live qualification is tracked in [the checklist](../docs/manual_smoke_check.md).
 
 ## The recorded default install (`fixtures/base-install/`)
 

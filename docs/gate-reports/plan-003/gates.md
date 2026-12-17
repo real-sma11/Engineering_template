@@ -54,7 +54,7 @@ On 17 December, independent review of `1337b14` failed despite green local gates
 
 This local review is separate from the required final review on the published pull request.
 
-## Remaining gates
+## Transfer limitations at 9a93de4
 
 No database, product schema, migration, separate compilation or TypeScript lane applies to this source kit. Installed drift runs against disposable consumers. The source kit has no installed authority registry.
 
@@ -64,7 +64,7 @@ Use the [manual checks](../../manual_smoke_check.md) for real clients, isolation
 
 ## Windows import checkpoint · 17 December 2026
 
-Verified bundle prerequisite and live main `51f1b22`, 20 commits through `9a93de4651f2d612e7aec99a74e4a52e5c57e82c`, and Git connectivity. Windows PowerShell host with Node 24.22.0 and Git 2.51.0.windows.1. All three plans linted without warnings, 663/663 guard decisions and 155 dashboard checks passed. No baseline source or fixture changes. The initial manifest run stopped at `tests/ci.test.mjs:64` because Bash was absent from PATH. Adding the installed Git for Windows bin directory to the test process passed all three CI cases. Use a clean test process without ambient Git configuration overrides. Activation explicitly refuses them.
+Verified bundle prerequisite and live main `51f1b22`, 20 commits through `9a93de4651f2d612e7aec99a74e4a52e5c57e82c`, and Git connectivity. Windows 11 Pro 10.0.26300, PowerShell 7.6.9 with Node 24.22.0 and Git 2.51.0.windows.1. All three plans linted without warnings, 663/663 guard decisions and 155 dashboard checks passed. No baseline source or fixture changes. The initial manifest run stopped at `tests/ci.test.mjs:64` because Bash was absent from PATH. Adding the installed Git for Windows bin directory to the test process passed all three CI cases. Use a clean test process without ambient Git configuration overrides. Activation explicitly refuses them.
 
 Both installed npm packages matched the committed integrity pins. The native 0.177.4 CLI used a loopback provider and separate disposable homes. Both stock and hybrid showed the complete normalized policy and both startup skills at startup and after three automatic compactions, three command denials, no startup hook without trust and loss of complete skills with the reduced output limit. Hybrid reported STOP and denied status without a pin. Windows reported EPERM during initial cleanup. Both homes were gone after retries.
 
@@ -79,4 +79,12 @@ A disposable hybrid session used the same local scripted responses, model ID `gp
 | Fork the resumed thread | STOP present alongside inherited context. Treat fork as unsupported. |
 | New thread with clear as its start source | Clear briefing and complete policy and skills |
 
-These checks do not establish live host isolation, model behavior, worker permissions or release qualification. The full manifest, hosted checks, fixes and independent verification remain open at this checkpoint.
+These checks do not establish live host isolation, model behavior, worker permissions or release qualification. The full manifest, hosted checks, fixes and independent verification remained open at import.
+
+## Review fixes and draft · 17 December 2026
+
+[Draft #3](https://github.com/real-sma11/Engineering_template/pull/3) opened on `5736e84`. [Draft event 50127694274](https://github.com/real-sma11/Engineering_template/actions/runs/50127694274) ran quick, skipped both heavy jobs and failed the aggregate as designed. The first dispatch request returned HTTP 403 before any run was issued. Following owner confirmation the same account dispatched [attempt 1 of 50128775075](https://github.com/real-sma11/Engineering_template/actions/runs/50128775075) at `f134ec3804d91940c118349f0a60f8ce5d877663`. Only the dispatch can supply the draft's heavy-job evidence.
+
+The two regression cases in `5c370cd` failed on missing refusals while five-file activation passed. At `f134ec3`, all three focused tests passed without skips. A second scripted Windows run on the corrected sources captured seven local requests. Startup from the root and a subdirectory, the first turn after manual compaction, restart with resume, and clear delivered the full normalized policy and both skills. Fork again produced STOP. These are delivery observations, with no inference or live trust. The fixture's normalized policy SHA-256 was `320b37d064537da404769d323ed9385c425312ac929964dac86d0001d64ae4a3`.
+
+For reproduction, use the pinned CLI's stdio app-server with the loopback fixture in `tests/probe.mjs`. Retain the synthetic thread only inside its disposable home. Use read-only sandboxing and untrusted approvals. Send `thread/start`, `turn/start`, `thread/compact/start`, then another turn. Start a second thread in the docs subdirectory. Restart the app-server, resume the first thread, fork it, then start with `sessionStartSource=clear`. Inspect the full request after each transition, including STOP even if old briefing text remains. Remove disposable homes after exit.

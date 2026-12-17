@@ -42,6 +42,10 @@ Confirm Git tracks the CI workflow, `.gitignore` and all four tools in `scripts/
 `.new` file, including ignored sidecars. Review leftover Codex hook markers as a partial installation.
 If a Git filter driver is named `unset` or `unspecified`, Git can report the same name for a disabled or absent
 attribute. Resolve the ambiguous driver configuration before activation.
+Check that the default branch in the settings is an actual branch name accepted by `git check-ref-format --branch`
+without expansion. For the five output paths, leave `working-tree-encoding` unspecified. Git prints the same
+value for a disabled attribute and the literal encoding named `unset`. If needed, use `!working-tree-encoding`
+on those paths in a reviewed attributes change. Recheck the project before retrying.
 Never bypass a refusal with force. Older base installers can overwrite adapters with `--force`. The current
 `install.mjs` refuses hybrid traces even with that option.
 
@@ -100,7 +104,9 @@ node scripts/eng/drift-check.mjs --strict
 
 Require all guard cases to pass and one SessionStart object with the correct START HERE context. Inspect the
 actual handoff pointers. A STOP can exit zero and is advisory. Stop work on STOP, missing context or absent
-enforcement. A runtime verification failure should deny guarded commands with exit 2. Run all project gates.
+enforcement. The Windows fork check with Codex CLI 0.177.4 returned STOP even though the previous context
+was still visible. Start a fresh session instead of continuing a fork.
+A runtime verification failure should deny guarded commands with exit 2. Run all project gates.
 
 For activation, stage the five reviewed paths and workflow by name. Inspect the staged diff and commit together.
 Repeat verification in a fresh clone without the kit. Only then optionally [enable Codex](CODEX_SETUP.md)

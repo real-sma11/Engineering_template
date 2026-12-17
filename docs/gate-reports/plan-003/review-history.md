@@ -28,3 +28,7 @@ The design reviewer checked the changed sections and all twelve dispositions at 
 ## Windows review of the import · 17 December 2026
 
 The independent Astra high reviewer found that `hybrid/pack.mjs` accepted `working-tree-encoding=unspecified` on the vendor. Applying succeeded, then staging failed with exit 128. Literal `unset` passed preview too. The parent confirmed that both produce encoding errors in Git for Windows 2.51.0. A disabled attribute and a literal value can print identically. The reviewer also reported that `ENG_DEFAULT_BRANCH=-invalid` passed preview. A full ref can be legal while the branch name is invalid. The review stopped at a usage limit before a verdict. These findings require regression tests and independent recheck.
+
+### HYB-005 disposition
+
+The new checks in `5c370cd` reproduced both missing refusals on `5736e84`. The integrator fixed them in `f134ec3`. Git's all-attributes view omits absent encoding but reports the two literal names. Refuse any reported output encoding before status or conversion, including an explicitly disabled one whose value is ambiguous. Clearing the attribute with `!working-tree-encoding` remains supported. The installer now checks exact branch spelling using the same Git branch validation as the installed guard. This rejects `HEAD`, a leading dash and previous-branch shorthand. Both preview and apply check for unchanged project, index and cache on refusal. The parent reran both hybrid files with all 21 tests passing.

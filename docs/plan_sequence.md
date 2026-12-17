@@ -8,7 +8,7 @@ This queue tracks changes to the kit. Installed projects receive their own [queu
 |---|---|---|
 | [001 · Local Codex support](plans/001_codex_support.md) | 14 December 2026 | IN PROGRESS. Windows preview implemented. Release qualification open. |
 | [002 · Install chosen components](plans/002_install_components.md) | 15 December 2026 | SUPERSEDED by 003 before implementation. Keep the registry decision in §4.6. |
-| [003 · Hybrid runtime](plans/003_hybrid_runtime.md) | 16 December 2026 | IN PROGRESS. Local preview built. Pinned CLI, hosted checks and close-out pending. [Handoff](handoff/003_hybrid_runtime.md) · [Gates](gate-reports/plan-003/gates.md). |
+| [003 · Hybrid runtime](plans/003_hybrid_runtime.md) | 16 December 2026 | IN PROGRESS. [Draft #3](https://github.com/real-sma11/Engineering_template/pull/3). Windows scripted CLI passed. Hosted checks and independent close-out in progress. [Handoff](handoff/003_hybrid_runtime.md) · [Gates](gate-reports/plan-003/gates.md). |
 
 Plan 001 shipped as an optional preview in PR #2. Its live qualification remains open. The hybrid preview must preserve the default installation and cannot close those checks by proxy.
 
