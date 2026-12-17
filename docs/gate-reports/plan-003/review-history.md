@@ -24,3 +24,7 @@ One verifier serves activation, startup and recovery. The existing binding forma
 ## Fix-check
 
 The design reviewer checked the changed sections and all twelve dispositions at `a25b4b2` against `9063206`. PASS, no new findings. This ends design review. Runtime proof follows in the build.
+
+## Windows review of the import · 17 December 2026
+
+The independent Astra high reviewer found that `hybrid/pack.mjs` accepted `working-tree-encoding=unspecified` on the vendor. Applying succeeded, then staging failed with exit 128. Literal `unset` passed preview too. The parent confirmed that both produce encoding errors in Git for Windows 2.51.0. A disabled attribute and a literal value can print identically. The reviewer also reported that `ENG_DEFAULT_BRANCH=-invalid` passed preview. A full ref can be legal while the branch name is invalid. The review stopped at a usage limit before a verdict. These findings require regression tests and independent recheck.

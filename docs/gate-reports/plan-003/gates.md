@@ -61,3 +61,22 @@ No database, product schema, migration, separate compilation or TypeScript lane 
 A draft PR, an independent review of the final head and hosted quick, Linux, Windows, pinned CLI and aggregate checks are required before close-out. Branch publication was denied by the GitHub integration. No status or run ID was inferred. The local CLI identified itself as `0.172.0-alpha.2` and failed the required `0.177.4` version check. A separate unpinned baseline experiment stopped during sandbox initialization before any inference. The official pin is unchanged.
 
 Use the [manual checks](../../manual_smoke_check.md) for real clients, isolation, delivery through compaction, trust and recovery. Keep existing installations in place while this preview is unqualified.
+
+## Windows import checkpoint · 17 December 2026
+
+Verified bundle prerequisite and live main `51f1b22`, 20 commits through `9a93de4651f2d612e7aec99a74e4a52e5c57e82c`, and Git connectivity. Windows PowerShell host with Node 24.22.0 and Git 2.51.0.windows.1. All three plans linted without warnings, 663/663 guard decisions and 155 dashboard checks passed. No baseline source or fixture changes. The initial manifest run stopped at `tests/ci.test.mjs:64` because Bash was absent from PATH. Adding the installed Git for Windows bin directory to the test process passed all three CI cases. Use a clean test process without ambient Git configuration overrides. Activation explicitly refuses them.
+
+Both installed npm packages matched the committed integrity pins. The native 0.177.4 CLI used a loopback provider and separate disposable homes. Both stock and hybrid showed the complete normalized policy and both startup skills at startup and after three automatic compactions, three command denials, no startup hook without trust and loss of complete skills with the reduced output limit. Hybrid reported STOP and denied status without a pin. Windows reported EPERM during initial cleanup. Both homes were gone after retries.
+
+### Supplemental app-server observation
+
+A disposable hybrid session used the same local scripted responses, model ID `gpt-6.3-astra` and requested high effort. No authenticated inference occurred. Runtime 0.1.0 digest `c2e243da36d203f114c279e1817ba5e9bcad0657e72dcac09c021a34c0d52ed8`. Strict drift returned 9 PASS, 1 WARN (unsigned examples), 0 FAIL. Skill check reported zero changes.
+
+| Event | Observation in loopback requests |
+|---|---|
+| Start and first turn after manual compact | Complete normalized policy and both skills, matching startup then compact briefings |
+| Restart app-server and resume thread | Resume briefing and complete policy and skills |
+| Fork the resumed thread | STOP present alongside inherited context. Treat fork as unsupported. |
+| New thread with clear as its start source | Clear briefing and complete policy and skills |
+
+These checks do not establish live host isolation, model behavior, worker permissions or release qualification. The full manifest, hosted checks, fixes and independent verification remain open at this checkpoint.

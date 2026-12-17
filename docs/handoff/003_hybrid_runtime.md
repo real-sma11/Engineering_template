@@ -2,7 +2,11 @@
 
 Written 2026-12-17 for the next orchestrator. Start with this file, the [work order](../plan_sequence.md), the project instructions and the memory index where available.
 
-## State
+## Windows checkpoint · 17 December
+
+The bundle import succeeded at `9a93de4`. See the [Windows gate notes](../gate-reports/plan-003/gates.md) for the pinned CLI, manual compaction and the fork STOP. Resolve the two HYB-005 review findings, then run §7 from a shell with Git Bash on PATH and no Git configuration overrides. Keep the PR a draft. The owner requires explicit approval before merge. Do not change consumers.
+
+## Transfer state
 
 The last verified main commit was `51f1b22` (PR #2). No consumer deployment, remote branch, draft or merge was performed for [Plan 003](../plans/003_hybrid_runtime.md). The local branch is `plan/003_hybrid_runtime`. Use `git worktree list` in the clone that imported the bundle to find it. The branch includes the supplied Plan 002 with the supersession recorded, plus the implementation, tests and operator guide. See [gate evidence](../gate-reports/plan-003/gates.md). Live client and hosted checks remain open.
 
