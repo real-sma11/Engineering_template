@@ -40,3 +40,9 @@ PASS. In an isolated clone a different GPT-6.3 Astra reviewer at high effort sub
 ### Windows path correction
 
 Hosted Windows rejected valid paths. In an independent local reproduction the same directory worked by its long name and failed by its 8.3 name. Regression commit `13f8f58` added a parent alias, a redirected source directory and a linked bootstrap to existing cases. `2f62680` uses a canonical kit root and checks the native identity of each entry against its expected path. All three short-path cases and the adapter parity case passed. Hosted Linux and Windows both passed the manifest and CLI probes. See [dispatch evidence](gates.md).
+
+### Internal kit directory redirect · 17 December 2026
+
+An independent Windows reviewer applied the three alias tests to the prior code. Two failed. All three passed after restoring `2f62680`. A further experiment redirected kit A's `hybrid/` directory through a junction to kit B's `hybrid/`. Normal Node resolution selected B's release 0.1.8 through A's pack command on both long and short paths. A's installer also applied that release. Preserving the main module's path changed the outcome. The reviewer stopped before a verdict. This is a separate defect from accepting a valid alias above the kit root.
+
+At `22ffe8d` all three new controls failed. Direct packaging selected version 0.1.1 from the second kit and both installers ran both redirected modules. The integrator fixed the paths in `16ae282`. The pack command checks the entry relative to the requested root. The installers validate both hybrid module paths before importing either. Tests also cover hard links, unchanged state and valid aliases above the root. Five focused cases passed with zero skips. Direct invocation still requires a trusted executable kit. Entry checks cannot authenticate the program Node has already started.

@@ -105,6 +105,8 @@ HYB-005 was reopened for two preflight checks and fixed in `f134ec3`. Git can re
 
 Windows CI exposed a second issue in HYB-002 through HYB-004. A short directory name above the checkout made valid kit sources and the bootstrap appear foreign, blocking packing and recovery. Tests in `13f8f58` reproduce the failures. The fix in `2f62680` resolves the root's identity while retaining checks on every managed path below it. Verify alias and redirect controls under §7.
 
+A further HYB-002, HYB-005 and HYB-006 review redirected the entire `hybrid/` directory within an otherwise valid kit. Regression tests in `22ffe8d` exposed a foreign release and both installers importing redirected modules. Require the pack command to verify the entry relative to the requested kit before emitting a release. Both installers must check both kit module paths before importing either. Preserve valid aliases above the kit and Codex-only setup for stock projects.
+
 ## 7. Testing
 
 Run from the kit root on Node 24 with Git. Each command must exit zero after integration.

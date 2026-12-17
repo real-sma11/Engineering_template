@@ -128,6 +128,10 @@ with the matching kit, rerun verification and check skill parity. Review trust m
 node engineering_template/hybrid/pack.mjs --out ../reviewed-release
 ```
 
+Keep a trusted copy of the matching kit for Codex operations, including deactivation. A newer kit that
+changes the verifier or adapters cannot perform the transition. The procedure below updates only the two
+engine sources. Never run a kit or project verifier whose integrity is in doubt.
+
 Compare both adapters and `runtime.mjs` against the project after normalizing CRLF to LF. Stop on any difference.
 Review the engine changes and copy only `.engineering/runtime.json` and `.engineering/runtime-lock.json` together,
 lock last. To roll back, take the compatible pair from the previous trusted commit. Repeat all verification,

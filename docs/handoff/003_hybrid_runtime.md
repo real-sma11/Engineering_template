@@ -2,7 +2,7 @@
 
 ## State
 
-[Draft #3](https://github.com/real-sma11/Engineering_template/pull/3) targets main at `51f1b22`. Nothing has merged or deployed. The transfer imported 20 commits through `9a93de4`. Branch `plan/003_hybrid_runtime` lives at `D:\GitHub\engineering-template-hybrid` on the Windows development host. Preserve the separate `install-components` worktree and main checkout. The first review found two preflight defects. Regression tests are in `5c370cd` and fixes in `f134ec3`. Windows CI then exposed a short-path problem. Tests `13f8f58` and fix `2f62680` passed [full dispatch 50131154712](https://github.com/real-sma11/Engineering_template/actions/runs/50131154712). See [gate evidence](../gate-reports/plan-003/gates.md) and [review history](../gate-reports/plan-003/review-history.md).
+[Draft #3](https://github.com/real-sma11/Engineering_template/pull/3) targets main at `51f1b22`. Nothing has merged or deployed. The transfer imported 20 commits through `9a93de4`. Use `git worktree list` to locate the `plan/003_hybrid_runtime` checkout. Preserve the separate `install-components` worktree and main checkout. The first review found two preflight defects. Regression tests are in `5c370cd` and fixes in `f134ec3`. Windows CI then exposed a short-path problem. Tests `13f8f58` and fix `2f62680` passed [full dispatch 50131154712](https://github.com/real-sma11/Engineering_template/actions/runs/50131154712). See [gate evidence](../gate-reports/plan-003/gates.md) and [review history](../gate-reports/plan-003/review-history.md).
 
 ## First steps
 
@@ -19,4 +19,4 @@
 
 ## Remaining work
 
-Check the final draft evidence before relying on any result. Owner-supervised [live checks](../manual_smoke_check.md) remain open for authenticated clients, worker and operating system isolation, and protected deployment workflows. No consumer change is authorized. No bound project memory or usage meter was available to this source-kit session. The tracked records are the resume point.
+A further Windows review reproduced an internal `hybrid/` directory redirect that selected another kit's release. Regression cases `22ffe8d` and fix `16ae282` cover direct packaging and both installers. Check the final draft evidence before relying on any result. Owner-supervised [live checks](../manual_smoke_check.md) remain open for authenticated clients, worker and operating system isolation, and protected deployment workflows. No consumer change is authorized. No bound project memory or usage meter was available to this source-kit session. The tracked records are the resume point.
