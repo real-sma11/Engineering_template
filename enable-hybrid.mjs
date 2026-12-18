@@ -27,6 +27,27 @@ function validBranch(root,branch){
   try{return git(root,'check-ref-format','--branch',branch)===branch}
   catch{return false}
 }
+// Use the reviewed kit for names only. A local addition cannot substitute
+// for a missing definition and project-specific instructions remain local.
+function definitions(){
+  const entries=dir=>fs.readdirSync(safe(kit,'root/dot-claude/'+dir),{withFileTypes:true});
+  const roles=entries('agents').filter(e=>e.isFile() && e.name.endsWith('.md'));
+  const skills=entries('skills').filter(e=>e.isDirectory());
+  check(roles.length>=8 && skills.length>=16,'Use a complete source kit with all roles and skills');
+  return new Map([
+    ...roles.map(({name})=>['.claude/agents/'+name,name.slice(0,-3)]),
+    ...skills.map(({name})=>['.claude/skills/'+name+'/SKILL.md',name])
+  ]);
+}
+function checkDefinition(root,file,name){
+  const doc=text(read(root,file),file);
+  const header=/^\uFEFF?---[ \t]*\n([\s\S]*?)\n---[ \t]*\n/.exec(doc);
+  const declared=header?.[1].match(/^name:[ \t]*(["']?)([\w-]+)\1[ \t]*(?:#.*)?$/m);
+  // The drift-check skill documents literal markers in inline code.
+  const unfilled=/\{\{(?!PLACEHOLDER\}\})[A-Z_0-9]+\}\}|(?<!`)<!--\s*(?:SETUP:|(?:OPTIONAL\.\s*)?FILL\b)/;
+  check(declared?.[2]===name && doc.slice(header[0].length).trim() && !doc.includes('\0') && !unfilled.test(doc),
+    'Invalid or unfilled base definition: '+file);
+}
 function inspect(root,files){
   const journal=path.join(git(root,'rev-parse','--absolute-git-dir'),'engineering-codex-journal');
   check(!stat(journal),'Resolve the Codex recovery journal first');
@@ -37,10 +58,12 @@ function inspect(root,files){
   check(!git(root,'status','--porcelain=v1','--untracked-files=all'),'Require a clean project without uncommitted changes');
   const gates=['.gitignore','.github/workflows/ci.yml','scripts/eng/drift-check.mjs',
     'scripts/eng/closeout-guard.mjs','scripts/eng/plan-lint.mjs','scripts/eng/next-plan-number.mjs'];
-  const required=[setup,'CLAUDE.md',settings,guard,session,...gates];
+  const base=definitions();
+  const required=[setup,'CLAUDE.md',settings,guard,session,...gates,...base.keys()];
   const tracked=new Set(git(root,'ls-files','-z','--',...required).split('\0'));
   for(const file of required)check(tracked.has(file),'Missing tracked base installation file: '+file);
   for(const file of gates)check(text(read(root,file),file).trim(),'Empty base installation file: '+file);
+  for(const [file,name] of base)checkDefinition(root,file,name);
   // Include ignored sidecars, which are invisible to status. Limit the scan
   // to the installer's output trees, including optional dashboard merges.
   const sidecars=git(root,'ls-files','-z','--cached','--others','--','CLAUDE.md.new',
@@ -61,6 +84,7 @@ function inspect(root,files){
     const value=config?.env?.[key];
     check(typeof value==='string' && value.trim() && !value.includes('{{'),'Fill '+key+' in '+settings);
   }
+  check(!JSON.stringify(config.env).includes('{{'),'Fill the environment in '+settings);
   const branch=config.env.ENG_DEFAULT_BRANCH;
   check(validBranch(root,branch),'Invalid settings branch');
   for(const [event,file] of [['SessionStart',session],['PreToolUse',guard]]){
@@ -115,7 +139,7 @@ async function main(){
   const {pack,preflight}=await import('./hybrid/pack.mjs');
   const {seed,load}=await import('./hybrid/runtime.mjs');
   const files=pack();
-  preflight(root);
+  preflight(root,{activating:true});
   const originals=inspect(root,files);
   const dryRun=flag==='--dry-run';
   seed(root,files.get(lock),files.get(payload),dryRun);

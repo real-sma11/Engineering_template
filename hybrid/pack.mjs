@@ -50,9 +50,29 @@ export function pack(){
   return files;
 }
 
+// The packer emits LF. Strict Git staging rejects it if checkout would use
+// CRLF. Inspect settings and attributes without staging or converting bytes.
+function checkLineEndings(git,attributes){
+  const setting=key=>git(['config','--null','--get',key],undefined,true).slice(0,-1).toLowerCase();
+  const enabled=key=>git(['config','--bool','--get',key],undefined,true).trim()==='true';
+  if(setting('core.safecrlf')==='warn' || !enabled('core.safecrlf'))return;
+  const input=setting('core.autocrlf')==='input';
+  const automatic=!input && enabled('core.autocrlf');
+  const configured=setting('core.eol');
+  const defaultCRLF=configured==='crlf' || configured!=='lf' && process.platform==='win32';
+  for(const [file,{text,crlf,eol}] of attributes){
+    // text takes precedence over the legacy crlf attribute. Git reports
+    // -text like text=unset, so allow for the latter falling back to config.
+    const mode=['set','auto','input'].includes(text)?text:crlf;
+    const converts=automatic || !input && defaultCRLF && ['set','auto'].includes(mode);
+    if(eol==='crlf' || eol!=='lf' && mode!=='input' && converts)
+      throw Error('Strict core.safecrlf requires LF-compatible checkout for '+file+'. Review text eol=lf for hybrid outputs.');
+  }
+}
+
 // Both installers call this once before checking status or converting any content.
 // Keep the restrictions in the CLI environment for subsequent kit Git helpers.
-export function preflight(root){
+export function preflight(root,{activating=false}={}){
   const overrides=/^GIT_(?:DIR|WORK_TREE|COMMON_DIR|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|NAMESPACE|EXEC_PATH|ATTR_SOURCE|CONFIG(?:_COUNT|_PARAMETERS|_KEY_\d+|_VALUE_\d+)?)$/i;
   if(Object.keys(process.env).some(key=>overrides.test(key)))throw Error('Remove Git environment overrides');
   const dot=fs.lstatSync(path.join(root,'.git'),{throwIfNoEntry:false});
@@ -106,10 +126,14 @@ export function preflight(root){
   // without asking Git to run a content conversion.
   const outputAttrs=git(['check-attr','-z','--all','--',...targets]).split('\0');
   if(outputAttrs.length%3!==1)throw Error('Incomplete Git attribute check');
-  for(let i=1;i<outputAttrs.length;i+=3){
-    if(outputAttrs[i]==='working-tree-encoding')
+  const attributes=new Map([...targets].map(file=>[file,Object.create(null)]));
+  for(let i=0;i<outputAttrs.length-1;i+=3){
+    const [file,key,value]=outputAttrs.slice(i,i+3);
+    if(key==='working-tree-encoding')
       throw Error('Unsupported Git attribute: working-tree-encoding');
+    attributes.get(file)[key]=value;
   }
+  if(activating && names.includes('core.safecrlf'))checkLineEndings(git,attributes);
 }
 
 const direct=import.meta.main ?? (fs.existsSync(process.argv[1]) &&
