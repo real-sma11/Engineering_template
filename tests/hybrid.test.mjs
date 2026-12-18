@@ -89,9 +89,63 @@ function healthy(ctx){
   const output=inert(ctx,()=>cli(ctx,boot,'doctor'));
   assert.ok(output.includes(pin.version)&&output.includes(pin.sha256),output);
 }
+function checkGovernance(ctx){
+  const {r}=ctx, role='.claude/agents/reviewer.md', skill='.claude/skills/orchestrator/SKILL.md';
+  const extra='.claude/skills/project/SKILL.md', config=JSON.parse(read(r,settings));
+  config.env.TEST_KEY='reviewed';
+  write(r,settings,JSON.stringify(config));
+  write(r,extra,'---\nname: project\ndescription: Local instructions\n---\nLocal steps\n');
+  for(const file of [role,skill])write(r,file,read(r,file)+'\nLocal notes about the literal {{PLACEHOLDER}}.\n');
+  commit(r,[role,skill,extra,settings],'Customize the local roles, skills and environment');
+  inert(ctx,()=>activate(ctx,'--dry-run'));
+  config.env.TEST_KEY='{{SAMPLE_PLACEHOLDER}}';
+  for(const [file,bad,reason] of [
+    [skill,null,/orchestrator/], // A seventeenth skill cannot substitute for this one.
+    [role,null,/reviewer/],
+    [settings,JSON.stringify(config),/settings/],
+    [role,read(r,role)+'\n{{MODEL_STRONG}}\n',/reviewer/],
+    ['.claude/skills/change-control/SKILL.md',' \n',/change-control/],
+    [skill,Buffer.from([255]),/orchestrator/]
+  ]){
+    const original=raw(r,file);
+    if(bad===null)remove(r,file); else write(r,file,bad);
+    commit(r,[file],'Incomplete '+file);
+    for(const flag of ['--dry-run','--apply'])inert(ctx,()=>activate(ctx,flag),reason);
+    write(r,file,original);
+    commit(r,[file],'Restore '+file);
+  }
+}
+
+function checkLineEndings(ctx){
+  const r=path.join(ctx.tmp,'strict clone'), fresh={...ctx,r}, attrs='.git/info/attributes';
+  git(ctx.r,'clone','-q','--no-local','-c','core.autocrlf=true','-c','core.safecrlf=true',ctx.r,r);
+  assert.ok(read(r,guard).includes('\r\n'));
+  assert.equal(git(r,'status','--porcelain'),'');
+  for(const flag of ['--dry-run','--apply'])inert(fresh,()=>activate(fresh,flag),/safecrlf/i);
+
+  git(r,'config','core.safecrlf','warn');
+  inert(fresh,()=>activate(fresh,'--dry-run'));
+  git(r,'config','core.safecrlf','true');
+  git(r,'config','core.autocrlf','false');
+  git(r,'config','core.eol','crlf');
+  for(const spec of ['text','crlf','eol=crlf']){
+    write(r,attrs,vendor+' '+spec+'\n');
+    inert(fresh,()=>activate(fresh,'--dry-run'),/safecrlf/i);
+  }
+  git(r,'config','core.autocrlf','true');
+  write(r,attrs,targets.map(p=>p+' text eol=lf\n').join('')+vendor+' text=unset !eol\n');
+  inert(fresh,()=>activate(fresh,'--dry-run'),/safecrlf/i);
+  write(r,attrs,targets.map(p=>p+' text eol=lf\n').join(''));
+  inert(fresh,()=>activate(fresh,'--dry-run'));
+  ok(activate(fresh,'--apply'));
+  git(r,'add','--',...targets);
+  assert.deepEqual(git(r,'diff','--cached','--name-only').split('\n').sort(),targets);
+  healthy(fresh);
+}
+
 function copyKit(ctx,installer=false){
   const dir=path.join(ctx.tmp,'kit copy');
-  for(const p of ['hybrid','root/dot-claude/hooks',...(installer?['enable-hybrid.mjs','enable-codex.mjs','codex']:[])]){
+  for(const p of ['hybrid',installer?'root/dot-claude':'root/dot-claude/hooks',...(installer?['enable-hybrid.mjs','enable-codex.mjs','codex']:[])]){
     fs.cpSync(path.join(kit,p),path.join(dir,p),{recursive:true});
   }
   return dir;
@@ -218,6 +272,7 @@ test('pack emits canonical reviewed bytes and rejects missing or repeated guard 
 
 test('preview predicts the five published files and leaves project index and home untouched',t=>{
   const ctx=project(t), {r}=ctx;
+  checkGovernance(ctx);
   rejectForeignKit(ctx,'enable-hybrid.mjs',/link.*hybrid/i);
   write(r,guard,lf(read(r,guard)).replace('{{DEFAULT_BRANCH}}','trunk').replaceAll('\n','\r\n'));
   commit(r,[guard],'Fill branch comment');
@@ -324,6 +379,7 @@ test('activation requires reviewed policy event settings registrations and prist
 
 test('Git preflight blocks conversion filters and context overrides before inspecting content',t=>{
   const ctx=project(t), {r,env}=ctx;
+  checkLineEndings(ctx);
   inert(ctx,()=>activate(ctx,'--dry-run'));
   inert(ctx,()=>activate(ctx,'--apply','--force'),/force|usage/i);
   inert(ctx,()=>activate({...ctx,env:{...env,GIT_DIR:path.join(r,'.git')}},'--apply'),/git/i);
