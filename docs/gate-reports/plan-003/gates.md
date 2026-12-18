@@ -109,3 +109,9 @@ The watcher verified [full dispatch 50131154712](https://github.com/real-sma11/E
 | CI gate | PASS with all three dependencies successful. |
 
 Both heavy jobs verified two package integrity pins for Codex CLI 0.177.4. In each profile they observed three shell denials and passed three automatic compactions, untrusted and spill controls. Each hybrid run also observed missing-pin STOP and denial. These results satisfy HYB-008. Each later head requires its own review and dispatch.
+
+## Internal kit path fix · 17 December 2026
+
+[Dispatch 50185268770](https://github.com/real-sma11/Engineering_template/actions/runs/50185268770) ran on `20c5e50d57b31bf53f00395e6bd27318d67043a5` after the fix in `16ae282`. The watcher matched draft registration [50185258105](https://github.com/real-sma11/Engineering_template/actions/runs/50185258105), workflow 455890623 and attempt 1. Quick passed three plan lints and 663 guard checks. Linux ran 61 tests in 59 seconds and Windows ran 61 in 258 seconds. Both had zero skips and leftovers. Each verified two package pins and ran both CLI 0.177.4 profiles with three automatic compactions, three shell denials, untrusted and spill controls, plus missing-pin STOP and denial for hybrid. The aggregate passed.
+
+Locally the parent passed 21 focused tests, all plan lints, 663 guard cases, 155 dashboard checks, a clean base comparison and 61 registered cases with zero skips or leftovers in 828 seconds. The independent review exposed additional activation gaps. These results cannot close HYB-013.

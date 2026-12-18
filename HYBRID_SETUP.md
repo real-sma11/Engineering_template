@@ -46,6 +46,23 @@ Check that the default branch in the settings is an actual branch name accepted 
 without expansion. For the five output paths, leave `working-tree-encoding` unspecified. Git prints the same
 value for a disabled attribute and the literal encoding named `unset`. If needed, use `!working-tree-encoding`
 on those paths in a reviewed attributes change. Recheck the project before retrying.
+Keep the eight base roles under `.claude/agents/` and the sixteen base skills under `.claude/skills/` tracked
+and filled, with the correct names. Preserve local policy edits and additional skills. Resolve every unfilled
+environment value in `.claude/settings.json`, including project-specific keys.
+
+The installer publishes LF bytes. When Git enforces strict `core.safecrlf`, make sure all five outputs can
+be staged without a line-ending change. If the project would check them out with CRLF, review a separate
+`.gitattributes` change with the following path rules, then retry in a clean fresh checkout. Keep the strict
+check enabled. Do not rely on `-text` alone when Git's attribute output is ambiguous.
+
+```gitattributes
+.claude/hooks/guard-bash.mjs text eol=lf
+.claude/hooks/session-start.mjs text eol=lf
+.engineering/runtime.mjs text eol=lf
+.engineering/runtime.json text eol=lf
+.engineering/runtime-lock.json text eol=lf
+```
+
 Never bypass a refusal with force. Older base installers can overwrite adapters with `--force`. The current
 `install.mjs` refuses hybrid traces even with that option.
 

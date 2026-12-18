@@ -107,6 +107,8 @@ Windows CI exposed a second issue in HYB-002 through HYB-004. A short directory 
 
 A further HYB-002, HYB-005 and HYB-006 review redirected the entire `hybrid/` directory within an otherwise valid kit. Regression tests in `22ffe8d` exposed a foreign release and both installers importing redirected modules. Require the pack command to verify the entry relative to the requested kit before emitting a release. Both installers must check both kit module paths before importing either. Preserve valid aliases above the kit and Codex-only setup for stock projects.
 
+Independent review of `20c5e50` reopened HYB-005. A clean CRLF checkout with strict Git line-ending checks accepted activation and then refused staging. Require a pre-write refusal for incompatible output conversion and a successful staging control for compatible settings. A second control activated without the required orchestrator skill and reviewer role. Require individually tracked, populated base skills and roles and filled settings environment entries. Exercise preview and apply, including snapshot comparisons.
+
 ## 7. Testing
 
 Run from the kit root on Node 24 with Git. Each command must exit zero after integration.
