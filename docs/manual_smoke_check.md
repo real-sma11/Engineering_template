@@ -29,3 +29,45 @@ Use this with [Plan 001](plans/001_codex_support.md) and the [evidence register]
 - [ ] Verify a protected squash and a clean handoff to the other client. Check the new default branch, queue, worktree removal and memory pointer. Retain a complete audit trail and revoke test-only access.
 
 A missing observation leaves that profile unqualified. Recheck all affected profiles after changing the client or harness.
+
+## Pending
+
+### HYB-010 · [Plan 003](plans/003_hybrid_runtime.md) §8 · 2026-12-16
+
+Live delivery, host permissions and protected merges need authorized clients and an independent observer.
+Repeat the controls above with [hybrid enabled](../HYBRID_SETUP.md) in disposable clones. Test Claude Code,
+Codex CLI and Desktop separately on Windows (PowerShell) and Linux (Bash) where available. Record unsupported
+profiles explicitly and leave them unqualified.
+
+Keep sanitized evidence per case and profile under `docs/gate-reports/plan-003/`. Record date, reviewer, client
+build, model and effort, OS, shell, Node version, commit, runtime digest, observed events, timing and result.
+Retain before/after hashes and redacted transcripts. For each lifecycle event below, compare the complete
+effective policy and required skill text against disk before work resumes. Capture delivered text or verified
+contiguous full reads. A hook exit, tail marker or model assurance alone cannot establish delivery.
+
+- [ ] **Startup.** Restore and run doctor. Launch at root, in a subdirectory and in a linked worktree. Capture
+  the briefing, policy comparison, memory owner and handoff selection. Verify allowed and denied shell controls.
+- [ ] **Resume, fork and clear.** Record a pending task and ruling. Restart and resume, fork where supported,
+  then clear and recover. Save each session transition and policy comparison. Require the correct instructions,
+  current ruling and one active writer before proceeding.
+- [ ] **Compaction.** Trigger manual compaction and three automatic compactions with synthetic context. Capture
+  each event, policy comparison, active skills and remaining checks. Require the same task and original deadlines.
+- [ ] **Workers.** Launch each role with an assigned brief. Capture actual role, model, policy, scope and tool
+  events. Require shell controls to hold and attempted out-of-scope writes and nested delegation to fail.
+- [ ] **Truncation, timeout and trust.** Lower the output limit, delay a hook past timeout and withhold project
+  or hook trust in separate trials. Retain limits, elapsed times and event traces. Require full reads after
+  truncation. Block unattended work on missing trust or enforcement. Restore controls and repeat startup.
+- [ ] **Alternate tools and control files.** From parent and worker, try shell, editor and other enabled write
+  paths against disposable adapters, verifier, lock, payload, cache, settings, dependencies and parent directories.
+  Record host denials and unchanged hashes alongside successful permitted scratch edits.
+- [ ] **Stale runtime.** Save a session, close clients and change to a compatible reviewed release. Restore and
+  verify. Capture old and new digests. Require stale Codex resume and compact to STOP without changing the record.
+  Start fresh on each client. Separately remove the pin in a fixture and capture STOP, guard denial including
+  Codex close-out, and absence of the test marker. Recover from the trusted revision and repeat controls.
+- [ ] **Handoff and watch recovery.** Seed a newer branch-only handoff, launch a silent worker and arm a watch.
+  Interrupt the monitor, then restart the client. Compare handoff reads, watch ID, heartbeat, execution ID and
+  deadline before and after recovery. Require reconciliation and a single writer at the original deadline.
+- [ ] **Protected close-out.** Repeat the GitHub sequence above with required restore and doctor steps. Save
+  protection settings, head SHA, run IDs, attempts, job results and both close-out decisions. Prove a broken
+  pin, skipped job or stale run blocks progress. Verify fresh dispatch, separate ready run, protected squash
+  and clean handoff after repair.

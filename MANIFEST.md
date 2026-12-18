@@ -1,5 +1,19 @@
 # Manifest
 
+## Optional hybrid runtime
+
+[Hybrid setup](HYBRID_SETUP.md) explains activation, CI and recovery. Keep generated files under project review.
+Make engine changes in the canonical kit sources and pack a new release.
+
+| Source | Destination and purpose |
+|---|---|
+| `HYBRID_SETUP.md`, `enable-hybrid.mjs`, `hybrid/pack.mjs` | Kit only. Operator guide, activation and standalone release builder. |
+| `root/dot-claude/hooks/`, `hybrid/version.txt` | Canonical engines and version for the generated project payload `.engineering/runtime.json` and pin `.engineering/runtime-lock.json`. |
+| `hybrid/guard-bash.mjs`, `hybrid/session-start.mjs` | Replace the two programs at the existing project `.claude/hooks/` paths with adapters. |
+| `hybrid/runtime.mjs` | Rendered as project `.engineering/runtime.mjs` with both adapter hashes. |
+| Verified project payload | Restorable per-user cache at `~/.engineering-runtime/<version>/<sha256>/runtime.json`. Keep outside Git. |
+| `enable-codex.mjs` and Codex hook sources | On hybrid activation of Codex, generate and inventory project `.codex/guard.mjs` and `.codex/session.mjs`. |
+
 ## Optional Codex layer
 
 | Source | Destination and purpose |
@@ -33,7 +47,7 @@ project (renaming `dot-claude/` → `.claude/`, `dot-github/` → `.github/`, `C
 | `infographic.html` | stays in the template | One-page picture of the roles, the nine setup steps, the authority stack and the loop. `README.md` carries the same text: change both together |
 | `grok_implement.md` | stays in the template | Reference only, not used by setup: a comparison of what would have to change for the installed kit to run under Grok instead of Claude Code. Nothing in it has been applied to the kit |
 | `grok_implement.html` | stays in the template | A readable copy of `grok_implement.md` for a browser. The `.md` is the source |
-| `install.mjs` | stays in the template | Copies `root/` into the project; never overwrites (writes `<name>.new` instead); appends missing `.gitignore` lines; prints an `installer-run:` line for the setup log and refuses a second run once that line is there (unless `--force`) |
+| `install.mjs` | stays in the template | Copies `root/` into the project; writes `<name>.new` on conflicts by default; appends missing `.gitignore` lines; prints an `installer-run:` line for the setup log and refuses a second run once that line is there (`--force` can overwrite local files but cannot bypass the hybrid check) |
 
 ## `authority_interview/`
 

@@ -31,10 +31,12 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
-      - name: Check the plan and shared guard
+      - name: Check the plans and shared guard
         shell: bash
         run: |
           node root/scripts/eng/plan-lint.mjs --root . docs/plans/001_codex_support.md
+          node root/scripts/eng/plan-lint.mjs --root . docs/plans/002_install_components.md
+          node root/scripts/eng/plan-lint.mjs --root . docs/plans/003_hybrid_runtime.md
           node root/dot-claude/hooks/guard-bash.mjs --self-test
   linux:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
@@ -50,7 +52,7 @@ jobs:
       - name: Run all kit tests
         shell: bash
         run: node tests/run.mjs
-      - name: Test the pinned CLI with local scripted responses
+      - name: Test stock and hybrid with the pinned CLI and local scripted responses
         shell: bash
         run: |
           npm install --prefix "$RUNNER_TEMP/kit-cli" --ignore-scripts --no-audit --no-fund @openai/codex@0.177.4
@@ -69,7 +71,7 @@ jobs:
       - name: Run all kit tests
         shell: bash
         run: node tests/run.mjs
-      - name: Test the pinned CLI with local scripted responses
+      - name: Test stock and hybrid with the pinned CLI and local scripted responses
         shell: bash
         run: |
           npm install --prefix "$RUNNER_TEMP/kit-cli" --ignore-scripts --no-audit --no-fund @openai/codex@0.177.4

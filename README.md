@@ -2,6 +2,10 @@
 
 **Experimental local Codex support.** The default install remains Claude Code. For Codex CLI or Codex Desktop start with [Codex setup](CODEX_SETUP.md). It explains the optional second step, shared memory, upgrades and independent qualification. Review the [live test matrix](docs/manual_smoke_check.md) before relying on automated operation.
 
+**Optional offline hook sharing.** After committing a completed base, follow [Hybrid setup](HYBRID_SETUP.md)
+to pin the command guard and session-start engines. Projects keep their own rules and approvals. If choosing
+both previews, commit hybrid before activating Codex. Live qualification is pending.
+
 A starter kit that sets up a software project so that one owner and an AI orchestrator can build it safely: written
 law the AI cannot change, a fixed loop every piece of work goes through (plan, review, build, verify, merge), and
 records that survive between sessions. It works for a new, empty project and for a project that already has code.
@@ -35,7 +39,7 @@ The setup ends with its own pull request merged (carrying the ruled work order a
 drafted and reviewed on its own branch, with a second handoff that rides plan 001's pull request. After that the
 project no longer needs this folder: everything it installs lives in `CLAUDE.md`, `docs/`, `.claude/`, `.github/`,
 `scripts/eng/` and the AI's memory. The setup AI offers to delete `engineering_template/`; keep a copy elsewhere if
-you want to start another project with it. The folder is never committed to the project's repository.
+you use either preview or want to start another project with it. The folder is never committed to the project's repository.
 
 ## Start a new project on an AI-run engineering process
 

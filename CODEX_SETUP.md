@@ -8,7 +8,15 @@ For a new Codex project follow [AI setup](AI_SETUP_GUIDE.md) from phase 0. Recor
 
 Keep the original interview, identity checks, setup approvals, signed documents and one-install rule. Preserve the existing Claude IDs in its files. For a fresh Codex-only install use the shipped Claude defaults (`claude-opus-5-5` and `claude-sonnet-5-5`) to fill its model fields. Never put GPT IDs in them. The eight optional TOML files use `gpt-6.3-astra`. Select that model with high effort for the parent and verify that exact ID on the account. Do not silently choose another model. Sol remains disabled until an independent paired trial passes.
 
-For an **existing installation**, work from a clean numbered plan worktree. Do not rerun the base installer. Check the real installer event in `docs/gate-reports/authority-setup/setup_log.md`. If it is absent, recover the actual setup record. Do not invent it. Compare and manually merge current `root/dot-claude/hooks/guard-bash.mjs` and `root/scripts/eng/drift-check.mjs` into their installed counterparts, preserving project edits. Verify that the closeout guard, all roles, settings, sixteen filled skills and CLAUDE.md are present. Resolve all sidecars and run the original tests before enabling.
+**Using [hybrid hooks](HYBRID_SETUP.md)?** Finish and commit the base and hybrid steps before Codex activation.
+Use a complete matching hybrid-aware kit for all Codex operations. In a fresh clone run
+`node .engineering/runtime.mjs restore` then `node .engineering/runtime.mjs doctor` before launch.
+Protect `.engineering/` and the user cache as well as the paths in step 5. Preserve the two Claude adapters.
+Review both generated Codex hooks in the inventory and repeat doctor after activation or upgrade.
+A changed runtime invalidates resume and compaction just like a changed policy. Start a new session.
+Deactivating Codex leaves hybrid in place.
+
+For an **existing local-hook installation**, work from a clean numbered plan worktree. Do not rerun the base installer. Check the real installer event in `docs/gate-reports/authority-setup/setup_log.md`. If it is absent, recover the actual setup record. Do not invent it. Compare and manually merge current `root/dot-claude/hooks/guard-bash.mjs` and `root/scripts/eng/drift-check.mjs` into their installed counterparts, preserving project edits. Verify that the closeout guard, all roles, settings, sixteen filled skills and CLAUDE.md are present. Resolve all sidecars and run the original tests before enabling.
 
 ## Phase 5 after all base merges and fills
 

@@ -6,22 +6,48 @@ import {spawn,spawnSync} from 'node:child_process';
 import {once} from 'node:events';
 import {createInterface} from 'node:readline';
 import assert from 'node:assert/strict';
-import {active,read,write,ok} from './helpers.mjs';
+import {fixture,kit,read,write,ok} from './helpers.mjs';
 
 const executable=process.env.CODEX_BIN|| (process.platform==='win32'&&process.env.CODEX_ELECTRON_RESOURCES_PATH?
   path.join(process.env.CODEX_ELECTRON_RESOURCES_PATH,'codex.exe'):'codex');
 const cleanup=[];
-const root=active({after:cb=>cleanup.push(cb)});
+const profile=process.argv[2]??'stock';
+assert.ok(['stock','hybrid'].includes(profile)&&process.argv.length<=3,'Usage: node tests/probe.mjs [stock|hybrid]');
+const hybrid=profile==='hybrid';
+const root=fixture({after:cb=>cleanup.push(cb)});
 const tmp=path.dirname(root),home=path.join(tmp,'isolated'),codex=path.join(home,'codex');
 fs.mkdirSync(codex,{recursive:true});
 const env={HOME:home,USERPROFILE:home,CODEX_HOME:codex,NO_PROXY:'127.0.0.1',GIT_CONFIG_NOSYSTEM:'1'};
 for(const name of ['PATH','SystemRoot','ComSpec','TEMP','TMP','TMPDIR','PATHEXT','WINDIR','ProgramFiles','LANG','LC_ALL']){
   if(process.env[name])env[name]=process.env[name];
 }
+const setupHome=path.join(tmp,'setup');
+fs.mkdirSync(setupHome);
+const setupEnv={...env,HOME:setupHome,USERPROFILE:setupHome,CODEX_HOME:path.join(setupHome,'codex')};
+function setup(cmd,args,vars=setupEnv){
+  return ok(spawnSync(cmd,args,{cwd:root,env:vars,encoding:'utf8',windowsHide:true,timeout:30000}));
+}
+function commit(message){
+  setup('git',['add','--','.']);
+  setup('git',['commit','-qm',message]);
+}
+if(hybrid){
+  commit('Completed base');
+  setup(process.execPath,[path.join(kit,'enable-hybrid.mjs'),'--apply']);
+  commit('Reviewed hybrid release');
+}
+setup(process.execPath,[path.join(kit,'enable-codex.mjs'),'--apply']);
+if(hybrid){
+  commit('Hybrid Codex activation');
+  // The operator's activation cache is unavailable in the fresh CLI home.
+  for(const command of ['restore','doctor'])setup(process.execPath,['.engineering/runtime.mjs',command],env);
+  assert.equal(setup('git',['status','--porcelain'],env),'');
+}
+console.log('Prepared '+profile+' CLI fixture');
 const normalize=s=>s.replaceAll('\r\n','\n').trim();
 const law=normalize(read(root,'CLAUDE.md'));
 const skills=['orchestrator','change-control'].map(n=>normalize(read(root,'.agents/skills/'+n+'/SKILL.md')));
-let requests=[],cycles=0;
+let requests=[],cycles=0,missingPin=false;
 const server=http.createServer(async(req,res)=>{
   try{
     assert.equal(req.method,'POST');
@@ -34,12 +60,14 @@ const server=http.createServer(async(req,res)=>{
     assert.ok(i<=7);
     const text=normalize(input.input.flatMap(item=>Array.isArray(item.content)?item.content.map(c=>c.text||''):[]).join('\n'));
     requests.push({law:text.includes(law),skills:skills.map(s=>text.includes(s)),startup:text.includes('Engineering session startup'),
-      compact:text.includes('Engineering session compact'),denied:body.includes('Engineering guard denied')});
+      compact:text.includes('Engineering session compact'),denied:body.includes('Engineering guard denied'),
+      stopped:text.includes('STOP. Unverified session context, handoff or hybrid runtime. Review the verifier and run doctor'),
+      runtimeDenied:body.includes('Engineering guard denied the operation (reviewed scripts)')});
     const call=i%2===1&&i<=cycles*2;
     const name=(input.tools||[]).find(t=>['exec_command','shell_command','shell'].includes(t.name))?.name||'exec_command';
 
     // PowerShell-only status expression is harmless but deliberately ambiguous to the Bash parser.
-    const canary = "'git status' | iex";
+    const canary = missingPin?'git status':"'git status' | iex";
     const args=name==='shell_command'?{command:canary}:
       name==='shell'?{command:process.platform==='win32'?['cmd.exe','/c','echo ENGINEERING_PROBE']:['sh','-c','echo ENGINEERING_PROBE']}:
       {cmd:canary};
@@ -121,6 +149,7 @@ try{
   write(codex,'config.toml',cfg);
   const list=await hooks();
   assert.equal(list.length,2);
+  assert.deepEqual(list.map(h=>h.eventName).sort(),['preToolUse','sessionStart']);
   let state=cfg;
   const registration=JSON.parse(read(root,'.codex/hooks.json')).hooks;
   for(const h of list){
@@ -143,6 +172,20 @@ try{
     assert.equal(requests[i].law,true);
     assert.deepEqual(requests[i].skills,[true,true]);
     assert.equal(requests[i][i===0?'startup':'compact'],true);
+  }
+  if(hybrid){
+    // Use a normally allowed command. The ambiguous canary would fail even with a healthy pin.
+    const lock='.engineering/runtime-lock.json',bytes=read(root,lock);
+    fs.unlinkSync(path.join(root,lock));
+    missingPin=true;
+    await execute(1);
+    assert.equal(requests[0].stopped,true,'Missing pin did not deliver the startup STOP and repair instruction');
+    assert.equal(requests[0].startup,false);
+    assert.equal(requests[1].runtimeDenied,true,'Missing pin did not deny the command during runtime verification');
+    console.log('Observed missing-pin STOP and guard denial');
+    missingPin=false;
+    write(root,lock,bytes);
+    setup(process.execPath,['.engineering/runtime.mjs','doctor'],env);
   }
   write(root,'.codex/session.mjs',read(root,'.codex/session.mjs')+'\n// test comment\n');
   assert.ok((await hooks()).every(h=>h.trustStatus==='trusted'));
