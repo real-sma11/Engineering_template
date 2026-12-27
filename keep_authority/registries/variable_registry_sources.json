@@ -1,0 +1,13 @@
+{
+  "_instructions": [
+    "Added empty by the engineering kit because the project's own rules documents had no such list. It changes only by an owner ruling: bump registry_version, and add an approvals entry to authority_map.json with the owner's words and the new digests.",
+    "Lists the only places where an operator- or user-configurable value may be declared. This file lists sources, not values.",
+    "An entry: id (snake_case), kind (env_schema, registry_json, settings_migration, typed_settings_export), path, scope (platform, account, team, user), owns, secrets (true if it names secret settings; values are never written in any file), change_authority (owner_ruling, operator_setting, user)."
+  ],
+  "registry_version": "1.0",
+  "status": "signed_off",
+  "approved_by": "{{APPROVED_BY}}",
+  "approved_on": "{{APPROVED_ON}}",
+  "output_path": "docs/reference/variable_registry.md",
+  "sources": []
+}

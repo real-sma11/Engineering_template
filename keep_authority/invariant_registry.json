@@ -1,0 +1,14 @@
+{
+  "_instructions": [
+    "Added empty by the engineering kit because the project's own rules documents had no such list. It changes only by an owner ruling: bump registry_version, and add an approvals entry to authority_map.json with the owner's words and the new digests.",
+    "Only this file defines invariants; code cites an id in a comment next to the enforcing line and never invents one.",
+    "The fields of an entry are explained in the invariant registry guide (role invariant_schema in authority_map.json).",
+    "status of an entry: planned (declared, not enforced yet), active (enforced and tested; enforcement_surfaces and tests both non-empty), deprecated (kept for history; never deleted)."
+  ],
+  "registry_version": "1.0",
+  "status": "signed_off",
+  "approved_by": "{{APPROVED_BY}}",
+  "approved_on": "{{APPROVED_ON}}",
+  "categories": {},
+  "invariants": []
+}

@@ -1,0 +1,362 @@
+{
+  "schema": 1,
+  "components": [
+    {
+      "id": "authority",
+      "title": "Rules documents",
+      "holds": "the kit's constitution, architecture, build sequence, glossary and registries, written with you in the setup interview",
+      "installer": "install.mjs",
+      "requires": [],
+      "default": true,
+      "paths": ["docs/authority/"],
+      "gitignore": [],
+      "writesFolders": ["docs/authority"],
+      "currentMarkers": [],
+      "phases": ["2.11", "3", "4", "5"]
+    },
+    {
+      "id": "claude",
+      "title": "Claude Code kit",
+      "holds": "CLAUDE.md, the agents, skills and hooks, plans, records, templates, the checks and the CI workflow",
+      "installer": "install.mjs",
+      "requires": ["authority"],
+      "default": true,
+      "paths": [
+        "CLAUDE.template.md",
+        "dot-claude/",
+        "dot-github/",
+        "docs/INDEX.md",
+        "docs/epics/",
+        "docs/follow_ups.md",
+        "docs/gate-reports/",
+        "docs/handoff/",
+        "docs/implementation/",
+        "docs/manual_smoke_check.md",
+        "docs/operations/",
+        "docs/plan_sequence.md",
+        "docs/plans/",
+        "docs/templates/",
+        "scripts/eng/",
+        "gitignore.append.txt"
+      ],
+      "gitignore": [".claude/settings.local.json", ".project-map/", "engineering_template/"],
+      "writesFolders": [
+        "docs/plans",
+        "docs/epics",
+        "docs/gate-reports",
+        "docs/handoff",
+        "docs/archive",
+        "docs/templates",
+        "docs/operations",
+        "docs/implementation",
+        ".claude",
+        ".github",
+        "scripts"
+      ],
+      "currentMarkers": [],
+      "phases": ["5", "6", "7", "8", "9"]
+    },
+    {
+      "id": "dashboard",
+      "title": "Live dashboard",
+      "holds": "a status page of the project, refreshed by scripts/dashboard/ when you switch it on",
+      "installer": "install.mjs",
+      "requires": ["claude"],
+      "default": true,
+      "paths": ["scripts/dashboard/"],
+      "gitignore": [".project-map/"],
+      "writesFolders": ["scripts/dashboard", ".project-map"],
+      "currentMarkers": [
+        {"file": "CLAUDE.md", "text": "**Live dashboard.**"},
+        {"file": ".claude/skills/orchestrator/SKILL.md", "text": "- Live dashboard, when the"}
+      ],
+      "phases": ["5", "9.5"]
+    },
+    {
+      "id": "codex",
+      "title": "Codex",
+      "holds": "the optional layer that lets Codex work under the same rules, skills and checks",
+      "installer": "enable-codex.mjs",
+      "requires": ["claude"],
+      "default": false,
+      "paths": [],
+      "gitignore": [],
+      "writesFolders": [".codex", ".agents"],
+      "currentMarkers": [
+        {"file": ".claude/hooks/guard-bash.mjs", "text": "export const strictGit"},
+        {"file": "scripts/eng/drift-check.mjs", "text": "codex-integrity"},
+        {"file": "scripts/eng/closeout-guard.mjs", "text": "--may-ready-or-merge"}
+      ],
+      "phases": ["1", "5", "6", "7"]
+    }
+  ],
+  "keepAuthority": {
+    "roles": {
+      "constitution": {
+        "title": "Constitution",
+        "stack": "the product's laws and non-negotiables",
+        "purpose": "Product contract, laws, data ownership, permissions, write path, isolation, failure policy",
+        "when": "In full before any Class A plan and before any plan touching data, permissions or the write path; targeted sections otherwise",
+        "risk": "A"
+      },
+      "architecture": {
+        "title": "Architecture",
+        "stack": "scope, components, boundaries, data, providers",
+        "purpose": "Scope, components, data model, interfaces, providers, environments, security, deployment",
+        "when": "In full when drafting a plan that adds a component, provider, interface or environment; targeted sections otherwise",
+        "risk": "B"
+      },
+      "build_sequence": {
+        "title": "Build sequence",
+        "stack": "the order of work only, never behaviour",
+        "purpose": "Order of milestones and their gates; grants no scope",
+        "when": "At milestone transitions and when choosing the next plan",
+        "risk": "B"
+      },
+      "glossary": {
+        "title": "Glossary",
+        "stack": "the meaning of every product term",
+        "purpose": "One meaning per term",
+        "when": "Whenever writing a plan, spec, screen text or message",
+        "risk": "C"
+      },
+      "invariant_registry": {
+        "title": "Invariant registry",
+        "stack": "machine-checkable rules of the system",
+        "purpose": "Machine-checked system law",
+        "when": "Through the generated artifacts for all code; the raw JSON in full for registry edits, code-generation and drift-check work",
+        "risk": "A",
+        "generates": "invariant ids, validator metadata"
+      },
+      "invariant_schema": {
+        "title": "Invariant registry guide",
+        "stack": "how the invariant registry is read and changed; no law of its own",
+        "purpose": "The fields of the invariant registry and how it changes",
+        "when": "When adding or changing an invariant",
+        "risk": "C"
+      },
+      "error_codes": {
+        "title": "Error codes",
+        "stack": "the error codes",
+        "purpose": "Every refusal and failure, with status, retriability, user message",
+        "when": "Raw JSON only when adding a code (needs a ruling); code imports the generated objects",
+        "risk": "B",
+        "generates": "typed error objects"
+      },
+      "bounds": {
+        "title": "Bounds",
+        "stack": "the named limits",
+        "purpose": "Every numeric limit and who may raise it",
+        "when": "Raw JSON only when adding or changing a bound (needs a ruling); code imports the generated constants",
+        "risk": "A",
+        "generates": "named constants"
+      },
+      "variable_sources": {
+        "title": "Variable sources",
+        "stack": "where configurable variables may be declared",
+        "purpose": "Where configurable values may be declared",
+        "when": "When adding any configurable value or provider selector",
+        "risk": "B",
+        "generates": "a reference page at the file's `output_path` (once a generator exists)"
+      },
+      "other": {
+        "title": "Other rules document",
+        "stack": "rules the owner keeps here",
+        "purpose": "Rules the owner keeps in this file",
+        "when": "When a task touches what it covers",
+        "risk": "A"
+      }
+    },
+    "textExtensions": [".md", ".markdown", ".txt", ".rst", ".adoc", ".json", ".yaml", ".yml", ".toml"],
+    "adds": [
+      {"role": "invariant_registry", "path": "invariant_registry.json", "source": "keep_authority/invariant_registry.json"},
+      {"role": "error_codes", "path": "registries/error_codes.json", "source": "keep_authority/registries/error_codes.json"},
+      {"role": "bounds", "path": "registries/bounds.json", "source": "keep_authority/registries/bounds.json"},
+      {
+        "role": "variable_sources",
+        "path": "registries/variable_registry_sources.json",
+        "source": "keep_authority/registries/variable_registry_sources.json"
+      },
+      {"role": "invariant_schema", "path": "invariant_registry.md", "source": "keep_authority/invariant_registry.md"}
+    ]
+  },
+  "rewrite": {
+    "_about": "How the text files name the rules documents when the owner keeps their own (docs/plans/002_install_components.md, section 4.5). Applied in this order: blocks, absent, references, then paths and folders in one pass, longest first. Everything under \"find\" is exact text that stands once in the file under root/. {folder}, {path}, {path:<role>} and {n} are filled in by install.mjs.",
+    "blocks": [
+      {
+        "file": "CLAUDE.template.md",
+        "find": [
+          "1. `docs/authority/invariant_registry.json` — machine-checkable rules of the system",
+          "2. `docs/authority/system_constitution.md` — the product's laws and non-negotiables",
+          "3. `docs/authority/architecture.md` — scope, components, boundaries, data, providers",
+          "4. `docs/authority/build_sequence.md` — the order of work only, never behaviour",
+          "5. Implementation specs in `docs/implementation/` — one blueprint per area (`docs/implementation/README.md`)",
+          "",
+          "Supporting authority files: `docs/authority/registries/*.json` (error codes, bounds, the variable registry sources)",
+          "and `docs/authority/glossary.md` (the meaning of every product term)."
+        ],
+        "each": "{n}. `{path}` — {stack}",
+        "after": [
+          "{n}. Implementation specs in `docs/implementation/` — one blueprint per area (`docs/implementation/README.md`)",
+          "",
+          "These documents are the owner's own. They stay in `{folder}/`, in the order the owner approved in its map."
+        ]
+      },
+      {
+        "file": "docs/INDEX.md",
+        "find": [
+          "| 1 | `authority/invariant_registry.json` (+ `.md`) | Machine-checked system law | Through the generated artifacts for all code; the raw JSON in full for registry edits, code-generation and drift-check work | A | Constitution §3 (each entry cites a law) |",
+          "| 2 | `authority/system_constitution.md` | Product contract, laws, data ownership, permissions, write path, isolation, AI and outside-app law, failure policy | In full before any Class A plan and before any plan touching data, permissions or the write path; targeted sections otherwise | A | — |",
+          "| 3 | `authority/architecture.md` | Scope, components and write ownership, data model, interfaces, providers, environments, security, SLOs, deployment, deferred items | In full when drafting a plan that adds a component, provider, interface or environment; targeted sections otherwise | B | Constitution |",
+          "| 4 | `authority/build_sequence.md` | Order of milestones and their gates; grants no scope | At milestone transitions and when choosing the next plan | B | Constitution, architecture |",
+          "| — | `authority/glossary.md` | One meaning per term | Whenever writing a plan, spec, screen text or message | C | Constitution §2 |",
+          "| — | `authority/README.md` | How the stack works; sign-off log | First session of any new context | C | — |"
+        ],
+        "each": "| {n} | `{path}` | {purpose} | {when} | {risk} | — |"
+      },
+      {
+        "file": "docs/INDEX.md",
+        "find": [
+          "| `authority/invariant_registry.json` | invariant ids, validator metadata | Level-1 law | See above | A | Constitution §3 |",
+          "| `authority/registries/error_codes.json` | typed error objects | Every refusal and failure, with status, retriability, user message | Raw JSON only when adding a code (needs a ruling); code imports the generated objects | B | Constitution §10 |",
+          "| `authority/registries/bounds.json` | named constants | Every numeric limit and who may raise it | Raw JSON only when adding or changing a bound (needs a ruling); code imports the generated constants | A | Constitution §3, architecture §9 |",
+          "| `authority/registries/variable_registry_sources.json` | a reference page at the file's `output_path` (once a generator exists) | Where configurable values may be declared | When adding any configurable value or provider selector | B | Architecture §6 |"
+        ],
+        "each": "| `{path}` | {generates} | {purpose} | {when} | {risk} | — |",
+        "roles": ["invariant_registry", "error_codes", "bounds", "variable_sources"]
+      }
+    ],
+    "absent": [
+      {
+        "role": "architecture",
+        "file": "CLAUDE.template.md",
+        "find": [
+          "<!-- SETUP: name the code generator script and the generated-artifacts directory recorded in",
+          "docs/authority/architecture.md §3 (\"Registries → code\"). Until codegen exists, name the loader modules instead. -->"
+        ],
+        "replace": [
+          "<!-- SETUP: name the code generator script and the generated-artifacts directory once the project has them. Until",
+          "codegen exists, name the loader modules instead. -->"
+        ]
+      },
+      {
+        "role": "architecture",
+        "file": "CLAUDE.template.md",
+        "find": "4. A provider that is down follows the failure policy in `docs/authority/architecture.md`.",
+        "replace": "4. A provider that is down follows the failure policy the rules documents state; where they are silent, ask the owner."
+      },
+      {
+        "role": "architecture",
+        "file": "CLAUDE.template.md",
+        "find": "<!-- SETUP: fill one row per abstracted service from docs/authority/architecture.md. -->",
+        "replace": "<!-- SETUP: fill one row per abstracted service from the code; ask the owner where the code does not show it. -->"
+      },
+      {
+        "role": "architecture",
+        "file": "CLAUDE.template.md",
+        "find": "Every file belongs in exactly one place. If unsure, check `docs/authority/architecture.md`.",
+        "replace": "Every file belongs in exactly one place. If unsure, ask the owner."
+      },
+      {
+        "role": "architecture",
+        "file": "docs/INDEX.md",
+        "find": "The generator script and the generated directory are named in `authority/architecture.md` §3.",
+        "replace": "The generator script and the generated directory are named here once the project has them."
+      },
+      {
+        "role": "architecture",
+        "file": "dot-claude/skills/README.md",
+        "find": "| Architecture documents (`docs/authority/architecture.md`) |",
+        "replace": "| The rules documents (`docs/INDEX.md` lists them) |"
+      },
+      {
+        "role": "architecture",
+        "file": "dot-claude/skills/pr-diagram/SKILL.md",
+        "find": ["Do NOT load for the architecture authority document", "  (docs/authority/architecture.md), the PR"],
+        "replace": ["Do NOT load for the rules documents", "  (docs/INDEX.md lists them), the PR"]
+      },
+      {
+        "role": "build_sequence",
+        "file": "docs/templates/epic.md",
+        "find": ["(for example the first build of", "the product from docs/authority/build_sequence.md)."],
+        "replace": ["(for example the first build of", "the product)."]
+      },
+      {
+        "role": "build_sequence",
+        "file": "docs/templates/epic.md",
+        "find": "`docs/authority/build_sequence.md` §2 (stage 1)>",
+        "replace": "`{path:constitution}` §2>"
+      },
+      {
+        "role": "build_sequence",
+        "file": "docs/epics/README.md",
+        "find": "{{PROJECT_NAME}} from `docs/authority/build_sequence.md`.",
+        "replace": "{{PROJECT_NAME}}."
+      },
+      {
+        "role": "build_sequence",
+        "file": "docs/implementation/README.md",
+        "find": "<build_sequence.md milestone>",
+        "replace": "<the milestone, when the rules documents name one>"
+      }
+    ],
+    "references": [
+      {
+        "role": "architecture",
+        "file": "docs/INDEX.md",
+        "find": "named in `authority/architecture.md` §3.",
+        "replace": "named in `{path:architecture}` §3."
+      },
+      {
+        "role": "build_sequence",
+        "file": "docs/implementation/README.md",
+        "find": "<build_sequence.md milestone>",
+        "replace": "<{path:build_sequence} milestone>"
+      },
+      {
+        "role": "error_codes",
+        "file": "docs/implementation/README.md",
+        "find": "Each code from registries/error_codes.json",
+        "replace": "Each code from {path:error_codes}"
+      },
+      {
+        "role": "bounds",
+        "file": "docs/implementation/README.md",
+        "find": "Each bound from registries/bounds.json",
+        "replace": "Each bound from {path:bounds}"
+      }
+    ],
+    "setting": {
+      "file": "dot-claude/settings.template.json",
+      "find": "\"ENG_DB_REQUIRE_RLS\": \"{{DB_REQUIRE_RLS}}\"",
+      "replace": ["\"ENG_DB_REQUIRE_RLS\": \"{{DB_REQUIRE_RLS}}\",", "    \"ENG_AUTHORITY_DIR\": \"{folder}\""]
+    },
+    "paths": [
+      {"from": "docs/authority/system_constitution.md", "role": "constitution"},
+      {"from": "docs/authority/architecture.md", "role": "architecture"},
+      {"from": "docs/authority/build_sequence.md", "role": "build_sequence"},
+      {"from": "docs/authority/glossary.md", "role": "glossary"},
+      {"from": "docs/authority/invariant_registry.json", "role": "invariant_registry"},
+      {"from": "docs/authority/invariant_registry.md", "role": "invariant_schema"},
+      {"from": "docs/authority/registries/error_codes.json", "role": "error_codes"},
+      {"from": "docs/authority/registries/bounds.json", "role": "bounds"},
+      {"from": "docs/authority/registries/variable_registry_sources.json", "role": "variable_sources"}
+    ],
+    "folders": [
+      {"from": "docs/authority/registries/*.json", "to": "{folder}/registries/*.json"},
+      {"from": "docs/authority/registries/", "to": "{folder}/registries/"},
+      {"from": "docs/authority/<file>.md", "to": "{folder}/<file>"},
+      {"from": "docs/authority/", "to": "{folder}/"},
+      {"from": "docs/authority", "to": "{folder}"}
+    ],
+    "allow": [
+      {
+        "file": "scripts/dashboard/tokens.mjs",
+        "match": "secur|authority",
+        "reason": "a regular expression over agent descriptions, not a path"
+      },
+      {"file": "scripts/eng/drift-check.mjs", "reason": "a program: it reads the rules folder from ENG_AUTHORITY_DIR"},
+      {"file": "dot-claude/hooks/session-start.mjs", "reason": "a program: it reads the rules folder from ENG_AUTHORITY_DIR"}
+    ]
+  }
+}

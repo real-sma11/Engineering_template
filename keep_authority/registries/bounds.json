@@ -1,0 +1,12 @@
+{
+  "_instructions": [
+    "Added empty by the engineering kit because the project's own rules documents had no such list. It changes only by an owner ruling: bump registry_version, and add an approvals entry to authority_map.json with the owner's words and the new digests.",
+    "Every numeric limit the product enforces or promises is one bound here. Code imports the generated constant and never writes the number itself.",
+    "An entry: name (UPPER_SNAKE), value, unit, why, applies_to, may_be_raised_by (owner_ruling, plan or operator_setting), source_refs. Every bound code uses needs an at-limit and an over-limit test."
+  ],
+  "registry_version": "1.0",
+  "status": "signed_off",
+  "approved_by": "{{APPROVED_BY}}",
+  "approved_on": "{{APPROVED_ON}}",
+  "bounds": []
+}

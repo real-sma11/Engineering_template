@@ -15,6 +15,8 @@ Local runs use Node 24 on Linux in a clean shell with no Git configuration overr
 | CMP-001 | `grep -rE 'engineering-kit-test-\|[0-9]{4}-[0-9]{2}-[0-9]{2}T' tests/goldens/default` | Prints nothing |
 | CMP-001 | Workflow run 52130658937, dispatched on `3a4f1a8` | All four jobs passed; `windows` matches the same committed goldens |
 | CMP-002 | `node tests/run.mjs` | Red on purpose: 54 new cases fail, 41 older cases pass (table below) |
+| CMP-003 | `node --test tests/components.test.mjs`, ownership and rewrite-table cases | Both pass: 84 default paths, every rewrite entry found once, every line of the search covered |
+| CMP-003 | `git diff --stat 51f1b22 -- root` | Empty |
 
 ## CMP-002: every new case red before the build
 
