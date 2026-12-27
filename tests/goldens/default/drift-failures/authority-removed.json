@@ -1,0 +1,21 @@
+{
+  "exit": 1,
+  "stdout": [
+    "PASS plan-lint",
+    "FAIL authority-json",
+    "    FAIL docs/authority does not exist",
+    "FAIL invariants",
+    "    FAIL docs/authority/invariant_registry.json is missing",
+    "PASS registry-signoff",
+    "PASS placeholders",
+    "PASS ci-gate",
+    "PASS db-setup-mirror",
+    "PASS db-rls-coverage",
+    "PASS index-paths",
+    "drift-check: PASS 7 / WARN 0 / FAIL 2",
+    ""
+  ],
+  "stderr": [
+    ""
+  ]
+}

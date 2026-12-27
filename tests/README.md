@@ -36,3 +36,19 @@ git diff -- tests/fixtures/base-install/
 
 Review the diff: it must list exactly the installed files you meant to change. Commit it together with the change.
 Never regenerate the record to silence a difference you cannot explain.
+
+## The default behaviour (`goldens/`)
+
+`goldens.test.mjs` runs the installer without options, the drift check and the session-start hook in throwaway projects
+and compares their output, exit code and files with `goldens/default/`. The files were written from the kit at commit
+`51f1b22`, before parts of the kit could be chosen, so they prove that a default installation still behaves as it did
+then. Linux and Windows compare with the same files: `goldens/mask.mjs` takes out the folder names, the timestamps, the
+path separators and the order in which the system lists a folder, and nothing else.
+
+```
+node tests/goldens/create-goldens.mjs --check
+```
+
+names the first difference. A few messages were changed on purpose; they are not in the goldens, and
+`components.test.mjs` asserts each of them. Never write the goldens again to silence a difference: fix the change that
+caused it. `--kit <folder>` writes them from another copy of the kit, such as a worktree at `51f1b22`.

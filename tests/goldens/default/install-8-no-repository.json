@@ -1,0 +1,11 @@
+{
+  "exit": 2,
+  "stdout": [
+    ""
+  ],
+  "stderr": [
+    "install: \"<ROOT>\" is not a git repository (no .git). Run \"git init\" first, then run this again.",
+    ""
+  ],
+  "files": []
+}

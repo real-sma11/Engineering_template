@@ -1,0 +1,24 @@
+{
+  "exit": 1,
+  "stdout": [
+    "PASS plan-lint",
+    "PASS authority-json",
+    "FAIL invariants",
+    "    FAIL docs/authority/invariant_registry.json is missing",
+    "WARN registry-signoff",
+    "    WARN docs/authority/registries/bounds.json is draft and still holds 1 _example entry (bounds: MAX_UPLOAD_BYTES); delete them before sign-off",
+    "    WARN docs/authority/registries/error_codes.json is draft and still holds 1 _example entry (codes: RATE_LIMITED); delete them before sign-off",
+    "    WARN docs/authority/registries/variable_registry_sources.json is draft and still holds 1 _example entry (sources: env_schema); delete them before sign-off",
+    "PASS placeholders",
+    "PASS ci-gate",
+    "PASS db-setup-mirror",
+    "PASS db-rls-coverage",
+    "FAIL index-paths",
+    "    FAIL docs/INDEX.md names `authority/invariant_registry.json` but docs/authority/invariant_registry.json does not exist",
+    "drift-check: PASS 6 / WARN 1 / FAIL 2",
+    ""
+  ],
+  "stderr": [
+    ""
+  ]
+}

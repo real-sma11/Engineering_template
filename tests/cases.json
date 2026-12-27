@@ -8,6 +8,9 @@
     "a registered handoff is found under any name of its worktree folder; a link inside a worktree leads only to a registered worktree",
     "project memory requires consent, rejects collision and validates registered handoffs"
   ],
+  "goldens.test.mjs": [
+    "default behaviour equals the goldens"
+  ],
   "guard.test.mjs": [
     "strict hook handles malformed input and denies the PowerShell assignment",
     "both parser decisions replay all original fixtures and expose conservative denials",

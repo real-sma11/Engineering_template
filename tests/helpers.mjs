@@ -44,25 +44,39 @@ export function removeTemp(dir, seconds = 10) {
 }
 const remove = (dir) => { const code = removeTemp(dir); if (code) throw Object.assign(Error('Could not remove '+dir+': '+code),{code}); };
 process.on('exit', () => { for (const dir of [...created]) removeTemp(dir, 2); });
-export function fixture(t,filled=true) {
+// An empty Git repository (branch trunk) in a new throwaway folder; `init` false leaves out the repository.
+export function project(t,init=true) {
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),tempPrefix));
   created.add(tmp);
   t.after(()=>remove(tmp));
   const r=path.join(tmp,'Demo project é');
   fs.mkdirSync(r);
+  if(!init) return r;
   git(r,'init','--quiet','-b','trunk');
   git(r,'config','user.name','Fixture');
   git(r,'config','user.email','test@example.invalid');
-  const output=ok(node(r,path.join(kit,'install.mjs')));
-  if(!filled) return r;
-  write(r,log,'# Test setup\n\n## Events\n\n- '+output.trim().split('\n').at(-1)+'\n');
+  return r;
+}
+export const lastLine=output=>output.trim().split(/\r?\n/).at(-1);
+// The setup log as the setup AI writes it: the installer's last output line under Events.
+export const record=(r,...outputs)=>write(r,log,'# Test setup\n\n## Events\n\n'+outputs.map(o=>'- '+lastLine(o)+'\n').join(''));
+// Fills the installed text files the way the setup does; paths under `skip` (a kept rules folder) stay as they are.
+export function fill(r,skip=null) {
   for(const p of fs.readdirSync(r,{recursive:true}).map(p=>p.replaceAll('\\','/'))) {
     if(!/^(?:CLAUDE.md|\.claude\/|\.github\/|docs\/(?!templates\/))/.test(p) || !/\.(md|json|yml)$/.test(p)) continue;
+    if(skip && p.startsWith(skip+'/')) continue;
     write(r,p,read(r,p).replace(/\{\{DEFAULT_BRANCH\}\}/g,'trunk')
       .replace(/\{\{(?:MIGRATIONS_DIR|DB_SETUP_SCRIPT)\}\}/g,'none')
       .replace(/\{\{[A-Z][A-Z_0-9]*\}\}/g,'sample')
       .replace(/<!--\s*(?:(?:OPTIONAL\.\s*)?FILL\b|SETUP:)[\s\S]*?-->/g,''));
   }
+}
+export function fixture(t,filled=true,from=kit) {
+  const r=project(t);
+  const output=ok(node(r,path.join(from,'install.mjs')));
+  if(!filled) return r;
+  record(r,output);
+  fill(r);
   return r;
 }
 export function active(t){
