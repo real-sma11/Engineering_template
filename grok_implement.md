@@ -31,7 +31,7 @@ The smallest port keeps the install target as `.claude/` (compat on), patches th
 
 ## 2. How a Claude Code session uses this kit
 
-Setup is phases 0–9 in `AI_SETUP_GUIDE.md`, matching the owner's nine steps in `HUMAN_GUIDE.md`. `install.mjs` copies only `root/` into the project root. It renames `dot-claude/` to `.claude/`, `dot-github/` to `.github/`, `CLAUDE.template.md` to `CLAUDE.md`, and `*.template.json` to `*.json`. It never overwrites (it writes `*.new`). It appends missing lines from `root/gitignore.append.txt`. It does not touch `~/.claude`. A second run is refused once the setup log contains `installer-run:`, unless `--force`.
+Setup is phases 0–9 in `AI_SETUP_GUIDE.md`, matching the owner's nine steps in `HUMAN_GUIDE.md`. `install.mjs` copies only `root/` into the project root. It renames `dot-claude/` to `.claude/`, `dot-github/` to `.github/`, `CLAUDE.template.md` to `CLAUDE.md`, and `*.template.json` to `*.json`. It never overwrites (it writes `*.new`). It appends missing lines from `root/gitignore.append.txt`. It does not touch `~/.claude`. A second run is refused once the setup log contains `installer-run:`, unless `--force`, which refuses to overwrite a file with uncommitted changes. It can install only some parts (`--only`, `--skip`), keep the owner's own rules documents (`--keep-authority`) and add a part later.
 
 After that, a Claude Code session works like this:
 

@@ -14,18 +14,37 @@
 //   under docs/templates/ are listed separately (filled each time a template is used — leave them).
 //   It does NOT touch ~/.claude (memory and global skills are copied by the AI following the setup guide).
 //
-// Run it ONCE. After a successful real run it prints one line, exactly:
+// Parts (components.json): the rules documents, the Claude Code kit and the live dashboard are installed by default; Codex
+//   is added with enable-codex.mjs.
+//   --list-components          what each part holds and needs, and whether this project has it, lacks it, or has an older
+//                              copy that must be brought up to date before a part that depends on it is added
+//   --only a,b | --skip a,b    installs chosen parts; a part whose needs are neither chosen nor installed is refused
+//   --keep-authority <folder>  the owner's own rules documents stay in that folder, byte for byte. Its authority_map.json
+//                              says what each one is and what the owner approved (AI_SETUP_GUIDE.md, "Choosing parts"). The
+//                              kit's text files then name those documents, and the kit adds only the empty lists its rules
+//                              need. Nothing in the folder is ever overwritten, with --force neither
+//   --show <path>              prints one file exactly as it would be written, and writes nothing
+//
+// Everything is checked before the first write: a refused run changes nothing, and a stopped run is finished by running
+// the same command again.
+//
+// Record each run. A real run prints one line, last, exactly:
 //   installer-run: <UTC date and time, e.g. 2026-01-31T09:15:00Z> files-created=<n> written-as-new=<n> overwritten=<n>
-// which is recorded in docs/gate-reports/authority-setup/setup_log.md. When that file exists and holds a line that
-// contains "installer-run:" anywhere (on its own, or inside a setup-log Events entry such as "- <date> phase 5: installer-run: ..."),
-// install.mjs REFUSES to run again (exit 1), dry runs included, because a second run after the documents were filled
-// writes a ".new" copy of every filled file. --force overrides the refusal (and then overwrites changed files).
+// and with chosen parts or a kept folder the same line behind its parts:
+//   installer-components: <part>,<part> [authority=kept:<folder>] installer-run: ...
+// It is recorded in docs/gate-reports/authority-setup/setup_log.md, on its own or inside an Events entry such as
+// "- <date> phase 5: installer-run: ...". A part that file records is REFUSED on a later run (exit 1), dry runs included,
+// because a second run after the documents were filled writes a ".new" copy of every filled file. --force overrides the
+// refusal and overwrites changed files; it refuses, before any write, when one of them is untracked or has uncommitted
+// changes, so the old text stays in git. It never switches between kept and kit rules documents.
 //
-// Usage (from the new project's root, which must be a git repository):
-//   node engineering_template/install.mjs [--dry-run] [--force]
+// Usage (from the project's root, which must be a git repository):
+//   node engineering_template/install.mjs [--list-components] [--only a,b | --skip a,b] [--keep-authority <folder>]
+//                                         [--show <path>] [--dry-run] [--force]
 //
-// Exit codes: 0 = done (or dry run done), 1 = refused: the setup log records an earlier run (use --force only if you
-// mean it), 2 = usage error or precondition not met (no root/ folder, not a git repo).
+// Exit codes: 0 = done (or dry run done), 1 = refused: the setup log records these parts or another choice of rules
+// documents, 2 = usage error or precondition not met (no root/ folder, not a git repo, a part that lacks what it needs, a
+// kept folder or map that cannot be used, text that would be lost).
 
 import { isUtf8 } from 'node:buffer';
 import { spawnSync } from 'node:child_process';

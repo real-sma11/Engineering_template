@@ -29,6 +29,11 @@ If the session stops before setup is finished (a usage limit, a closed window), 
 folder and paste the second box from `START_PROMPT.md`. Progress is saved in
 `docs/gate-reports/authority-setup/setup_log.md`.
 
+**You do not have to install everything.** Keep the rules documents you already have
+(`node engineering_template/install.mjs --keep-authority <folder>`), leave a part out (`--only`, `--skip`), or add one
+later: `node engineering_template/install.mjs --list-components` shows the four parts and what your project has.
+`HUMAN_GUIDE.md` section 15 has the examples.
+
 ## When setup is finished
 
 The setup ends with its own pull request merged (carrying the ruled work order and the first handoff), then plan 001
@@ -79,7 +84,7 @@ Steps marked **Owner** need the owner. The AI does the others from `AI_SETUP_GUI
 | 3. The AI reads what exists | AI | Code, stack and CI. In an existing project it also surveys the rules the code already enforces and your old documents, so it confirms what it found instead of asking. | `authority_interview/` |
 | 4. Interview: fill the authority documents | **Owner** | Batches of up to four plain questions, each with options and a recommendation. An old document is adopted (its text carried in word for word), merged or archived, by your choice. You always sign the new document, and the original is kept in `docs/archive/`. | `QUESTION_BANK.md` |
 | 5. Read-back and sign-off | **Owner** | The AI summarises each document in plain language. You confirm. From here they are read-only law, and any gap between them and existing code becomes an early plan. | `FILLING_PROTOCOL.md` |
-| 6. Install the operating system | AI | `node engineering_template/install.mjs`, then fill the project's placeholders. The installer never overwrites a file you already have. | `CLAUDE.md` · `.claude/` · `scripts/eng/` · `docs/` |
+| 6. Install the operating system | AI | `node engineering_template/install.mjs`, then fill the project's placeholders. The installer never overwrites a file you already have. It can also install only some parts, or keep the rules documents you have. | `CLAUDE.md` · `.claude/` · `scripts/eng/` · `docs/` |
 | 7. Seed memory and global skills | AI | Standing rules the AI keeps between sessions; optional helper skills per user. | `memory_seed/` · `global/skills/` |
 | 8. Protect the default branch | **Owner** | Pull requests only, required checks: drift check and the CI gate. Free for a public repository; a private one needs a paid GitHub plan. | GitHub settings (owner) |
 | 9. Rule the work order, draft plan 001 | AI | The work order merges with the setup itself. Plan 001 is drafted next, and the loop starts. | `docs/plan_sequence.md` · `docs/plans/` |
@@ -178,7 +183,8 @@ Details: `root/scripts/dashboard/README.md` (installed as `scripts/dashboard/REA
 | `infographic.html` | A one-page picture of the model and the nine setup steps (open it in a browser; the same content is in this README) | Stays in this folder |
 | `grok_implement.md` (+ `.html`) | Reference only: what would change to run the kit under Grok instead of Claude Code. Setup does not use it | Stays in this folder |
 | `authority_interview/` | The question bank, the protocol the AI uses to interview the owner, and the survey that scans an existing project to prefill facts and sort its old documents | Stays in this folder |
-| `install.mjs` | The installer: copies `root/` into the project, never overwriting the owner's files | Stays in this folder |
+| `install.mjs` | The installer: copies `root/`, or chosen parts of it, into the project, never overwriting the owner's files | Stays in this folder |
+| `components.json`, `keep_authority/` | The four parts as data, and the empty lists the kit adds beside rules documents the owner keeps | Stay in this folder; an added list goes into the kept folder |
 | `root/CLAUDE.template.md` | The project's standing instructions for the AI | `CLAUDE.md` at the project root |
 | `root/docs/` | The authority documents (the law), templates and record files | `docs/` |
 | `root/dot-claude/` | Agent roles, skills (step-by-step protocols), hooks and settings | `.claude/` |

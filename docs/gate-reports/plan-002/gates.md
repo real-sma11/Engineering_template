@@ -29,6 +29,8 @@ Local runs use Node 24 on Linux in a clean shell with no Git configuration overr
 | CMP-008 | Workflow run 52132742031, dispatched on `5b92751` with CMP-009 to CMP-015 still to build | `quick` passed; `linux`, `windows` and `CI gate` failed, as expected for unbuilt tasks. One failure was a real Windows one: a test asked `cmd` for a short name with the wrong quoting. The test is fixed; the installer was right |
 | CMP-011 | `node --test tests/components.test.mjs`: the phase-ids case, and one added case that runs the digest command printed in `FILLING_PROTOCOL.md` | Pass |
 | CMP-011 | `grep -n -- "--keep-authority" AI_SETUP_GUIDE.md`; `grep -n "uncommitted" AI_SETUP_GUIDE.md` | The phase 5 command and the `--force` text of phase 5 step 2 are there |
+| CMP-012 | `node --test tests/components.test.mjs`: the guide-commands case | Pass: the three examples have five steps or fewer and their commands run |
+| CMP-012 | `grep -c "list-components" README.md HUMAN_GUIDE.md CODEX_SETUP.md MANIFEST.md install.mjs`; `grep -n "uncommitted" install.mjs MANIFEST.md` | 1, 2, 1, 2 and 7; the `--force` text is in both. `HUMAN_GUIDE.html` and `grok_implement.html` were re-rendered for the changed parts by hand, because the kit ships no renderer |
 
 ## CMP-002: every new case red before the build
 

@@ -22,6 +22,29 @@ Save your progress as you go in docs/gate-reports/authority-setup/setup_log.md, 
 stops. Tell me at the end of each phase what is done and what comes next.
 ```
 
+## If you already have rules documents
+
+Add this to the first message, with your folder in place of the dots. Use it when you want to keep your documents exactly
+as they are; there is then no interview.
+
+```text
+I already have rules documents and want to keep them as they are.
+My rules documents are in the folder: …
+Follow "I already have rules documents" in the section "Choosing parts" of engineering_template/AI_SETUP_GUIDE.md.
+```
+
+## To add a part to a project that is already set up
+
+```text
+This project was set up with the engineering template in engineering_template/. I want to add a part to it.
+
+Add a part: …   (Live dashboard, Codex, or another part that node engineering_template/install.mjs --list-components shows)
+
+Read the section "Choosing parts" of engineering_template/AI_SETUP_GUIDE.md whole, then follow "Adding a part later" as a
+numbered plan in its own worktree. For Codex, follow engineering_template/CODEX_SETUP.md. Change nothing in my rules
+documents, and ask me before anything that is mine to decide.
+```
+
 ## To resume a setup that was interrupted
 
 ```text
