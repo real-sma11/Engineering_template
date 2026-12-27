@@ -799,7 +799,8 @@ plan is PROPOSED with only owner-question markers left, each with a brief sent.
    main checkout, never inside a worktree: how Claude Code names the memory folder for a session opened in a worktree
    is not verified; it reads its memory's project state and the handoff named there).
 7. Offer to delete `engineering_template/`. With a yes: `rm -rf engineering_template` from the project root and
-   remove its line from `.git/info/exclude`. Suggest the owner keeps a copy elsewhere for another project.
+   remove its line from `.git/info/exclude`. Suggest the owner keeps a copy elsewhere: another
+   project needs it, and so does adding a part to this one later.
 
 **Ask the owner:** the live dashboard (step 5); the deletion; whether to start building plan 001 now.
 

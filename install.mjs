@@ -36,7 +36,8 @@
 // "- <date> phase 5: installer-run: ...". A part that file records is REFUSED on a later run (exit 1), dry runs included,
 // because a second run after the documents were filled writes a ".new" copy of every filled file. --force overrides the
 // refusal and overwrites changed files; it refuses, before any write, when one of them is untracked or has uncommitted
-// changes, so the old text stays in git. It never switches between kept and kit rules documents.
+// changes, so the old text stays in git. It never switches between kept and kit rules documents. With --force, chosen
+// parts or a kept folder, a link that leads a write outside the project or into the kept folder is refused too.
 //
 // Usage (from the project's root, which must be a git repository):
 //   node engineering_template/install.mjs [--list-components] [--only a,b | --skip a,b] [--keep-authority <folder>]
@@ -49,7 +50,7 @@
 import { isUtf8 } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -288,6 +289,14 @@ const kitFiles = (parts) =>
     });
 
 const at = (rel) => path.join(dstRoot, ...rel.split('/'));
+// Something has this name, a broken link included.
+const present = (p) => {
+  try {
+    return Boolean(lstatSync(p));
+  } catch {
+    return false;
+  }
+};
 const contentOf = (rel) => {
   try {
     return readFileSync(at(rel));
@@ -297,13 +306,13 @@ const contentOf = (rel) => {
 };
 
 // Git in the project, without any override from the environment. git() returns stdout, or null when git fails.
-const runGit = (args) => {
+const runGit = (args, dir = dstRoot) => {
   const env = { ...process.env };
   for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_PREFIX', 'GIT_NAMESPACE']) delete env[k];
-  return spawnSync('git', ['-C', dstRoot, ...args], { env, maxBuffer: 1 << 28, windowsHide: true });
+  return spawnSync('git', ['-C', dir, ...args], { env, maxBuffer: 1 << 28, windowsHide: true });
 };
-const git = (args) => {
-  const res = runGit(['--literal-pathspecs', ...args]);
+const git = (args, dir) => {
+  const res = runGit(['--literal-pathspecs', ...args], dir);
   return res.status === 0 ? res.stdout : null;
 };
 const gitIgnores = (rel) => {
@@ -312,22 +321,68 @@ const gitIgnores = (rel) => {
   return status === 0;
 };
 
-// Of these files, the ones whose current text is not in the last commit: untracked, ignored, staged or changed.
-const uncommitted = (files) => {
+// Of these files of a repository, the ones whose current text is not in its last commit: untracked, ignored, staged or
+// changed. A file of a repository inside this one (a submodule) is looked up there.
+const uncommitted = (files, repository = dstRoot) => {
   if (files.length === 0) return [];
-  const status = git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignored=matching', '--no-renames', '--', ...files]);
-  const flags = git(['ls-files', '-v', '-z', '--', ...files]);
+  const status = git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignored=matching', '--no-renames', '--ignore-submodules=none', '--', ...files], repository);
+  const flags = git(['ls-files', '-v', '-z', '--', ...files], repository);
   if (status === null || flags === null) refuse('--force needs git to check that no uncommitted text would be lost, and git could not read this project.');
-  const rows = status.toString().split('\0').filter(Boolean).map((l) => l.slice(3));
-  const dirty = new Set(files.filter((f) => rows.some((p) => p === f || (p.endsWith('/') && f.startsWith(p)))));
-  // git status does not look at files marked assume-unchanged (a small letter) or skip-worktree (S).
-  for (const line of flags.toString().split('\0').filter((l) => /^[a-zS] /.test(l))) {
-    const file = line.slice(2);
-    const now = git(['hash-object', '--', file]);
-    const then = git(['rev-parse', `HEAD:${file}`]);
-    if (now === null || then === null || !now.equals(then)) dirty.add(file);
+  const changed = new Set(status.toString().split('\0').filter(Boolean).map((l) => l.slice(3)));
+  const tracked = new Map(flags.toString().split('\0').filter(Boolean).map((l) => [l.slice(2), l[0]]));
+  return files.filter((file) => {
+    if (!tracked.has(file)) {
+      const full = path.join(repository, ...file.split('/'));
+      const top = git(['rev-parse', '--show-toplevel'], path.dirname(full))?.toString().replace(/\r?\n$/, '');
+      if (!top || !insideOf(realpathSync.native(repository), realpathSync.native(top))) return true;
+      const inner = realpathSync.native(top);
+      return uncommitted([slashed(path.relative(inner, realpathSync.native(full)))], inner).length > 0;
+    }
+    if (changed.has(file)) return true;
+    // git status does not look at files marked assume-unchanged (a small letter) or skip-worktree (S).
+    if (!/[a-zS]/.test(tracked.get(file))) return false;
+    const now = git(['hash-object', '--', file], repository);
+    const then = git(['rev-parse', `HEAD:${file}`], repository);
+    return now === null || then === null || !now.equals(then);
+  });
+};
+
+// Where a write at this path really lands: every link on it followed, also one whose target does not exist yet.
+const landing = (rel) => {
+  let p = at(rel);
+  const missing = [];
+  for (;;) {
+    const found = lstatSync(p, { throwIfNoEntry: false });
+    if (found?.isSymbolicLink()) {
+      p = path.resolve(realpathSync.native(path.dirname(p)), readlinkSync(p));
+    } else if (found) return path.join(realpathSync.native(p), ...missing);
+    else {
+      missing.unshift(path.basename(p));
+      p = path.dirname(p);
+    }
   }
-  return [...dirty].sort();
+};
+
+// Refuses a write that cannot succeed because something else stands on its path. Runs before landing().
+const checkWay = (rel) => {
+  const names = rel.split('/');
+  for (let n = 1; n <= names.length; n++) {
+    const part = names.slice(0, n).join('/');
+    const last = n === names.length;
+    let found;
+    try {
+      found = statSync(at(part), { throwIfNoEntry: false });
+    } catch (e) {
+      refuse(`${part} cannot be read (${e.code}). Remove or repair it, then run again.`);
+    }
+    if (!found) {
+      if (!last && present(at(part))) refuse(`${part} is a link to something that does not exist. Remove the link, then run again.`);
+      return;
+    }
+    if (found.isDirectory() === last) {
+      refuse(`${part} is a ${last ? 'folder' : 'file'}, and the kit needs a ${last ? 'file' : 'folder'} there. Move or rename it, then run again.`);
+    }
+  }
 };
 
 // ---- The owner's own rules documents: the folder and its map ----
@@ -358,6 +413,7 @@ const digest = (bytes) => {
   return createHash('sha256').update(text).digest('hex');
 };
 
+const slashed = (p) => p.split(path.sep).join('/');
 const insideOf = (root, target) => {
   const rel = path.relative(root, target);
   return rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel) ? null : rel;
@@ -387,7 +443,7 @@ const keptFolder = (value, parts, files) => {
   }
   const real = insideOf(root, realpathSync.native(full));
   if (real === null) refuse(outside);
-  const folder = real.split(path.sep).join('/');
+  const folder = slashed(real);
 
   const apart = 'keep the rules documents in their own folder (for example docs/rules) and run again.';
   if (folder === '') refuse(`The project folder is also where the kit writes all its files; ${apart}`);
@@ -396,7 +452,7 @@ const keptFolder = (value, parts, files) => {
   const low = (x) => x.toLowerCase();
   const overlaps = (other) => low(folder) === low(other) || low(folder).startsWith(`${low(other)}/`) || low(other).startsWith(`${low(folder)}/`);
   const kitHere = insideOf(root, realpathSync.native(here));
-  if (overlaps('engineering_template') || (kitHere && overlaps(kitHere.split(path.sep).join('/')))) refuse(`${folder} holds the kit itself; ${apart}`);
+  if (overlaps('engineering_template') || (kitHere && overlaps(slashed(kitHere)))) refuse(`${folder} holds the kit itself; ${apart}`);
   const others = parts.filter((x) => x.id !== 'authority');
   const taken = [...others.flatMap((x) => x.writesFolders), path.posix.dirname(SETUP_LOG), ...files.filter((f) => f.part !== 'authority').map((f) => f.rel)].find(overlaps);
   if (taken) refuse(`${folder} is also where the kit writes ${low(folder) === 'docs' ? 'its plans and records' : taken}; ${apart}`);
@@ -422,6 +478,7 @@ const readKept = (folder, keep, { approved, recorded }) => {
   const wrong = (text) => refuse(`${file}: ${text}.`);
   const bytes = safeRel(dstRoot, file) ? contentOf(file) : null;
   if (bytes === null) refuse(`${file} does not exist. Write it with the owner first (AI_SETUP_GUIDE.md, phase 3).`);
+  if (gitIgnores(file)) wrong('git ignores it, so it would never reach the repository. Remove that ignore rule, then run again');
   let map;
   try {
     map = parseJson(bytes);
@@ -492,13 +549,13 @@ const readKept = (folder, keep, { approved, recorded }) => {
   for (const p of map.order) if (!seen.has(p)) wrong(`"order" names ${p}, which is not a listed document`);
   for (const p of seen) if (map.order.filter((x) => x === p).length !== 1) wrong(`"order" must name every document exactly once; ${p} is missing or repeated`);
 
-  // The list equals what the folder holds.
+  // The list equals what the folder holds: also a broken link, and a name that is not UTF-8 (it holds \uFFFD here).
   const tracked = git(['ls-files', '-z', '--', folder]);
   const others = git(['ls-files', '-z', '--others', '--exclude-standard', '--', folder]);
   if (tracked === null || others === null) refuse(`git could not list ${folder}.`);
   const temporary = new Set(keep.adds.map((a) => a.path + TEMPORARY));
   const held = new Set(
-    `${tracked}${others}`.split('\0').filter((p) => p && existsSync(at(p))).map((p) => p.slice(folder.length + 1)).filter((p) => p !== MAP && !temporary.has(p)),
+    `${tracked}${others}`.split('\0').filter((p) => p && (present(at(p)) || p.includes('\uFFFD'))).map((p) => p.slice(folder.length + 1)).filter((p) => p !== MAP && !temporary.has(p)),
   );
   for (const d of map.documents) {
     if (held.has(d.path)) continue;
@@ -614,16 +671,18 @@ const show = (rel, files, kept, rewritten) => {
 
 const TEMPORARY = '.engineering-template.tmp';
 // One completed write of the run: `data` is a Buffer, or { copy: <file of the kit> }. With `atomic`, the text is
-// written beside the target and moved into place, so a stopped run never leaves half a file.
+// written beside the target and moved into place, so a stopped run never leaves half a file. A target that is a second
+// name of another file on the disk (a hard link) becomes a file of its own; the other one keeps its text.
 const writeOne = (rel, data, atomic = false) => {
   const target = at(rel);
   mkdirSync(path.dirname(target), { recursive: true });
+  if (!atomic && existsSync(target) && statSync(target).nlink > 1) unlinkSync(realpathSync(target));
   if (!Buffer.isBuffer(data)) copyFileSync(data.copy, target);
   else if (!atomic) writeFileSync(target, data);
   else {
-    const real = existsSync(target) ? realpathSync(target) : target;
+    const real = landing(rel);
     writeFileSync(real + TEMPORARY, data);
-    if (real !== target || existsSync(real)) chmodSync(real + TEMPORARY, statSync(real).mode);
+    if (existsSync(real)) chmodSync(real + TEMPORARY, statSync(real).mode);
     renameSync(real + TEMPORARY, real);
   }
   // after-write
@@ -709,11 +768,6 @@ const main = () => {
       sidecar.push({ part: f.part, text: `${rel}  (existing ${f.rel} kept)` });
     }
   }
-  const lost = uncommitted(overwritten.map((x) => x.text));
-  if (lost.length > 0) {
-    refuse(`--force would overwrite files with uncommitted changes: ${lost.join(', ')}. Commit them first, so the old text stays in git.`);
-  }
-
   // .gitignore: append the chosen parts' lines from gitignore.append.txt that are missing; never remove or reorder.
   const gitignoreAdded = [];
   let gitignore = null;
@@ -728,6 +782,26 @@ const main = () => {
       const sep = existing.length === 0 || existing.at(-1) === 0x0a ? '' : '\n';
       gitignore = Buffer.concat([existing, Buffer.from(`${sep}${gitignoreAdded.join('\n')}\n`)]);
     }
+  }
+
+  // Every write can succeed, and lands inside the project and outside the kept folder. A default installation without
+  // --force creates files and adds .gitignore lines, and keeps following the owner's links as it always did.
+  const root = realpathSync.native(dstRoot);
+  const lands = new Map(); // path of the kit -> where its text really goes, relative to the project
+  for (const rel of [...writes.map((w) => w.rel), ...(gitignore ? ['.gitignore'] : [])]) {
+    checkWay(rel);
+    if (!force && !selected) continue;
+    const real = insideOf(root, landing(rel));
+    if (real === null) refuse(`${rel} would be written outside the project, because a link is on its path. Remove the link, then run again.`);
+    lands.set(rel, slashed(real));
+    if (kept && slashed(real).startsWith(`${kept.folder}/`) && !kept.adds.some((a) => a.rel === rel)) {
+      refuse(`${rel} would be written into ${kept.folder}, where the rules documents stay as they are, because a link is on its path. Remove the link, then run again.`);
+    }
+  }
+  const lost = new Set(uncommitted([...new Set(overwritten.map((x) => lands.get(x.text)))]));
+  if (lost.size > 0) {
+    const files = overwritten.map((x) => x.text).filter((rel) => lost.has(lands.get(rel))).sort();
+    refuse(`--force would overwrite files with uncommitted changes: ${files.join(', ')}. Commit them first, so the old text stays in git.`);
   }
 
   // Everything has been checked; now write.

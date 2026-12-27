@@ -39,8 +39,8 @@ later: `node engineering_template/install.mjs --list-components` shows the four 
 The setup ends with its own pull request merged (carrying the ruled work order and the first handoff), then plan 001
 drafted and reviewed on its own branch, with a second handoff that rides plan 001's pull request. After that the
 project no longer needs this folder: everything it installs lives in `CLAUDE.md`, `docs/`, `.claude/`, `.github/`,
-`scripts/eng/` and the AI's memory. The setup AI offers to delete `engineering_template/`; keep a copy elsewhere if
-you want to start another project with it. The folder is never committed to the project's repository.
+`scripts/eng/` and the AI's memory. The setup AI offers to delete `engineering_template/`; keep a copy elsewhere
+to start another project with it or to add a part to this one later. The folder is never committed to the project's repository.
 
 ## Start a new project on an AI-run engineering process
 

@@ -388,8 +388,9 @@ removes the parts of the kit that do not apply. The law, the plans, the separate
 
 **Can I stop halfway through setup?** Yes. Progress is saved after every step; use the resume prompt.
 
-**Where is `engineering_template/` after setup?** The AI offers to delete it; nothing in the project depends on it.
-Keep a copy elsewhere to start another project.
+**Where is `engineering_template/` after setup?** The AI offers to delete it; nothing that is installed depends on it.
+Adding a part later needs the folder back, because its installer does that. Keep a copy elsewhere for that and to start
+another project.
 
 ---
 
@@ -425,7 +426,8 @@ you only answer its questions.
 
 ### Add a part later
 
-1. The AI runs `node engineering_template/install.mjs --list-components` and brings older files up to date first, as
+1. If the `engineering_template/` folder is gone, put your copy of it back first. The AI runs
+   `node engineering_template/install.mjs --list-components` and brings older files up to date first, as
    above.
 2. For the dashboard it previews `node engineering_template/install.mjs --only dashboard --dry-run`, then runs
    `node engineering_template/install.mjs --only dashboard`. Files of the other parts are not touched.

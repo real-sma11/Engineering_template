@@ -147,6 +147,12 @@ node engineering_template/install.mjs --show <path> [--keep-authority <folder>]
 2. The recorded-run refusal (exit 1) keeps its first two lines and replaces the advice with: `The part(s) <ids> are already installed. To add another part: --list-components, then --only <part>. To bring one file up to date: --show <path>, then merge it by hand. Only if you really mean to overwrite the installed files with the template again: add --force.`
 3. `--force` with an untracked or uncommitted file it would overwrite exits 2 before any write: `install: --force would overwrite files with uncommitted changes: <list>. Commit them first, so the old text stays in git.`
 4. A `.new` is written only when absent or identical; otherwise exit 2 before any write: `install: <file>.new already exists with other content. Merge or delete it, then run again.`
+5. A file where the kit needs a folder, a folder where it needs a file, or a broken link where it needs a folder exits 2 before any write, where the run used to crash part-way: `install: <path> is a file, and the kit needs a folder there. Move or rename it, then run again.`
+6. The lines added to `.gitignore` leave its other bytes as they are, also when it is not UTF-8; the run used to damage such a file.
+
+Items 5 and 6 were added on 2026-12-27, after the independent check of the build.
+
+**Links (2026-12-27, from the same check).** Item 3 is about the file a link leads to, and a file in a repository inside the project (a submodule) is looked up in that repository. With `--force`, chosen parts or a kept folder, a write that a link would lead outside the project or into the kept folder exits 2 before any write. A no-flag run without `--force` creates its files through the owner's links as it always did. Overwriting a file that has a second name on the disk (a hard link) leaves the other name's text alone.
 
 Nothing else on the no-flag path changes: the files, the other output lines, and the `installer-run:` line are as today.
 

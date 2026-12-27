@@ -736,6 +736,14 @@ const unsafePart = (root, rel) => {
   return null;
 };
 const safeRel = (root, rel) => unsafePart(root, rel) === null;
+// Something has this name, a broken link included.
+const present = (p) => {
+  try {
+    return Boolean(lstatSync(p));
+  } catch {
+    return false;
+  }
+};
 const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 // SHA-256 with CRLF read as LF, so that a checkout with other line endings has the same digest; a file with a NUL byte
@@ -836,7 +844,8 @@ function authorityMap(ctx) {
   const listing = [gitRead(root, '--literal-pathspecs', 'ls-files', '-z', '--', folder), gitRead(root, '--literal-pathspecs', 'ls-files', '-z', '--others', '--exclude-standard', '--', folder)];
   if (listing.includes(null)) fail(`git could not list ${folder}, so the map was not compared with it`);
   else {
-    const held = new Set(listing.join('').split('\0').filter((p) => p && ctx.exists(p)).map((p) => p.slice(folder.length + 1)));
+    // A broken link is held too, and so is a name that is not UTF-8 (it holds \uFFFD here).
+    const held = new Set(listing.join('').split('\0').filter((p) => p && (present(path.join(root, p)) || p.includes('\uFFFD'))).map((p) => p.slice(folder.length + 1)));
     for (const p of [...seen, AUTHORITY_MAP]) {
       if (held.has(p)) continue;
       fail(`${folder}/${p} is in the map but ${ctx.exists(`${folder}/${p}`) ? 'git ignores it' : 'does not exist'}`);
@@ -1464,6 +1473,7 @@ export const CHECKS = [
       const kept = keptAuthority(ctx);
       const text = ctx.read('docs/INDEX.md').replace(/```[\s\S]*?```/g, '');
       for (const m of text.matchAll(/`([^`\n]+)`/g)) {
+        if (kept?.folder && m[1].startsWith(`${kept.folder}/`) && ctx.exists(m[1])) continue; // its name may hold a "#"
         let span = m[1].trim().replace(/#.*$/, '').replace(/:\d+(-\d+)?$/, '');
         if (!span || /[\s*<>{}…|]|\.\.\.|NNN/.test(span)) continue;
         let rel = null;

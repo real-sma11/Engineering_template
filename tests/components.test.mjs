@@ -19,9 +19,10 @@ const slash=p=>p.replaceAll('\\','/');
 const install=(r,...args)=>node(r,path.join(kit,'install.mjs'),...args);
 const drift=(r,...args)=>node(r,'scripts/eng/drift-check.mjs',...args);
 const commit=(r,message='change')=>{git(r,'add','-A');git(r,'commit','-qm',message)};
-// Every file outside .git with the SHA-256 of its exact bytes.
+// Every file outside .git with the SHA-256 of its exact bytes, and every link with its target.
 const bytes=r=>Object.fromEntries(fs.readdirSync(r,{recursive:true}).map(slash).sort()
-  .filter(p=>p!=='.git'&&!p.startsWith('.git/')&&fs.lstatSync(path.join(r,p)).isFile()).map(p=>[p,sha(raw(r,p))]));
+  .filter(p=>p!=='.git'&&!p.startsWith('.git/')&&!fs.lstatSync(path.join(r,p)).isDirectory())
+  .map(p=>[p,fs.lstatSync(path.join(r,p)).isSymbolicLink()?'link to '+fs.readlinkSync(path.join(r,p)):sha(raw(r,p))]));
 const data=()=>{
   assert.ok(has(kit,'components.json'),'components.json is missing');
   return JSON.parse(read(kit,'components.json'));
@@ -384,6 +385,9 @@ test('--force refuses uncommitted files and overwrites committed ones',t=>{
   git(r,'update-index','--assume-unchanged','--',file);
   refused(r,['--force'],message(file));
   git(r,'update-index','--no-assume-unchanged','--',file);
+  git(r,'update-index','--skip-worktree','--',file);
+  refused(r,['--force'],message(file));
+  git(r,'update-index','--no-skip-worktree','--',file);
   git(r,'commit','-qam','edited');
   // An uncommitted file the run does not overwrite is not in the way.
   write(r,'notes.txt','mine');
@@ -391,6 +395,94 @@ test('--force refuses uncommitted files and overwrites committed ones',t=>{
   assert.equal(read(r,file),template);
   assert.equal(git(r,'show','HEAD:'+file),'edited again');
   assert.equal(read(r,'notes.txt'),'mine');
+});
+test('--force looks at the file a link leads to and never writes outside the project',t=>{
+  const r=project(t), tools=path.join(r,'tools'), away=path.join(path.dirname(r),'away');
+  const lost=list=>'--force would overwrite files with uncommitted changes: '+list+'. Commit them first, so the old text stays in git.';
+  const outside=p=>p+' would be written outside the project, because a link is on its path. Remove the link, then run again.';
+  write(r,'tools/eng/plan-lint.mjs','mine\n');
+  link(tools,path.join(r,'scripts'));
+  commit(r,'a linked folder');
+  write(r,'tools/eng/plan-lint.mjs','not committed\n');
+  refused(r,['--force'],lost('scripts/eng/plan-lint.mjs'));
+  commit(r,'committed');
+  ok(install(r,'--force'));
+  assert.ok(raw(r,'tools/eng/plan-lint.mjs').equals(raw(kit,'root/scripts/eng/plan-lint.mjs')));
+  fs.unlinkSync(path.join(r,'scripts'));
+  write(away,'eng/plan-lint.mjs','elsewhere\n');
+  link(away,path.join(r,'scripts'));
+  commit(r,'linked away');
+  refused(r,['--force'],outside('scripts/dashboard/README.md'));
+  refused(r,['--only','authority,claude'],outside('scripts/eng/closeout-guard.mjs'));
+  assert.deepEqual(Object.keys(bytes(away)),['eng/plan-lint.mjs']);
+  assert.equal(read(away,'eng/plan-lint.mjs'),'elsewhere\n');
+  fs.unlinkSync(path.join(r,'scripts'));
+  // A second name of the same file on the disk keeps its text.
+  const two=project(t);
+  write(two,'AGENTS.md','mine\n');
+  fs.linkSync(path.join(two,'AGENTS.md'),path.join(two,'CLAUDE.md'));
+  commit(two,'two names');
+  ok(install(two,'--force'));
+  assert.equal(read(two,'AGENTS.md'),'mine\n');
+  assert.ok(raw(two,'CLAUDE.md').equals(raw(kit,'root/CLAUDE.template.md')));
+  if(windows)return; // a link to a file needs extra rights there; the folder links above are junctions
+  const one=project(t);
+  write(one,'AGENTS.md','mine\n');
+  fs.symlinkSync('AGENTS.md',path.join(one,'CLAUDE.md'));
+  commit(one,'a linked file');
+  write(one,'AGENTS.md','not committed\n');
+  refused(one,['--force'],lost('CLAUDE.md'));
+  commit(one,'committed');
+  ok(install(one,'--force'));
+  assert.ok(raw(one,'AGENTS.md').equals(raw(kit,'root/CLAUDE.template.md')));
+  assert.equal(fs.readlinkSync(path.join(one,'CLAUDE.md')),'AGENTS.md');
+});
+test('--force looks inside a repository within the project',t=>{
+  const r=project(t), inner=path.join(r,'.claude'), message='--force would overwrite files with uncommitted changes: .claude/settings.json. Commit them first, so the old text stays in git.';
+  write(r,'.claude/settings.json','{}\n');
+  git(inner,'init','-q','-b','trunk');
+  for(const [k,v] of [['user.name','Fixture'],['user.email','test@example.invalid']])git(inner,'config',k,v);
+  refused(r,['--force'],message);
+  commit(inner,'inner');commit(r,'outer');
+  write(r,'.claude/settings.json','{"mine":1}\n');
+  refused(r,['--force'],message);
+  refused(r,['--only','authority,claude','--force'],message);
+  commit(inner,'inner again');
+  ok(install(r,'--force'));
+  assert.ok(raw(r,'.claude/settings.json').equals(raw(kit,'root/dot-claude/settings.template.json')));
+});
+test('git variables in the environment do not lead the checks to another repository',t=>{
+  const r=project(t), other=project(t);
+  write(r,'CLAUDE.md','not committed\n');
+  const env={...process.env,GIT_DIR:path.join(other,'.git'),GIT_WORK_TREE:other,GIT_INDEX_FILE:path.join(other,'.git','index')};
+  const res=spawnSync(process.execPath,[path.join(kit,'install.mjs'),'--force'],{cwd:r,env,encoding:'utf8',windowsHide:true});
+  assert.equal(res.stderr.trim(),'install: --force would overwrite files with uncommitted changes: CLAUDE.md. Commit them first, so the old text stays in git.');
+  assert.equal(read(r,'CLAUDE.md'),'not committed\n');
+});
+test('a file where a folder must be, or a folder where a file must be, is found before the first write',t=>{
+  const inTheWay=(p,is,needs)=>p+' is a '+is+', and the kit needs a '+needs+' there. Move or rename it, then run again.';
+  const r=project(t);
+  write(r,'docs','mine\n');
+  refused(r,[],inTheWay('docs','file','folder'));
+  refused(r,['--dry-run'],inTheWay('docs','file','folder'));
+  fs.unlinkSync(path.join(r,'docs'));
+  fs.mkdirSync(path.join(r,'docs/INDEX.md'),{recursive:true});
+  refused(r,['--force'],inTheWay('docs/INDEX.md','folder','file'));
+  fs.rmdirSync(path.join(r,'docs/INDEX.md'));
+  link(path.join(r,'gone'),path.join(r,'scripts'));
+  refused(r,[],'scripts is a link to something that does not exist. Remove the link, then run again.');
+  fs.unlinkSync(path.join(r,'scripts'));
+  if(!windows){ // a link to a file needs extra rights there
+    fs.symlinkSync('CLAUDE.md',path.join(r,'CLAUDE.md'));
+    refused(r,[],'CLAUDE.md cannot be read (ELOOP). Remove or repair it, then run again.');
+    fs.unlinkSync(path.join(r,'CLAUDE.md'));
+  }
+  ok(install(r));
+  const own=kept(t,{folder:'rules'});
+  write(own,'docs','mine\n');
+  refused(own,['--keep-authority','rules'],inTheWay('docs','file','folder'));
+  fs.unlinkSync(path.join(own,'docs'));
+  ok(install(own,'--keep-authority','rules'));
 });
 test('--force on one part leaves every other file as it is',t=>{
   const r=project(t);
@@ -426,6 +518,12 @@ test('the new .gitignore lines are added without changing the rest of the file',
   record(r,components('authority'));
   ok(install(r,'--only','claude'));
   assert.equal(raw(r,'.gitignore').toString('latin1'),own.toString('latin1')+'\n.claude/settings.local.json\n.project-map/\nengineering_template/\n');
+  if(windows)return; // a link to a file needs extra rights there
+  const linked=project(t);
+  fs.symlinkSync('ignore-rules',path.join(linked,'.gitignore'));
+  ok(install(linked));
+  assert.equal(fs.readlinkSync(path.join(linked,'.gitignore')),'ignore-rules');
+  assert.match(read(linked,'ignore-rules'),/^engineering_template\/$/m);
 });
 
 // ---- Keeping the owner's rules documents: the folder and the map ----
@@ -451,12 +549,29 @@ test('a kept folder that is outside, missing, ignored or behind a link is refuse
   write(r,'.gitignore','docs/rules/\n');
   refused(r,keep('docs/rules'),'git ignores docs/rules, so its documents would never reach the repository. Remove that ignore rule, then run again.');
   write(r,'.gitignore','*.bak\n');
-  ok(install(r,...keep('docs/rules')));
+  fs.unlinkSync(path.join(r,'docs/linked'));fs.unlinkSync(path.join(r,'docs/away'));
+  // A folder the kit writes that is a link into the kept folder.
+  link(path.join(r,'docs/rules'),path.join(r,'docs/templates'));
+  const into=p=>p+' would be written into docs/rules, where the rules documents stay as they are, because a link is on its path. Remove the link, then run again.';
+  refused(r,keep('docs/rules'),into('docs/templates/builder_brief.md'));
+  commit(r,'linked');
+  refused(r,[...keep('docs/rules'),'--force'],into('docs/templates/builder_brief.md'));
+  fs.unlinkSync(path.join(r,'docs/templates'));
+  // The constitution under a second name.
+  fs.linkSync(path.join(r,'docs/rules/PRD.md'),path.join(r,'CLAUDE.md'));
+  commit(r,'a second name');
+  const law=sha(raw(r,'docs/rules/PRD.md'));
+  ok(install(r,...keep('docs/rules'),'--force'));
+  assert.equal(sha(raw(r,'docs/rules/PRD.md')),law);
+  assert.notEqual(sha(raw(r,'CLAUDE.md')),law);
 });
 test('a kept folder that overlaps a folder the kit writes is refused',t=>{
   const r=kept(t);
   const also=(folder,what)=>folder+' is also where the kit writes '+what+'; keep the rules documents in their own folder (for example docs/rules) and run again.';
   refused(r,keep('docs'),also('docs','its plans and records'));
+  write(r,'SCRIPTS/rules/PRD.md','law\n');
+  refused(r,keep('SCRIPTS/rules'),also('SCRIPTS/rules','scripts'));
+  fs.rmSync(path.join(r,'SCRIPTS'),{recursive:true});
   refused(r,keep('.'),also('The project folder','all its files'));
   const all=data().components.filter(c=>c.id!=='authority').flatMap(c=>c.writesFolders);
   for(const f of ['docs/plans','docs/epics','docs/gate-reports','docs/handoff','docs/archive','docs/templates','docs/operations','docs/implementation',
@@ -546,6 +661,8 @@ test('the map is checked before anything is written',t=>{
     [{...map,order:[...map.order,'PRD.md']},'"order" must name every document exactly once; PRD.md is missing or repeated'],
     [{...map,order:[...map.order,'nope.md']},'"order" names nope.md, which is not a listed document'],
     [change('PRD.md',{eol:'raw'}),'PRD.md must have "eol": "lf"'],
+    [change('legal/Terms é, 2026.txt',{role:'architecture'}),'ARCHITECTURE.md and legal/Terms é, 2026.txt both have the role architecture: give one of them the role "other"'],
+    [{...map,approvals:[map.approvals[0],{on:'2026-12-21',by:'Sam Owner'},map.approvals[0]]},'"approvals" must hold the owner\'s approval: "on" (YYYY-MM-DD), "by", "words" and "documents"'],
     [{...map,approvals:[]},'"approvals" must hold the owner\'s approval: "on" (YYYY-MM-DD), "by", "words" and "documents"'],
     [approval({on:'yesterday'}),'"approvals" must hold the owner\'s approval: "on" (YYYY-MM-DD), "by", "words" and "documents"'],
     [approval({words:' '}),'"approvals" must hold the owner\'s approval: "on" (YYYY-MM-DD), "by", "words" and "documents"'],
@@ -560,6 +677,10 @@ test('the map is checked before anything is written',t=>{
   write(r,'docs/rules/'+mapFile,good);
   write(r,'.gitignore','.gitkeep\n');
   refused(r,keep('docs/rules'),mapProblem('.gitkeep is listed but git ignores it.'));
+  write(r,'.gitignore','registries/\n');
+  refused(r,keep('docs/rules'),mapProblem('registries/error_codes.json is listed but git ignores it.'));
+  write(r,'.gitignore',mapFile+'\n');
+  refused(r,keep('docs/rules'),mapProblem('git ignores it, so it would never reach the repository. Remove that ignore rule, then run again.'));
   write(r,'.gitignore','\n');
   ok(install(r,...keep('docs/rules')));
 });
@@ -573,6 +694,10 @@ test('a document with a role is readable text and a rules list has the shape the
     writeKeptMap(r,'docs/rules',{'LAW.rst':['constitution'],'x.bin':['other']});
     ok(install(r,...keep('docs/rules')));
   }
+  const broken=kept(t,{digests:false,documents:{'PRD.md':['constitution','law\n'],'codes.json':['error_codes','{ broken']}});
+  const no=install(broken,...keep('docs/rules'));
+  assert.match(no.stderr,/^install: docs\/rules\/authority_map\.json: codes\.json is not valid JSON: /);
+  assert.equal(no.status,2);
   const list={registry_version:'1.0',status:'signed_off',approved_by:'Sam Owner',approved_on:'2026-12-20',invariants:[]};
   const {status,...lacking}=list;
   for(const body of [lacking,{...list,invariants:{}},[]]){
@@ -623,6 +748,8 @@ test('the installer refuses every unsafe stored path in the map and the record',
     write(r,log,line+'\n');
     refused(r,['--only','dashboard'],'the record line in '+log+' is damaged. Restore it as the installer printed it, then run again:\n  '+line);
   }
+  write(r,log,components('claude','docs/rules')+'\n'+components('dashboard','docs/law')+'\n');
+  refused(r,['--only','dashboard'],log+' records two kept folders, docs/rules and docs/law. Restore the record lines as the installer printed them, then run again.');
   fs.unlinkSync(path.join(r,'docs/linked'));
   fs.unlinkSync(path.join(r,log));
   ok(install(r,...keep('docs/rules')));
@@ -674,6 +801,9 @@ test('a role nobody has leaves no dead reference',t=>{
   for(const p of Object.keys(bytes(r)).filter(p=>/^(CLAUDE\.md|docs|\.claude)/.test(p)&&p.endsWith('.md')))
     assert.doesNotMatch(read(r,p),/\/undefined|`rules\/`? §|\{\{(?:path|folder)/,p);
   assert.match(read(r,'CLAUDE.md'),/^4\. A provider that is down follows the failure policy/m);
+  // Nothing sends the reader to an architecture document, or to a level the owner's order does not have.
+  for(const p of Object.keys(bytes(r)).filter(p=>!p.startsWith('rules/')&&p.endsWith('.md')))
+    assert.doesNotMatch(read(r,p),/\bthe architecture\b(?! view)|architecture(?:'s| §| \(§)|\blevels? \d|level-1 law/i,p);
   assert.match(read(r,'docs/epics/README.md'),/first build of\s+\{\{PROJECT_NAME\}\}\. A normal plan needs no epic/);
 });
 test('text beside the name of the rules folder is left alone',t=>{
@@ -686,8 +816,14 @@ test('text beside the name of the rules folder is left alone',t=>{
   const before=bytes(r);
   ok(node(r,path.join(changed,'install.mjs'),...keep('docs/rules')));
   assert.ok(read(r,'docs/epics/README.md').includes(near.replace('`docs/authority/` or docs/authority.','`docs/rules/` or docs/authority.')),read(r,'docs/epics/README.md').slice(-420));
-  assert.ok(read(r,'docs/epics/README.md').endsWith('\n'+longer[1]+'\n'),read(r,'docs/epics/README.md').slice(-220));
+  assert.ok(read(r,'docs/epics/README.md').includes('\n'+longer[1]),read(r,'docs/epics/README.md').slice(-220));
   for(const p of Object.keys(before))assert.equal(sha(raw(r,p)),before[p],p);
+});
+test('a kit checked out with CRLF line endings writes the same text with CRLF',t=>{
+  const crlf=p=>dir=>{const f='root/'+p;write(dir,f,read(dir,f).replaceAll('\r\n','\n').replaceAll('\n','\r\n'))};
+  const changed=kitCopy(t,crlf('CLAUDE.template.md')), r=kept(t), plain=show(r,'CLAUDE.md',...keep('docs/rules')).toString().replaceAll('\r\n','\n');
+  ok(node(r,path.join(changed,'install.mjs'),...keep('docs/rules')));
+  assert.equal(read(r,'CLAUDE.md'),plain.replaceAll('\n','\r\n'));
 });
 test('the kit adds every list the owner lacks, empty and signed off, and only those',t=>{
   const r=kept(t);
@@ -756,6 +892,27 @@ test('an interrupted run is finished by running the same command again',t=>{
     assert.deepEqual(bytes(r),wanted);
     for(const p of law)assert.equal(bytes(r)[p],before[p]);
   }
+});
+test('a list or a .gitignore is never left half written',t=>{
+  const stop=kitCopy(t,dir=>{
+    const text=read(dir,'install.mjs');
+    assert.equal(text.split('renameSync(real').length,2,'one place moves a finished text into place');
+    write(dir,'install.mjs',text.replace('renameSync(real','process.exit(74);renameSync(real'));
+  });
+  const temporary=r=>Object.keys(bytes(r)).filter(p=>p.endsWith('.engineering-template.tmp'));
+  const r=kept(t), before=bytes(r), stopped=node(r,path.join(stop,'install.mjs'),...keep('docs/rules'));
+  assert.equal(stopped.status,74,stopped.stderr);
+  assert.deepEqual(temporary(r).map(p=>path.posix.dirname(p)),['docs/rules']);
+  assert.deepEqual(Object.keys(bytes(r)).filter(p=>!temporary(r).includes(p)),Object.keys(before),'no list has its name yet');
+  ok(install(r,...keep('docs/rules')));
+  assert.deepEqual(temporary(r),[]);
+  const plain=project(t);
+  write(plain,'.gitignore','dist\n');
+  assert.equal(node(plain,path.join(stop,'install.mjs')).status,74);
+  assert.equal(read(plain,'.gitignore'),'dist\n');
+  ok(install(plain));
+  assert.match(read(plain,'.gitignore'),/^dist\n/);
+  assert.deepEqual(temporary(plain),[]);
 });
 test('--show prints what the installer would write, also beside an installation',t=>{
   const r=kept(t), before=bytes(r);
@@ -859,6 +1016,14 @@ test('the drift check reports each way kept documents and their map can go wrong
     [()=>write(r,at+'PRD.md',read(r,at+'PRD.md').replace('Never','Seldom')),differs('PRD.md')],
     [()=>write(r,at+'registries/bounds.json',read(r,at+'registries/bounds.json').replace('"bounds": []','"bounds": [1]')),differs('registries/bounds.json')],
     [()=>edit(m=>{m.documents[1].role='constitution'}),'the map needs exactly one document with the role constitution, and has 2'],
+    [()=>edit(m=>{m.documents.find(d=>d.role==='other').role='architecture'}),'the map has 2 documents with the role architecture: only one may have it, the others are "other"'],
+    [()=>edit(m=>{m.documents[1].role='boss'}),at+'ARCHITECTURE.md has a role the kit does not know'],
+    [()=>edit(m=>{m.documents[1].eol='raw'}),at+'ARCHITECTURE.md must have "eol": "lf" in the map'],
+    [()=>edit(m=>{m.documents.push(m.documents[1])}),at+'ARCHITECTURE.md is in the map twice'],
+    [()=>edit(m=>{m.order.push('nope.md')}),'the order in the map names something that is not a document of the map'],
+    [()=>edit(m=>{m.approvals=[]}),'the map holds no approval by the owner'],
+    [()=>{fs.rmSync(path.join(r,at+'legal'),{recursive:true});write(r,at+'legal','x')},at+'legal is in the folder but not in the map'],
+    [()=>link(path.join(r,'gone'),path.join(r,at+'dangling')),at+'dangling is in the folder but not in the map'],
     [()=>edit(m=>{m.order.pop()}),'the order in the map must name every document exactly once: '+map.order.at(-1)+' is missing or repeated'],
     [()=>edit(m=>{delete m.approvals[0].documents['PRD.md']}),at+'PRD.md has no digest in the newest approval (2026-12-20)'],
     [()=>edit(m=>{m.folder='docs/other'}),'ENG_AUTHORITY_DIR is docs/rules, but the map in that folder names docs/other'],
@@ -887,6 +1052,12 @@ test('the drift check reports each way kept documents and their map can go wrong
   write(r,list,JSON.stringify({rules:[]}));
   approve(r,()=>{});
   failsWith(r,list+' has the role invariant_registry but not the shape the checks read ("invariants" as a list, "registry_version", "status", "approved_by", "approved_on")');
+});
+test('every document name the installer accepts passes the checks',t=>{
+  const documents={'PRD.md':['constitution','law\n'],'C#.md':['glossary','words\n'],'a#b (1) & c; d\'e, [x] {y} $1 50%.txt':['other','x\n'],'Größe ü.md':['build_sequence','1\n']};
+  const r=keptInstalled(t,{documents});
+  commit(r,'setup');
+  assert.deepEqual(passes(r).lines,[]);
 });
 test('an earlier approval and the record are compared with the default branch',t=>{
   const r=keptInstalled(t);

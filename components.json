@@ -224,6 +224,46 @@
         ],
         "each": "| `{path}` | {generates} | {purpose} | {when} | {risk} | — |",
         "roles": ["invariant_registry", "error_codes", "bounds", "variable_sources"]
+      },
+      {
+        "file": "docs/INDEX.md",
+        "find": [
+          "## Implementation specs (level 5; load only while their area is being built)"
+        ],
+        "each": "",
+        "roles": [],
+        "after": "## Implementation specs (below every rules document; load only while their area is being built)"
+      },
+      {
+        "file": "docs/implementation/README.md",
+        "find": [
+          "# Implementation specs (level 5)"
+        ],
+        "each": "",
+        "roles": [],
+        "after": "# Implementation specs"
+      },
+      {
+        "file": "docs/implementation/README.md",
+        "find": [
+          "It sits at level 5 of the authority stack: it applies the invariant registry, the",
+          "constitution and the architecture to one area in enough detail"
+        ],
+        "each": "",
+        "roles": [],
+        "after": [
+          "It sits below every rules document in the authority stack: it applies them",
+          "to one area in enough detail"
+        ]
+      },
+      {
+        "file": "docs/implementation/README.md",
+        "find": [
+          "Specs are not read-only like levels 1–4:"
+        ],
+        "each": "",
+        "roles": [],
+        "after": "Specs are not read-only like the rules documents:"
       }
     ],
     "absent": [
@@ -298,6 +338,156 @@
         "file": "docs/implementation/README.md",
         "find": "<build_sequence.md milestone>",
         "replace": "<the milestone, when the rules documents name one>"
+      },
+      {
+        "role": "architecture",
+        "file": "CLAUDE.template.md",
+        "find": "- **Generator script:** `<path recorded in architecture §3>`",
+        "replace": "- **Generator script:** `<its path>`"
+      },
+      {
+        "role": "architecture",
+        "file": "CLAUDE.template.md",
+        "find": "- **Generated directory:** `<path recorded in architecture §3>`",
+        "replace": "- **Generated directory:** `<its path>`"
+      },
+      {
+        "role": "architecture",
+        "file": "CLAUDE.template.md",
+        "find": "go through the single write path the architecture names.",
+        "replace": "go through one single write path, named here."
+      },
+      {
+        "role": "architecture",
+        "file": "CLAUDE.template.md",
+        "find": "outside the write path the architecture names",
+        "replace": "outside the single write path"
+      },
+      {
+        "role": "architecture",
+        "file": "CLAUDE.template.md",
+        "find": "outside the modules the architecture allows to query",
+        "replace": "outside the modules that may query the database"
+      },
+      {
+        "role": "architecture",
+        "file": "CLAUDE.template.md",
+        "find": "fill from the architecture document's component list.",
+        "replace": "fill from the project's folders; ask the owner where they do not show it."
+      },
+      {
+        "role": "architecture",
+        "file": "CLAUDE.template.md",
+        "find": "`.claude/settings.json` (architecture §8), the drift",
+        "replace": "`.claude/settings.json`, the drift"
+      },
+      {
+        "role": "architecture",
+        "file": "CLAUDE.template.md",
+        "find": [
+          "New primary keys use time-ordered IDs where the",
+          "   architecture says so."
+        ],
+        "replace": [
+          "New primary keys use time-ordered IDs where the",
+          "   rules documents say so."
+        ]
+      },
+      {
+        "role": "architecture",
+        "file": "CLAUDE.template.md",
+        "find": [
+          "the ruling is recorded, dated, in the",
+          "architecture (§4), and"
+        ],
+        "replace": [
+          "the ruling is recorded, dated, in the",
+          "rules documents, and"
+        ]
+      },
+      {
+        "role": "architecture",
+        "file": "CLAUDE.template.md",
+        "find": "3. Check the architecture and the area's implementation spec.",
+        "replace": "3. Check the other rules documents and the area's implementation spec."
+      },
+      {
+        "role": "architecture",
+        "file": "docs/implementation/README.md",
+        "find": "The components (architecture §3) it touches",
+        "replace": "The components it touches"
+      },
+      {
+        "role": "architecture",
+        "file": "docs/implementation/README.md",
+        "find": "<the constitution, architecture and registry sections this spec applies, precisely>",
+        "replace": "<the sections of the rules documents this spec applies, precisely>"
+      },
+      {
+        "role": "architecture",
+        "file": "docs/templates/builder_brief.md",
+        "find": "No alternate write path around the one the architecture names;",
+        "replace": "No alternate write path around the single one;"
+      },
+      {
+        "role": "architecture",
+        "file": "dot-claude/skills/decision-briefs/SKILL.md",
+        "find": "the specs, the architecture or an earlier ruling already settle",
+        "replace": "the specs, the rules documents or an earlier ruling already settle"
+      },
+      {
+        "role": "architecture",
+        "file": "dot-claude/skills/spec-extraction/SKILL.md",
+        "find": "in the package the architecture assigns",
+        "replace": "in the package that owns them"
+      },
+      {
+        "role": "architecture",
+        "file": "dot-claude/skills/build-stage/SKILL.md",
+        "find": "Every write goes through the path the architecture names;",
+        "replace": "Every write goes through the single write path;"
+      },
+      {
+        "role": "architecture",
+        "file": "dot-claude/skills/migration-authoring/SKILL.md",
+        "find": "1. Read the architecture's data section and the plan's §4.",
+        "replace": "1. Read what the rules documents say about data and the plan's §4."
+      },
+      {
+        "role": "architecture",
+        "file": "dot-claude/skills/migration-authoring/SKILL.md",
+        "find": [
+          "follow the architecture's id rule (for example time-ordered ids rather than random ones,",
+          "  if the architecture says so)."
+        ],
+        "replace": [
+          "follow the id rule of the rules documents (for example time-ordered ids rather than random ones,",
+          "  if they say so)."
+        ]
+      },
+      {
+        "role": "architecture",
+        "file": "dot-claude/skills/migration-authoring/SKILL.md",
+        "find": [
+          "no client grants unless the architecture",
+          "  says so)"
+        ],
+        "replace": [
+          "no client grants unless the rules",
+          "  documents say so)"
+        ]
+      },
+      {
+        "role": "architecture",
+        "file": "dot-claude/skills/migration-authoring/SKILL.md",
+        "find": "  (architecture §8), the migration that creates a table",
+        "replace": "  the migration that creates a table"
+      },
+      {
+        "role": "architecture",
+        "file": "dot-claude/skills/migration-authoring/SKILL.md",
+        "find": "where the architecture asks for ordered ones.",
+        "replace": "where the rules documents ask for ordered ones."
       }
     ],
     "references": [
