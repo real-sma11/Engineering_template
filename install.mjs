@@ -27,8 +27,10 @@
 // Exit codes: 0 = done (or dry run done), 1 = refused: the setup log records an earlier run (use --force only if you
 // mean it), 2 = usage error or precondition not met (no root/ folder, not a git repo).
 
+import { isUtf8 } from 'node:buffer';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -165,6 +167,7 @@ const readRecord = (parts) => {
       }
       ids.forEach((id) => add(id, line));
       if (m[2]) {
+        if (!safeRel(dstRoot, m[2])) refuse(`unsafe path ${JSON.stringify(m[2])} (the record line in ${SETUP_LOG})`);
         if (record.kept && record.kept !== m[2]) refuse(`${SETUP_LOG} records two kept folders, ${record.kept} and ${m[2]}. Restore the record lines as the installer printed them, then run again.`);
         record.kept = m[2];
         add('authority', line);
@@ -189,6 +192,11 @@ const codexActive = () => {
 // Refuses to switch between kept and kit rules documents, and to install a recorded part again without --force.
 const checkRecord = (chosen, record, keepOption, force) => {
   const own = record.installed.get('authority');
+  if (record.kept && keepOption !== undefined) {
+    const full = path.resolve(dstRoot, keepOption);
+    const same = existsSync(full) && existsSync(at(record.kept)) && realpathSync.native(full) === realpathSync.native(at(record.kept));
+    if (!same) refuse(`this project keeps its rules documents in ${record.kept}; the installer never changes to another folder (${keepOption}).\n  ${own}`, 1);
+  }
   if (record.kept && chosen.includes('authority')) {
     refuse(`this project keeps its rules documents in ${record.kept}; "authority" would install the kit's. Use --only claude,dashboard (add --force to overwrite).\n  ${own}`, 1);
   }
@@ -269,12 +277,20 @@ const contentOf = (rel) => {
   }
 };
 
-// Git in the project, without any override from the environment. Returns stdout, or null when git fails.
-const git = (args, input) => {
+// Git in the project, without any override from the environment. git() returns stdout, or null when git fails.
+const runGit = (args) => {
   const env = { ...process.env };
   for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_PREFIX', 'GIT_NAMESPACE']) delete env[k];
-  const res = spawnSync('git', ['-C', dstRoot, '--literal-pathspecs', ...args], { env, input, maxBuffer: 1 << 28, windowsHide: true });
+  return spawnSync('git', ['-C', dstRoot, ...args], { env, maxBuffer: 1 << 28, windowsHide: true });
+};
+const git = (args) => {
+  const res = runGit(['--literal-pathspecs', ...args]);
   return res.status === 0 ? res.stdout : null;
+};
+const gitIgnores = (rel) => {
+  const { status } = runGit(['check-ignore', '-q', '--', rel]);
+  if (status !== 0 && status !== 1) refuse(`git could not say whether it ignores ${rel}.`);
+  return status === 0;
 };
 
 // Of these files, the ones whose current text is not in the last commit: untracked, ignored, staged or changed.
@@ -293,6 +309,216 @@ const uncommitted = (files) => {
     if (now === null || then === null || !now.equals(then)) dirty.add(file);
   }
   return [...dirty].sort();
+};
+
+// ---- The owner's own rules documents: the folder and its map ----
+
+const MAP = 'authority_map.json';
+
+// The rule for every stored path (scripts/eng/drift-check.mjs and .claude/hooks/session-start.mjs carry the same one):
+// no empty, "." , ".." or ".git" name, no \, : or control character, no dot or space at the end of a name, no link.
+const safeRel = (root, rel) => {
+  if (typeof rel !== 'string') return false;
+  let p = root;
+  for (const name of rel.split('/')) {
+    if (!name || /^(?:\.{1,2}|\.git)$/i.test(name) || /[\\:\0-\x1f\x7f]|[. ]$/.test(name)) return false;
+    p = path.join(p, name);
+    try {
+      if (lstatSync(p, { throwIfNoEntry: false })?.isSymbolicLink()) return false;
+    } catch {
+      // a file stands where a folder is named: nothing there to follow
+    }
+  }
+  return true;
+};
+
+// SHA-256 with CRLF read as LF, so that a checkout with other line endings has the same digest; a file with a NUL
+// byte is not text and is hashed as it is.
+const digest = (bytes) => {
+  const text = bytes.includes(0) ? bytes : Buffer.from(bytes.toString('latin1').replaceAll('\r\n', '\n'), 'latin1');
+  return createHash('sha256').update(text).digest('hex');
+};
+
+const insideOf = (root, target) => {
+  const rel = path.relative(root, target);
+  return rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel) ? null : rel;
+};
+
+// The folder given on the command line, as it is spelled on disk, relative to the project and with "/".
+const keptFolder = (value, parts, files) => {
+  if (path.sep === '/' && value.includes('\\')) refuse(`unsafe path ${JSON.stringify(value)} (the kept folder)`);
+  const outside =
+    'The rules documents must be inside the project folder, so that the checks, CI and every agent can read them. ' +
+    'Copy or move them into the project (for example docs/rules/) and run again.';
+  const root = realpathSync.native(dstRoot);
+  const full = path.resolve(dstRoot, value);
+  const given = insideOf(dstRoot, full) ?? insideOf(root, full);
+  if (given === null) refuse(outside);
+  if (!existsSync(full) || !statSync(full).isDirectory()) refuse(`"${value}" is not a folder in this project. Name the folder that holds your rules documents.`);
+  let p = dstRoot;
+  for (const name of given.split(path.sep).filter(Boolean)) {
+    p = path.join(p, name);
+    if (lstatSync(p).isSymbolicLink()) refuse(`"${value}" is a link or lies behind one. Name the folder itself.`);
+  }
+  const real = insideOf(root, realpathSync.native(full));
+  if (real === null) refuse(outside);
+  const folder = real.split(path.sep).join('/');
+
+  const apart = 'keep the rules documents in their own folder (for example docs/rules) and run again.';
+  if (folder === '') refuse(`The project folder is also where the kit writes all its files; ${apart}`);
+  if (!safeRel(root, folder)) refuse(`unsafe path ${JSON.stringify(folder)} (the kept folder)`);
+  // Compared without letter case: on Windows and macOS two spellings are one folder.
+  const low = (x) => x.toLowerCase();
+  const overlaps = (other) => low(folder) === low(other) || low(folder).startsWith(`${low(other)}/`) || low(other).startsWith(`${low(folder)}/`);
+  const kitHere = insideOf(root, realpathSync.native(here));
+  if (overlaps('engineering_template') || (kitHere && overlaps(kitHere.split(path.sep).join('/')))) refuse(`${folder} holds the kit itself; ${apart}`);
+  const others = parts.filter((x) => x.id !== 'authority');
+  const taken = [...others.flatMap((x) => x.writesFolders), path.posix.dirname(SETUP_LOG), ...files.filter((f) => f.part !== 'authority').map((f) => f.rel)].find(overlaps);
+  if (taken) refuse(`${folder} is also where the kit writes ${low(folder) === 'docs' ? 'its plans and records' : taken}; ${apart}`);
+  if (!folder.split('/').every((name) => /^[A-Za-z0-9_-](?:[A-Za-z0-9._-]*[A-Za-z0-9_-])?$/.test(name))) {
+    refuse(`the folder name "${folder}" is not allowed: use only ASCII letters, digits, ".", "_" and "-", and no "." at the start or end of a name. Rename the folder, then run again.`);
+  }
+  if (gitIgnores(folder)) {
+    refuse(`git ignores ${folder}, so its documents would never reach the repository. Remove that ignore rule, then run again.`);
+  }
+  return folder;
+};
+
+const filled = (v) => typeof v === 'string' && v.trim() !== '';
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const parseJson = (bytes) => JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''));
+
+// Checks the folder's map and documents (the plan's section 4.4) and returns what the installation needs:
+// { folder, documents (in the approved order, { path, role }), byRole, adds (the files the kit adds, { rel, bytes }) }.
+// `approved` false, for --show: everything but the approval's words and digests, which --show helps to write.
+// `recorded` true: the kept folder is on record, so its added files may have been filled by a ruling since.
+const readKept = (folder, keep, { approved, recorded }) => {
+  const file = `${folder}/${MAP}`;
+  const wrong = (text) => refuse(`${file}: ${text}.`);
+  const bytes = safeRel(dstRoot, file) ? contentOf(file) : null;
+  if (bytes === null) refuse(`${file} does not exist. Write it with the owner first (AI_SETUP_GUIDE.md, phase 3).`);
+  let map;
+  try {
+    map = parseJson(bytes);
+  } catch (e) {
+    wrong(`it is not valid JSON: ${e.message}`);
+  }
+  if (!isObject(map) || map.schema !== 1 || typeof map.folder !== 'string' || !Array.isArray(map.order) || !Array.isArray(map.documents) || !Array.isArray(map.approvals)) {
+    wrong('it must be an object with "schema": 1, "folder", "order", "documents" and "approvals"');
+  }
+  if (!safeRel(dstRoot, map.folder)) wrong(`unsafe path ${JSON.stringify(map.folder)} ("folder")`);
+  if (map.folder !== folder) wrong(`its folder is "${map.folder}", but it is in ${folder}`);
+
+  const signed = (a) => isObject(a) && filled(a.by) && typeof a.on === 'string' && /^\d{4}-\d\d-\d\d$/.test(a.on);
+  if (approved && !(map.approvals.length > 0 && map.approvals.every((a) => signed(a) && filled(a.words) && isObject(a.documents)))) {
+    wrong('"approvals" must hold the owner\'s approval: "on" (YYYY-MM-DD), "by", "words" and "documents"');
+  }
+  if (!signed(map.approvals[0])) wrong('"approvals" must start with who approves and when: "on" (YYYY-MM-DD) and "by"');
+
+  // The list: every name, role and mark.
+  const byRole = new Map();
+  const seen = new Set();
+  for (const [i, d] of map.documents.entries()) {
+    if (!isObject(d) || typeof d.path !== 'string' || typeof d.role !== 'string') wrong(`document ${i + 1} needs a "path" and a "role"`);
+    if (!safeRel(dstRoot, `${folder}/${d.path}`)) wrong(`unsafe path ${JSON.stringify(d.path)} ("documents")`);
+    if (/[`|"<>*?]/.test(d.path) || (d.role !== 'other' && /(?:^|\/)\./.test(d.path))) {
+      wrong(`the document name ${JSON.stringify(d.path)} is not allowed: no \`, |, ", <, >, *, ? and no dot at the start of the name of a document with a role. Rename the file, then run again`);
+    }
+    if (d.path === MAP) wrong(`${MAP} does not list itself`);
+    if (seen.has(d.path)) wrong(`${d.path} is listed twice`);
+    seen.add(d.path);
+    if (!Object.hasOwn(keep.roles, d.role)) wrong(`${d.path} has the unknown role "${d.role}"`);
+    const add = keep.adds.find((a) => a.role === d.role);
+    if (d.added_by_kit) {
+      if (!add) wrong(`${d.path} is marked "added_by_kit", but the kit adds no document with the role ${d.role}`);
+      if (d.path !== add.path) wrong(`${d.path} is marked "added_by_kit", but the kit adds the role ${d.role} as ${add.path}`);
+    }
+    if (d.role === 'other' || d.role === 'constitution') continue;
+    if (byRole.has(d.role)) wrong(`${byRole.get(d.role)} and ${d.path} both have the role ${d.role}: give one of them the role "other"`);
+    byRole.set(d.role, d.path);
+  }
+  const laws = map.documents.filter((d) => d.role === 'constitution');
+  if (laws.length !== 1) wrong(`exactly one document needs the role constitution, found ${laws.length}`);
+  byRole.set('constitution', laws[0].path);
+
+  // The files the kit adds: one per role the owner has no document for, at a fixed name.
+  const adds = [];
+  const wouldBe = new Map(); // path in the folder -> the bytes the kit adds there
+  for (const a of keep.adds) {
+    const d = map.documents.find((x) => x.role === a.role);
+    if (d && !d.added_by_kit) continue;
+    const text = readFileSync(path.join(here, ...a.source.split('/')), 'utf8');
+    const own = Buffer.from(text.replace('"{{APPROVED_BY}}"', () => JSON.stringify(map.approvals[0].by)).replace('"{{APPROVED_ON}}"', () => JSON.stringify(map.approvals[0].on)));
+    const rel = `${folder}/${a.path}`;
+    const now = contentOf(rel);
+    if (now !== null || existsSync(at(rel))) {
+      if (!recorded && !now?.equals(own)) {
+        refuse(
+          `${rel} already exists, and the kit adds its own empty list there. Move or rename your file under your own ruling and list it as "other", ` +
+            `or, if it has the kit's shape, give it the role ${a.role} without "added_by_kit".`,
+        );
+      }
+    } else adds.push({ rel, bytes: own });
+    if (!d) wrong(`no document has the role ${a.role}: list ${a.path} with "added_by_kit": true, and the kit adds it empty`);
+    wouldBe.set(a.path, own);
+  }
+
+  // The order names every document once.
+  for (const p of map.order) if (!seen.has(p)) wrong(`"order" names ${p}, which is not a listed document`);
+  for (const p of seen) if (map.order.filter((x) => x === p).length !== 1) wrong(`"order" must name every document exactly once; ${p} is missing or repeated`);
+
+  // The list equals what the folder holds.
+  const tracked = git(['ls-files', '-z', '--', folder]);
+  const others = git(['ls-files', '-z', '--others', '--exclude-standard', '--', folder]);
+  if (tracked === null || others === null) refuse(`git could not list ${folder}.`);
+  const temporary = new Set(keep.adds.map((a) => a.path + TEMPORARY));
+  const held = new Set(
+    `${tracked}${others}`.split('\0').filter((p) => p && existsSync(at(p))).map((p) => p.slice(folder.length + 1)).filter((p) => p !== MAP && !temporary.has(p)),
+  );
+  for (const d of map.documents) {
+    if (held.has(d.path)) continue;
+    const there = existsSync(at(`${folder}/${d.path}`));
+    if (there || (d.added_by_kit && gitIgnores(`${folder}/${d.path}`))) wrong(`${d.path} is listed but git ignores it`);
+    if (!d.added_by_kit) wrong(`${d.path} is listed but does not exist`);
+  }
+  for (const p of held) if (!seen.has(p)) wrong(`${p} is in the folder but not listed. Give it a role, or list it as "other"`);
+
+  // Every text is one an agent can read, has the shape the checks need, and is the text the owner approved.
+  const newest = map.approvals.at(-1);
+  for (const d of map.documents) {
+    const now = contentOf(`${folder}/${d.path}`) ?? wouldBe.get(d.path);
+    if (now === undefined) wrong(`${d.path} cannot be read`);
+    if (d.role !== 'other' && !(keep.textExtensions.includes(path.extname(d.path).toLowerCase()) && !now.includes(0) && isUtf8(now))) {
+      wrong(`${d.path} is not a text file an agent can read (role ${d.role}). Ask the owner for a text or Markdown version, or list it as "other"`);
+    }
+    const eol = now.includes(0) ? 'raw' : 'lf';
+    if (d.eol !== eol) wrong(`${d.path} must have "eol": "${eol}"`);
+    if (d.role === 'invariant_registry') {
+      let list = null;
+      try {
+        list = parseJson(now);
+      } catch {
+        list = null;
+      }
+      if (!isObject(list) || !Array.isArray(list.invariants) || !['registry_version', 'status', 'approved_by', 'approved_on'].every((k) => filled(list[k]))) {
+        wrong(
+          `${d.path} has the role invariant_registry but not the shape the checks read ("invariants" as a list, "registry_version", "status", "approved_by", "approved_on"). ` +
+            'List it as "other", and the kit adds an empty one',
+        );
+      }
+    } else if (d.role !== 'other' && /\.json$/i.test(d.path)) {
+      try {
+        parseJson(now);
+      } catch (e) {
+        wrong(`${d.path} is not valid JSON: ${e.message}`);
+      }
+    }
+    if (!approved) continue;
+    if (!Object.hasOwn(newest.documents, d.path)) wrong(`${d.path} has no digest in the newest approval`);
+    if (newest.documents[d.path] !== digest(now)) wrong(`${d.path} differs from the newest approval. The owner approves the exact text: record its digest with their words`);
+  }
+  const role = new Map(map.documents.map((d) => [d.path, d.role]));
+  return { folder, byRole, adds, documents: map.order.map((p) => ({ path: p, role: role.get(p) })), added: wouldBe };
 };
 
 // ---- Writing ----
@@ -327,7 +553,8 @@ const main = () => {
   if (!existsSync(srcRoot) || !statSync(srcRoot).isDirectory()) {
     refuse(`"${srcRoot}" is missing. Run this from the project root as: node engineering_template/install.mjs`);
   }
-  const { components: parts } = kitData();
+  const kit = kitData();
+  const parts = kit.components;
   if (o['--list-components']) {
     listParts(parts, readRecord(parts));
     return;
@@ -343,20 +570,31 @@ const main = () => {
 
   const record = readRecord(parts);
   checkRecord(chosen, record, o['--keep-authority'], force);
-  checkNeeds(parts, chosen, record.installed);
+  const files = kitFiles(parts);
+  const keepValue = record.kept ?? o['--keep-authority'];
+  const kept =
+    keepValue === undefined || chosen.includes('authority')
+      ? null
+      : readKept(keptFolder(keepValue, parts, files), kit.keepAuthority, { approved: true, recorded: record.kept !== null });
+  checkNeeds(parts, chosen, new Set([...record.installed.keys(), ...(kept ? ['authority'] : [])]));
   // The dashboard's instructions live in the Claude Code kit's files; an older kit does not have them.
   if (chosen.includes('dashboard') && !chosen.includes('claude') && missingMarkers(parts.find((p) => p.id === 'dashboard')).length > 0) {
     refuse("the Claude Code kit's dashboard instructions are missing: update CLAUDE.md and .claude/skills/orchestrator/SKILL.md first (install.mjs --show <file>).");
   }
 
-  const selected = '--only' in o || '--skip' in o;
+  const selected = '--only' in o || '--skip' in o || kept !== null;
   const created = [];
   const skipped = [];
   const sidecar = [];
   const overwritten = [];
   const writes = []; // { rel, data, bytes }: everything this run writes, decided before the first write
 
-  for (const f of kitFiles(parts)) {
+  // First the lists the owner lacks. An added file is only ever created, never replaced.
+  for (const a of kept?.adds ?? []) {
+    writes.push({ rel: a.rel, data: a.bytes, bytes: a.bytes, atomic: true });
+    created.push({ part: 'authority', text: a.rel });
+  }
+  for (const f of files) {
     if (!chosen.includes(f.part)) continue; // a part that was not chosen is never read or written
     const bytes = readFileSync(f.full);
     const add = (rel) => writes.push({ rel, data: { copy: f.full }, bytes });
@@ -398,7 +636,7 @@ const main = () => {
 
   // Everything has been checked; now write.
   if (!dryRun) {
-    for (const w of writes) writeOne(w.rel, w.data);
+    for (const w of writes) writeOne(w.rel, w.data, w.atomic);
     if (gitignore) writeOne('.gitignore', gitignore, true);
   }
 
@@ -454,7 +692,7 @@ const main = () => {
   if (!dryRun) {
     const when = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
     console.log('install: record this exact line in docs/gate-reports/authority-setup/setup_log.md (it stops a second run):');
-    console.log(`${selected ? `installer-components: ${chosen.join(',')} ` : ''}installer-run: ${when} files-created=${created.length} written-as-new=${sidecar.length} overwritten=${overwritten.length}`);
+    console.log(`${selected ? `installer-components: ${chosen.join(',')} ${kept ? `authority=kept:${kept.folder} ` : ''}` : ''}installer-run: ${when} files-created=${created.length} written-as-new=${sidecar.length} overwritten=${overwritten.length}`);
   }
 };
 

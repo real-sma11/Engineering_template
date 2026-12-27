@@ -320,6 +320,12 @@
         "replace": "Each code from {path:error_codes}"
       },
       {
+        "role": "invariant_registry",
+        "file": "dot-claude/skills/invariants/SKILL.md",
+        "find": "`docs/authority/invariant_registry.json`, the highest authority document.",
+        "replace": "`{path:invariant_registry}`, the rules document a machine checks."
+      },
+      {
         "role": "bounds",
         "file": "docs/implementation/README.md",
         "find": "Each bound from registries/bounds.json",
