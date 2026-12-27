@@ -1,6 +1,6 @@
 # Plan 002: Install chosen parts of the kit, keep a project's existing rules documents in a folder the owner chooses, and add a part later
 
-**Status:** IN PROGRESS
+**Status:** SUPERSEDED
 **Created:** 2026-12-15
 **Risk class:** Class A — changes the installer, the drift check and the session-start hook that every installed project runs, and how the rules documents (the kit's law) can be set up. No product code; the kit has no registry or invariant of its own.
 **Branch:** `install-components`, new off `main` at `51f1b22` (plan 001 merged as #2; the dashboard as #1, `5dc1280`)
@@ -10,6 +10,10 @@
 **Authority docs:** None (the kit has no authority set). Compatibility baseline, at `main` `51f1b22`: `install.mjs` (whole); `enable-codex.mjs` `base()` (22–45), `requireCommitted()` (109–121), `// after-write` seam (210); `codex/.codex/files.mjs` `digest()` (52–56); `root/scripts/eng/drift-check.mjs` settings reader (649–657), `codexTrace` (728), `codexIntegrity` `file()` (738–745), checks `authority-json` (811), `invariants` (830), `registry-signoff` (897), `placeholders` (950), `index-paths` (1227), `runChecks` (1257); `root/dot-claude/hooks/session-start.mjs` (34, 111); `root/CLAUDE.template.md` §§ Authority Stack, Registry Artifacts, File Routing, Project Map; `root/docs/INDEX.md`; `root/docs/implementation/README.md`; `AI_SETUP_GUIDE.md` phases 0–9 and "Adapting the kit"; `authority_interview/FILLING_PROTOCOL.md` §0a, §7, §8; `CODEX_SETUP.md`; `tests/` (README, `run.mjs`, `cases.json`, `helpers.mjs`, `install.test.mjs`, `fixtures/create-manifest.mjs`, `fixtures/base-install/`); `.github/workflows/ci.yml`.
 
 ---
+
+> **Superseded by Plan 003 (hybrid runtime, branch `plan/003_hybrid_runtime`). Confirmed by the owner on 2026-12-27.**
+> Work stopped before CMP-001. All 19 tasks remain unchecked. Do not build from this checklist.
+> The ruling in §4.6, option (b), carries forward to any later plan for keeping an owner's own rules documents.
 
 ## 1. Why This Plan Exists
 
