@@ -521,6 +521,70 @@ const readKept = (folder, keep, { approved, recorded }) => {
   return { folder, byRole, adds, documents: map.order.map((p) => ({ path: p, role: role.get(p) })), added: wouldBe };
 };
 
+// ---- Naming the owner's documents in the kit's text files (components.json, "rewrite") ----
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\<>/-]/g, '\\$&');
+const joined = (v) => (Array.isArray(v) ? v.join('\n') : v);
+
+// Returns (source, bytes) => bytes for the kept documents. Programs (.mjs) read the folder from the settings instead.
+const makeRewriter = (rewrite, roles, kept) => {
+  const pathOf = (role) => `${kept.folder}/${kept.byRole.get(role)}`;
+  const fill = (text, values = {}) =>
+    joined(text).replace(/\{(folder|path:([a-z_]+)|[a-z]+)\}/g, (all, key, role) => {
+      if (key === 'folder') return kept.folder;
+      if (role) return pathOf(role);
+      return Object.hasOwn(values, key) ? String(values[key]) : all;
+    });
+  const block = (b) => {
+    const rows = kept.documents.filter((d) => !b.roles || b.roles.includes(d.role));
+    return [
+      ...rows.map((d, i) => fill(b.each, { ...roles[d.role], n: i + 1, path: `${kept.folder}/${d.path}` })),
+      ...(b.after ? [fill(b.after, { n: rows.length + 1 })] : []),
+    ].join('\n');
+  };
+  // One pass, longest name first, only where the name starts and ends a path. What a rule wrote is not read again.
+  const start = '(?<![A-Za-z0-9._/-])';
+  const rules = [
+    ...rewrite.paths.filter((p) => kept.byRole.has(p.role)).map((p) => ({ from: p.from, end: '(?![A-Za-z0-9_-]|\\.[A-Za-z0-9])', to: pathOf(p.role) })),
+    ...rewrite.folders.map((f) => ({ from: f.from, end: f.from.endsWith('/') ? '' : '(?=/|[^A-Za-z0-9._-]|$)', to: fill(f.to) })),
+  ].sort((a, b) => b.from.length - a.from.length);
+  const anyRule = new RegExp(rules.map((x) => `${start}(${escapeRe(x.from)})${x.end}`).join('|'), 'g');
+
+  return (source, bytes) => {
+    if (!/\.(md|json|ya?ml)$/.test(source)) return bytes;
+    const original = bytes.toString('utf8');
+    let text = original.replaceAll('\r\n', '\n');
+    const done = []; // text a rule wrote, held apart from the path rules below
+    const replace = (entry, value) => {
+      const find = joined(entry.find);
+      const from = text.indexOf(find);
+      if (from < 0 || text.indexOf(find, from + 1) >= 0) throw new Error(`components.json: this text must stand once in root/${source}: ${find}`);
+      done.push(value);
+      text = `${text.slice(0, from)}\uE000${done.length - 1}\uE001${text.slice(from + find.length)}`;
+    };
+    for (const b of rewrite.blocks) if (b.file === source) replace(b, block(b));
+    for (const a of rewrite.absent) if (a.file === source && !kept.byRole.has(a.role)) replace(a, fill(a.replace));
+    for (const e of rewrite.references) if (e.file === source && kept.byRole.has(e.role)) replace(e, fill(e.replace));
+    if (rewrite.setting.file === source) replace(rewrite.setting, fill(rewrite.setting.replace));
+    text = text.replace(anyRule, (...m) => rules[m.slice(1, rules.length + 1).findIndex((x) => x !== undefined)].to);
+    text = text.replace(/\uE000(\d+)\uE001/g, (_, i) => done[Number(i)]);
+    return Buffer.from(original.includes('\r\n') ? text.replaceAll('\n', '\r\n') : text);
+  };
+};
+
+// Prints exactly the bytes the installer writes at an installed path. Works before and after the installation.
+const show = (rel, files, kept, rewritten) => {
+  const f = files.find((x) => x.rel === rel);
+  if (kept && (!f || f.part === 'authority')) {
+    const name = rel.startsWith(`${kept.folder}/`) ? rel.slice(kept.folder.length + 1) : null;
+    if (kept.added.has(name)) return kept.added.get(name);
+    if (name === MAP || kept.documents.some((d) => d.path === name)) refuse(`${rel} is the owner's own document; the kit never writes it.`);
+    if (f) refuse(`this project keeps its rules documents in ${kept.folder}; the kit's ${rel} is not installed.`);
+  }
+  if (!f) refuse(`--show needs the exact path of a file the kit installs, for example CLAUDE.md; ${JSON.stringify(rel)} is not one.`);
+  return rewritten(f);
+};
+
 // ---- Writing ----
 
 const TEMPORARY = '.engineering-template.tmp';
@@ -559,7 +623,8 @@ const main = () => {
     listParts(parts, readRecord(parts));
     return;
   }
-  const chosen = selectParts(parts, o);
+  const showing = '--show' in o;
+  const chosen = showing ? [] : selectParts(parts, o);
   if (!existsSync(path.join(dstRoot, '.git'))) {
     refuse(`"${dstRoot}" is not a git repository (no .git). Run "git init" first, then run this again.`);
   }
@@ -569,13 +634,19 @@ const main = () => {
   }
 
   const record = readRecord(parts);
-  checkRecord(chosen, record, o['--keep-authority'], force);
+  if (!showing) checkRecord(chosen, record, o['--keep-authority'], force);
   const files = kitFiles(parts);
-  const keepValue = record.kept ?? o['--keep-authority'];
+  const keepValue = showing ? (o['--keep-authority'] ?? record.kept) : (record.kept ?? o['--keep-authority']);
   const kept =
-    keepValue === undefined || chosen.includes('authority')
+    keepValue === undefined || keepValue === null
       ? null
-      : readKept(keptFolder(keepValue, parts, files), kit.keepAuthority, { approved: true, recorded: record.kept !== null });
+      : readKept(keptFolder(keepValue, parts, files), kit.keepAuthority, { approved: !showing, recorded: record.kept !== null });
+  const rewrite = kept ? makeRewriter(kit.rewrite, kit.keepAuthority.roles, kept) : (_, bytes) => bytes;
+  const rewritten = (f) => rewrite(f.source, readFileSync(f.full));
+  if (showing) {
+    process.stdout.write(show(o['--show'], files, kept, rewritten));
+    return;
+  }
   checkNeeds(parts, chosen, new Set([...record.installed.keys(), ...(kept ? ['authority'] : [])]));
   // The dashboard's instructions live in the Claude Code kit's files; an older kit does not have them.
   if (chosen.includes('dashboard') && !chosen.includes('claude') && missingMarkers(parts.find((p) => p.id === 'dashboard')).length > 0) {
@@ -596,8 +667,8 @@ const main = () => {
   }
   for (const f of files) {
     if (!chosen.includes(f.part)) continue; // a part that was not chosen is never read or written
-    const bytes = readFileSync(f.full);
-    const add = (rel) => writes.push({ rel, data: { copy: f.full }, bytes });
+    const bytes = rewritten(f);
+    const add = (rel) => writes.push({ rel, data: kept ? bytes : { copy: f.full }, bytes });
     if (!existsSync(at(f.rel))) {
       add(f.rel);
       created.push({ part: f.part, text: f.rel });

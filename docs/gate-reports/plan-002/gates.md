@@ -21,6 +21,7 @@ Local runs use Node 24 on Linux in a clean shell with no Git configuration overr
 | CMP-005 | `node --test tests/components.test.mjs`: union, recorded refusal, list and dashboard cases; `goldens.test.mjs` | Pass, the CMP-004 cases included. The three record cases about a kept folder need `--keep-authority` and turn green at CMP-008 |
 | CMP-006 | `node --test tests/components.test.mjs`: `--force`, `.new` and `.gitignore` cases; `goldens.test.mjs`; `grep -c "// after-write" install.mjs` | Pass; `1` |
 | CMP-007 | `goldens.test.mjs`; the kept-folder refusal cases of `components.test.mjs` | Goldens pass. The refusal cases build their approved map with `--show`, which CMP-008 adds; all of them pass there, on the code of this task |
+| CMP-008 | `node --test tests/components.test.mjs`: rewrite, boundary, added lists, interruption (writes 1, 6 and the last), `--show` and all CMP-007 refusal cases; `goldens.test.mjs` | Pass (37 of 54). The kept-bytes case passes its installer steps and stops at the drift check, which CMP-009 builds |
 
 ## CMP-002: every new case red before the build
 
