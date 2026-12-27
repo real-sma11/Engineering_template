@@ -132,14 +132,96 @@ const checkNeeds = (parts, chosen, installed) => {
   );
 };
 
-const listParts = (parts, installed) => {
+// ---- The record: the lines earlier runs left in the setup log ----
+
+const SETUP_LOG = 'docs/gate-reports/authority-setup/setup_log.md';
+const RECORD_LINE =
+  /^.*installer-components: ([a-z]+(?:,[a-z]+)*)(?: authority=kept:(\S+))? installer-run: \S+ files-created=\d+ written-as-new=\d+ overwritten=\d+\s*$/;
+
+const readProject = (rel) => {
+  try {
+    return readFileSync(path.join(dstRoot, ...rel.split('/')), 'utf8');
+  } catch {
+    return null;
+  }
+};
+
+// { installed: Map(id -> the line that records it), kept: the kept folder or null }. A line without part names comes
+// from a run that installed everything the kit had then. Prose that only mentions the words is not a record.
+const readRecord = (parts) => {
+  const record = { installed: new Map(), kept: null };
+  const add = (id, line) => {
+    if (!record.installed.has(id)) record.installed.set(id, line);
+  };
+  for (const raw of (readProject(SETUP_LOG) ?? '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (raw.includes('installer-components:')) {
+      const m = RECORD_LINE.exec(raw);
+      const ids = m ? m[1].split(',') : [];
+      if (!m || !ids.every((id) => parts.some((p) => p.id === id))) {
+        if (!/files-created=\d+ written-as-new=\d+ overwritten=\d+\s*$/.test(raw)) continue;
+        refuse(`the record line in ${SETUP_LOG} is damaged. Restore it as the installer printed it, then run again:\n  ${line}`);
+      }
+      ids.forEach((id) => add(id, line));
+      if (m[2]) {
+        if (record.kept && record.kept !== m[2]) refuse(`${SETUP_LOG} records two kept folders, ${record.kept} and ${m[2]}. Restore the record lines as the installer printed them, then run again.`);
+        record.kept = m[2];
+        add('authority', line);
+      }
+    } else if (raw.includes('installer-run:')) {
+      add('authority', line);
+      add('claude', line);
+      if (existsSync(path.join(dstRoot, 'scripts', 'dashboard', 'collect.mjs'))) add('dashboard', line);
+    }
+  }
+  return record;
+};
+
+// What an installed file must hold before the parts that depend on it can be added.
+const missingMarkers = (part) => part.currentMarkers.filter((m) => !(readProject(m.file) ?? '').includes(m.text));
+
+const codexActive = () => {
+  const last = (readProject(SETUP_LOG) ?? '').split(/\r?\n/).filter((l) => l.startsWith('- codex-event: ')).at(-1);
+  return last !== undefined && /"action":\s*"activate"/.test(last);
+};
+
+// Refuses to switch between kept and kit rules documents, and to install a recorded part again without --force.
+const checkRecord = (chosen, record, keepOption, force) => {
+  const own = record.installed.get('authority');
+  if (record.kept && chosen.includes('authority')) {
+    refuse(`this project keeps its rules documents in ${record.kept}; "authority" would install the kit's. Use --only claude,dashboard (add --force to overwrite).\n  ${own}`, 1);
+  }
+  if (keepOption !== undefined && own && !record.kept) {
+    refuse(`the kit's rules documents are installed in this project; the installer never changes to kept documents (${keepOption}).\n  ${own}`, 1);
+  }
+  const again = chosen.filter((id) => record.installed.has(id));
+  if (again.length > 0 && !force) {
+    refuse(
+      `refused. ${SETUP_LOG} records that the installer already ran:\n  ${record.installed.get(again[0])}\n` +
+        `The part(s) ${again.join(', ')} are already installed. To add another part: --list-components, then --only <part>. ` +
+        'To bring one file up to date: --show <path>, then merge it by hand. Only if you really mean to overwrite the installed files with the template again: add --force.',
+      1,
+    );
+  }
+};
+
+const listParts = (parts, record) => {
   console.log('The parts of the engineering kit, and what this project has:');
   for (const p of parts) {
     console.log(`\n${p.id} - ${p.title}`);
     console.log(`  holds: ${p.holds}`);
     const needs = p.requires.map((n) => (n === 'authority' ? 'authority, or your own rules documents (--keep-authority <folder>)' : n));
     console.log(`  needs: ${needs.join(', ') || 'nothing'}`);
-    console.log(`  state: ${installed.has(p.id) ? 'installed' : 'not installed'}`);
+    const installed = p.id === 'codex' ? codexActive() : record.installed.has(p.id);
+    const older = installed ? parts.filter((d) => d.requires.includes(p.id)).flatMap((d) => missingMarkers(d).map((m) => ({ ...m, by: d }))) : [];
+    if (older.length === 0) console.log(`  state: ${installed ? 'installed' : 'not installed'}`);
+    else {
+      const files = [...new Set(older.map((m) => m.file))].join(', ');
+      const guide = older.some((m) => m.by.id === 'codex') ? 'CODEX_SETUP.md' : 'AI_SETUP_GUIDE.md, "Choosing parts"';
+      console.log(`  state: installed, but older than this kit: update ${files} first (install.mjs --show <file>; see ${guide})`);
+      for (const m of older) console.log(`    ${m.file} lacks "${m.text}" (needed by ${m.by.title})`);
+    }
+    if (p.id === 'authority' && record.kept) console.log(`  folder: ${record.kept} (the owner's own documents)`);
   }
   console.log('\nTo install chosen parts: --only <part>,<part> or --skip <part>. Codex is added with enable-codex.mjs (CODEX_SETUP.md).');
 };
@@ -200,7 +282,7 @@ const main = () => {
   }
   const { components: parts } = kitData();
   if (o['--list-components']) {
-    listParts(parts, new Set());
+    listParts(parts, readRecord(parts));
     return;
   }
   const chosen = selectParts(parts, o);
@@ -212,27 +294,13 @@ const main = () => {
     refuse('run this from the project root, not from inside engineering_template/.');
   }
 
-  // Refuse a second run once the setup log records the first one.
-  const setupLog = path.join(dstRoot, 'docs', 'gate-reports', 'authority-setup', 'setup_log.md');
-  if (!force && existsSync(setupLog)) {
-    let logged = null;
-    try {
-      logged = readFileSync(setupLog, 'utf8').split(/\r?\n/).find((l) => /installer-run:/.test(l)) ?? null;
-    } catch {
-      logged = null;
-    }
-    if (logged) {
-      refuse(
-        'refused. docs/gate-reports/authority-setup/setup_log.md records that the installer already ran:\n' +
-          `  ${logged.trim()}\n` +
-          'A second run would write a ".new" copy beside every file filled since then. Do not re-run it. To copy one\n' +
-          'missing file, copy it by hand from engineering_template/root/ (dot-claude -> .claude, dot-github -> .github).\n' +
-          'Only if you really mean to overwrite the installed files with the template again: add --force.',
-        1,
-      );
-    }
+  const record = readRecord(parts);
+  checkRecord(chosen, record, o['--keep-authority'], force);
+  checkNeeds(parts, chosen, record.installed);
+  // The dashboard's instructions live in the Claude Code kit's files; an older kit does not have them.
+  if (chosen.includes('dashboard') && !chosen.includes('claude') && missingMarkers(parts.find((p) => p.id === 'dashboard')).length > 0) {
+    refuse("the Claude Code kit's dashboard instructions are missing: update CLAUDE.md and .claude/skills/orchestrator/SKILL.md first (install.mjs --show <file>).");
   }
-  checkNeeds(parts, chosen, new Set());
 
   const selected = '--only' in o || '--skip' in o;
   const created = [];
@@ -341,7 +409,7 @@ const main = () => {
   if (!dryRun) {
     const when = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
     console.log('install: record this exact line in docs/gate-reports/authority-setup/setup_log.md (it stops a second run):');
-    console.log(`installer-run: ${when} files-created=${created.length} written-as-new=${sidecar.length} overwritten=${overwritten.length}`);
+    console.log(`${selected ? `installer-components: ${chosen.join(',')} ` : ''}installer-run: ${when} files-created=${created.length} written-as-new=${sidecar.length} overwritten=${overwritten.length}`);
   }
 };
 
