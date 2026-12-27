@@ -27,7 +27,8 @@
 // Exit codes: 0 = done (or dry run done), 1 = refused: the setup log records an earlier run (use --force only if you
 // mean it), 2 = usage error or precondition not met (no root/ folder, not a git repo).
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync, copyFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -259,12 +260,58 @@ const kitFiles = (parts) =>
       return { full: f.full, source, rel, part: parts.find((p) => inPart(p, source))?.id };
     });
 
-const sameContent = (a, b) => {
+const at = (rel) => path.join(dstRoot, ...rel.split('/'));
+const contentOf = (rel) => {
   try {
-    return readFileSync(a).equals(readFileSync(b));
+    return readFileSync(at(rel));
   } catch {
-    return false;
+    return null;
   }
+};
+
+// Git in the project, without any override from the environment. Returns stdout, or null when git fails.
+const git = (args, input) => {
+  const env = { ...process.env };
+  for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_PREFIX', 'GIT_NAMESPACE']) delete env[k];
+  const res = spawnSync('git', ['-C', dstRoot, '--literal-pathspecs', ...args], { env, input, maxBuffer: 1 << 28, windowsHide: true });
+  return res.status === 0 ? res.stdout : null;
+};
+
+// Of these files, the ones whose current text is not in the last commit: untracked, ignored, staged or changed.
+const uncommitted = (files) => {
+  if (files.length === 0) return [];
+  const status = git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignored=matching', '--no-renames', '--', ...files]);
+  const flags = git(['ls-files', '-v', '-z', '--', ...files]);
+  if (status === null || flags === null) refuse('--force needs git to check that no uncommitted text would be lost, and git could not read this project.');
+  const rows = status.toString().split('\0').filter(Boolean).map((l) => l.slice(3));
+  const dirty = new Set(files.filter((f) => rows.some((p) => p === f || (p.endsWith('/') && f.startsWith(p)))));
+  // git status does not look at files marked assume-unchanged (a small letter) or skip-worktree (S).
+  for (const line of flags.toString().split('\0').filter((l) => /^[a-zS] /.test(l))) {
+    const file = line.slice(2);
+    const now = git(['hash-object', '--', file]);
+    const then = git(['rev-parse', `HEAD:${file}`]);
+    if (now === null || then === null || !now.equals(then)) dirty.add(file);
+  }
+  return [...dirty].sort();
+};
+
+// ---- Writing ----
+
+const TEMPORARY = '.engineering-template.tmp';
+// One completed write of the run: `data` is a Buffer, or { copy: <file of the kit> }. With `atomic`, the text is
+// written beside the target and moved into place, so a stopped run never leaves half a file.
+const writeOne = (rel, data, atomic = false) => {
+  const target = at(rel);
+  mkdirSync(path.dirname(target), { recursive: true });
+  if (!Buffer.isBuffer(data)) copyFileSync(data.copy, target);
+  else if (!atomic) writeFileSync(target, data);
+  else {
+    const real = existsSync(target) ? realpathSync(target) : target;
+    writeFileSync(real + TEMPORARY, data);
+    if (real !== target || existsSync(real)) chmodSync(real + TEMPORARY, statSync(real).mode);
+    renameSync(real + TEMPORARY, real);
+  }
+  // after-write
 };
 
 // ---- The run ----
@@ -307,47 +354,52 @@ const main = () => {
   const skipped = [];
   const sidecar = [];
   const overwritten = [];
-  const written = []; // files whose content came from the template, for the placeholder scan
+  const writes = []; // { rel, data, bytes }: everything this run writes, decided before the first write
 
   for (const f of kitFiles(parts)) {
     if (!chosen.includes(f.part)) continue; // a part that was not chosen is never read or written
-    const target = path.join(dstRoot, ...f.rel.split('/'));
-    const put = (dest) => {
-      if (dryRun) return;
-      mkdirSync(path.dirname(dest), { recursive: true });
-      copyFileSync(f.full, dest);
-    };
-    if (!existsSync(target)) {
-      put(target);
+    const bytes = readFileSync(f.full);
+    const add = (rel) => writes.push({ rel, data: { copy: f.full }, bytes });
+    if (!existsSync(at(f.rel))) {
+      add(f.rel);
       created.push({ part: f.part, text: f.rel });
-      written.push({ rel: f.rel, src: f.full });
-    } else if (sameContent(f.full, target)) {
+    } else if (contentOf(f.rel)?.equals(bytes)) {
       skipped.push({ part: f.part, text: `${f.rel} (identical)` });
     } else if (force) {
-      put(target);
+      add(f.rel);
       overwritten.push({ part: f.part, text: f.rel });
-      written.push({ rel: f.rel, src: f.full });
     } else {
-      put(`${target}.new`);
-      sidecar.push({ part: f.part, text: `${f.rel}.new  (existing ${f.rel} kept)` });
-      written.push({ rel: `${f.rel}.new`, src: f.full });
+      const rel = `${f.rel}.new`;
+      if (existsSync(at(rel)) && !contentOf(rel)?.equals(bytes)) refuse(`${rel} already exists with other content. Merge or delete it, then run again.`);
+      add(rel);
+      sidecar.push({ part: f.part, text: `${rel}  (existing ${f.rel} kept)` });
     }
+  }
+  const lost = uncommitted(overwritten.map((x) => x.text));
+  if (lost.length > 0) {
+    refuse(`--force would overwrite files with uncommitted changes: ${lost.join(', ')}. Commit them first, so the old text stays in git.`);
   }
 
   // .gitignore: append the chosen parts' lines from gitignore.append.txt that are missing; never remove or reorder.
   const gitignoreAdded = [];
+  let gitignore = null;
   const appendSrc = path.join(srcRoot, GITIGNORE_APPEND);
   if (existsSync(appendSrc)) {
     const mine = new Set(parts.filter((p) => chosen.includes(p.id)).flatMap((p) => p.gitignore));
     const wanted = readFileSync(appendSrc, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && mine.has(l));
-    const giPath = path.join(dstRoot, '.gitignore');
-    const existing = existsSync(giPath) ? readFileSync(giPath, 'utf8') : '';
-    const have = new Set(existing.split(/\r?\n/).map((l) => l.trim()));
+    const existing = existsSync(at('.gitignore')) ? readFileSync(at('.gitignore')) : Buffer.alloc(0);
+    const have = new Set(existing.toString('utf8').split(/\r?\n/).map((l) => l.trim()));
     for (const l of wanted) if (!have.has(l)) gitignoreAdded.push(l);
-    if (gitignoreAdded.length > 0 && !dryRun) {
-      const sep = existing === '' || existing.endsWith('\n') ? '' : '\n';
-      writeFileSync(giPath, `${existing}${sep}${gitignoreAdded.join('\n')}\n`);
+    if (gitignoreAdded.length > 0) {
+      const sep = existing.length === 0 || existing.at(-1) === 0x0a ? '' : '\n';
+      gitignore = Buffer.concat([existing, Buffer.from(`${sep}${gitignoreAdded.join('\n')}\n`)]);
     }
+  }
+
+  // Everything has been checked; now write.
+  if (!dryRun) {
+    for (const w of writes) writeOne(w.rel, w.data);
+    if (gitignore) writeOne('.gitignore', gitignore, true);
   }
 
   const label = dryRun ? 'would be ' : '';
@@ -374,17 +426,10 @@ const main = () => {
   const tokenRe = /\{\{[A-Z][A-Z0-9_]*\}\}/g;
   const counts = new Map(); // token -> { count, files:Set }
   const templateCounts = new Map(); // the same, for files under docs/templates/
-  for (const w of written) {
+  for (const w of writes) {
     const bucket = w.rel.startsWith('docs/templates/') ? templateCounts : counts;
-    let text;
-    try {
-      const buf = readFileSync(w.src);
-      if (buf.includes(0)) continue; // binary
-      text = buf.toString('utf8');
-    } catch {
-      continue;
-    }
-    for (const m of text.matchAll(tokenRe)) {
+    if (w.bytes.includes(0)) continue; // binary
+    for (const m of w.bytes.toString('utf8').matchAll(tokenRe)) {
       const e = bucket.get(m[0]) ?? { count: 0, files: new Set() };
       e.count += 1;
       e.files.add(w.rel);

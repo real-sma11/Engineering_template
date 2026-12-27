@@ -395,9 +395,9 @@ test('--force refuses uncommitted files and overwrites committed ones',t=>{
 test('--force on one part leaves every other file as it is',t=>{
   const r=project(t);
   record(r,ok(install(r)));
-  for(const p of ['CLAUDE.md','docs/authority/glossary.md','scripts/dashboard/README.md','scripts/eng/plan-lint.mjs'])write(r,p,'changed\n');
+  for(const p of ['CLAUDE.md','docs/authority/glossary.md','scripts/dashboard/README.md','scripts/eng/plan-lint.mjs'])write(r,p,read(r,p)+'changed\n');
   commit(r,'changed');
-  write(r,'CLAUDE.md','changed and not committed\n');
+  write(r,'CLAUDE.md',read(r,'CLAUDE.md')+'and not committed\n');
   const before=bytes(r), out=ok(install(r,'--only','dashboard','--force'));
   assert.match(lastLine(out),/ overwritten=1$/);
   const after=bytes(r);
@@ -629,7 +629,7 @@ test('the installer refuses every unsafe stored path in the map and the record',
 const mentions=(r,folder)=>Object.keys(bytes(r)).filter(p=>!p.startsWith(folder+'/')&&!p.endsWith('.mjs')&&p!==log&&/\.(md|json|ya?ml)$/.test(p))
   .flatMap(p=>read(r,p).split('\n').map((line,i)=>({at:p+':'+(i+1),line})).filter(x=>names.test(x.line)));
 function resolves(r,folder,{at,line},documents){
-  let left=line.replaceAll('docs/gate-reports/authority-setup/','').replaceAll('variable_registry_sources.json`; placement','');
+  let left=line;
   for(const d of [...documents].sort((a,b)=>b.length-a.length))left=left.replaceAll(folder+'/'+d,'');
   left=left.replaceAll(new RegExp(folder.replaceAll('.','\\.')+'/(?:registries/)?(?=[`<*\\s]|$)','g'),'');
   assert.doesNotMatch(left,names,at+' names a rules file that is not the owner\'s');
