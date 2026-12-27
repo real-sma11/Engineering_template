@@ -19,6 +19,16 @@ them afterwards.
 `tests/ci-probe.mjs` and `tests/probe.mjs` drive a real Codex CLI with scripted local responses; CI installs the pinned
 CLI for them (`.github/workflows/ci.yml`). They are not part of `run.mjs`.
 
+## Older installs need the full history
+
+Two cases of `components.test.mjs` install the kit as it was at commits `5dc1280` and `997dc4c`, then bring that
+installation up to date. They read those commits from this clone, so a shallow clone fails them with a message that says
+so. Get the history first:
+
+```
+git fetch --unshallow
+```
+
 ## The recorded default install (`fixtures/base-install/`)
 
 `install.test.mjs` installs the kit into a throwaway project and compares every installed file with
