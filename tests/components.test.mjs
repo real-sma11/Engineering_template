@@ -1080,7 +1080,7 @@ function keepsRules(t,folder){
   record(r,ok(guided(r,real)));
   // Right after the installation only what every setup still has to fill is open; nothing about the rules documents is.
   const open=drift(r,'--strict').stdout.replaceAll('\r\n','\n').split('\n').filter(l=>/^FAIL/.test(l));
-  assert.deepEqual(open,['FAIL placeholders','FAIL db-setup-mirror']);
+  assert.deepEqual(open,['FAIL placeholders','FAIL db-setup-mirror','FAIL db-rls-coverage']);
   assert.notEqual(findings(r).level,'FAIL');
   fill(r,folder);
   passes(r);
