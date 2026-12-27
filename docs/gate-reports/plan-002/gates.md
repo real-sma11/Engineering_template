@@ -13,3 +13,68 @@ Local runs use Node 24 on Linux in a clean shell with no Git configuration overr
 | CMP-001 | `node tests/run.mjs` (Linux) | `All 41 passed, 0 skipped, 0 temporary folders left` |
 | CMP-001 | One installer message changed in a throwaway copy | The golden case failed and named `install-3-existing-files.json` |
 | CMP-001 | `grep -rE 'engineering-kit-test-\|[0-9]{4}-[0-9]{2}-[0-9]{2}T' tests/goldens/default` | Prints nothing |
+| CMP-001 | Workflow run 52130658937, dispatched on `3a4f1a8` | All four jobs passed; `windows` matches the same committed goldens |
+| CMP-002 | `node tests/run.mjs` | Red on purpose: 54 new cases fail, 41 older cases pass (table below) |
+
+## CMP-002: every new case red before the build
+
+`node tests/run.mjs` on the unchanged kit: the 8 older files pass and all 54 cases of `components.test.mjs` fail, each on
+an assertion about a message, a control or a value. None crashes. Most cases about kept documents stop at the same first
+control, because `--show` does not exist yet; the tasks that build them show them red again on their own assertion.
+
+| Case | First failed assertion | What the unchanged kit printed |
+|---|---|---|
+| every file of the kit belongs to exactly one part and the default parts are the recorded install | components.json is missing |  |
+| every rewrite entry matches its source once and every line that names a rules file is covered | components.json is missing |  |
+| the changed usage line names the new options | Expected values to be strictly equal: | Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| a selection is checked before anything is written | refusal of ["--only","claude","--skip","dashboard"] | install: unknown argument "--only". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| a part that lacks what it needs is refused and names what to add | refusal of ["--only","dashboard"] | install: unknown argument "--only". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| each selection writes exactly its own files and lists them per part | install: unknown argument "--only". Usage: node engineering_template/install.mjs [--dry-run] [--force] |  |
+| leaving out the dashboard keeps its instructions, which apply only when it is on | install: unknown argument "--skip". Usage: node engineering_template/install.mjs [--dry-run] [--force] |  |
+| the record line names the parts, comes last and still satisfies the Codex installer | install: unknown argument "--only". Usage: node engineering_template/install.mjs [--dry-run] [--force] |  |
+| the record is read as a union, an old line counts for what it installed, and prose is ignored | install: unknown argument "--list-components". Usage: node engineering_template/install.mjs [--dry-run] [--force] |  |
+| a recorded part is refused, also in a dry run, with the way to add another part | refusal of [] | A second run would write a ".new" copy beside every file filled since then. Do not re-run it. To copy one |
+| kept and kit rules documents are never switched, with or without --force | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| a kept folder on record is reused without naming it again | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| the list of parts shows what each holds, needs and what an older install lacks | install: unknown argument "--list-components". Usage: node engineering_template/install.mjs [--dry-run] [--force] |  |
+| the dashboard is not added beside a Claude Code kit without its instructions | install: unknown argument "--skip". Usage: node engineering_template/install.mjs [--dry-run] [--force] |  |
+| --force refuses uncommitted files and overwrites committed ones | refusal of ["--force"] |  |
+| --force on one part leaves every other file as it is | install: unknown argument "--only". Usage: node engineering_template/install.mjs [--dry-run] [--force] |  |
+| an existing .new with other content is never overwritten | refusal of [] |  |
+| the new .gitignore lines are added without changing the rest of the file | install: unknown argument "--only". Usage: node engineering_template/install.mjs [--dry-run] [--force] |  |
+| a kept folder that is outside, missing, ignored or behind a link is refused | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| a kept folder that overlaps a folder the kit writes is refused | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| folder names and document names follow their rules | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| the kept folder is stored as it is spelled on disk | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| the map is checked before anything is written | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| a document with a role is readable text and a rules list has the shape the checks read | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| an owner file at the name of an added file is refused, with or without --force | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| the installer refuses every unsafe stored path in the map and the record | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| an installation with kept documents names the owner's files everywhere | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| a role nobody has leaves no dead reference | --show rules/invariant_registry.json --keep-authority rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| text beside the name of the rules folder is left alone | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| the kit adds every list the owner lacks, empty and signed off, and only those | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| kept documents keep every byte through the installation, the checks and a later part | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| --force never replaces an added file that a ruling has filled | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| an interrupted run is finished by running the same command again | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| --show prints what the installer would write, also beside an installation | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| --show works before the owner has approved, and the installation does not | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| --show refuses everything that is not an installed path | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| the drift check accepts kept documents before and after their commit | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| the drift check reports each way kept documents and their map can go wrong | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| an earlier approval and the record are compared with the default branch | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| the other checks read the kept documents and never ask to change them | --show rules/registries/error_codes.json --keep-authority rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| the drift check refuses every unsafe stored path | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| line endings change neither the documents' digests nor the checks | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| the session hook names the kept folder and its constitution | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| the session hook survives every unsafe or unreadable setting and never repeats it | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| every phase a part names exists in the setup guide | the guide has a section "Choosing parts" |  |
+| the commands in the owner's guide are the ones that work | HUMAN_GUIDE.md has a section "Installing only some parts" |  |
+| end to end: the owner's rules documents stay and the rest is installed around them | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| end to end: the owner's rules documents may live in docs/authority | --show docs/authority/invariant_registry.json --keep-authority docs/authority | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| end to end: a checkout with CRLF line endings passes the same checks | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| end to end: Codex is added to a project this kit installed | HUMAN_GUIDE.md has a section "Installing only some parts" |  |
+| end to end: Codex is added to a Claude setup this kit did not install | --show docs/rules/invariant_registry.json --keep-authority docs/rules | install: unknown argument "--show". Usage: node engineering_template/install.mjs [--dry-run] [--force] |
+| the older-install cases name the missing history in a shallow clone | The input did not match the regular expression /git fetch --unshallow/. Input: |  |
+| end to end: Codex is added after an installation from before Codex support is updated | install: unknown argument "--list-components". Usage: node engineering_template/install.mjs [--dry-run] [--force] |  |
+| end to end: the dashboard is added after an installation from before it existed is updated | install: unknown argument "--list-components". Usage: node engineering_template/install.mjs [--dry-run] [--force] |  |
