@@ -34,6 +34,11 @@ Local runs use Node 24 on Linux in a clean shell with no Git configuration overr
 | CMP-013 | `node --test tests/components.test.mjs`: end-to-end (i), its `docs/authority` variant and two CRLF checkouts | Pass. `--strict` gives FAIL 0 once the installed files are filled, before the commit and after it. Unfilled, straight from the installer, it reports only the three checks every new setup still has to fill (placeholders and the two database settings), and nothing about the rules documents |
 | CMP-014 | `node --test tests/components.test.mjs`: end-to-end (ii) and (iii) | Pass |
 | CMP-015 | `node --test tests/components.test.mjs`: end-to-end (iv-a) from `5dc1280`, (iv-b) from `997dc4c`, and the shallow-clone message | Pass with the full history |
+| CMP-017 | `node root/scripts/eng/plan-lint.mjs --root . docs/plans/002_install_components.md` | `1 file(s), 0 FAIL, 0 WARN`; the plan 002 row and this record are written |
+| CMP-016 | Workflow run 52134103059, dispatched on `3eed803` | `quick` and `linux` passed; `windows` failed on one case, "the kept folder is stored as it is spelled on disk" (a real defect, fixed with CMP-018) |
+| CMP-018 | Each safety rule switched off alone in a throwaway clone | Every rule turns its case red (table below) |
+| CMP-018 | `node tests/run.mjs` on the unchanged copy (Linux) | `All 96 passed, 0 skipped, 0 temporary folders left` |
+| CMP-018 | `node root/scripts/dashboard/selftest.mjs` (Linux) | `155 passed, 0 failed` with a temporary folder other than `/tmp`. With `/tmp` one case fails, on `51f1b22` too: its sample text holds `/tmp`, which the page then hides. Not changed here |
 
 ## CMP-002: every new case red before the build
 
@@ -97,3 +102,41 @@ control, because `--show` does not exist yet; the tasks that build them show the
 | the older-install cases name the missing history in a shallow clone | The input did not match the regular expression /git fetch --unshallow/. Input: |  |
 | end to end: Codex is added after an installation from before Codex support is updated | install: unknown argument "--list-components". Usage: node engineering_template/install.mjs [--dry-run] [--force] |  |
 | end to end: the dashboard is added after an installation from before it existed is updated | install: unknown argument "--list-components". Usage: node engineering_template/install.mjs [--dry-run] [--force] |  |
+
+## CMP-018: each safety rule switched off once
+
+Each rule was disabled alone, in its own throwaway clone, and `node --test tests/components.test.mjs` run there. `safeRel`,
+the digest check, the CRLF normalisation, the boundary match and the default-branch comparison live in more than one
+place, so each place was switched off by itself: 24 runs for the 18 rules. The table names the rule's own case and what
+it printed; the unchanged branch passes all of them.
+
+| Rule switched off | Case that turned red | Output |
+|---|---|---|
+| The overlap refusal | a kept folder that overlaps a folder the kit writes is refused | "docs/authority_map.json does not exist. Write it with the owner first (AI_SETUP_GUIDE.md, phase 3)." |
+| The outside-project refusal | a kept folder that is outside, missing, ignored or behind a link is refused | "../beside/authority_map.json does not exist. Write it with the owner first (AI_SETUP_GUIDE.md, phase 3)." |
+| `safeRel` in the installer | the installer refuses every unsafe stored path in the map and the record (and 1 more) | "docs/rules/authority_map.json: its folder is "..", but it is in docs/rules." |
+| `safeRel` in the drift check | the drift check refuses every unsafe stored path | Expected "FAIL ENG_AUTHORITY_DIR in .claude/settings.json is not a safe path inside the project", got "FAIL ENG_AUTHORITY_DIR is .., but the setup log records the kept folder docs/rules" |
+| `safeRel` in the session hook | the session hook survives every unsafe or unreadable setting and never repeats it | For a constitution listed as "..", the message no longer says that the map could not be read |
+| The boundary match, start of a name | text beside the name of the rules folder is left alone | `old/docs/authority/y.md` became `old/docs/rules/y.md` |
+| The boundary match, end of a name | text beside the name of the rules folder is left alone | `docs/authority/architecture.mdx` became `docs/rules/ARCHITECTURE.mdx` |
+| The rewritten-bytes comparison | an interrupted run is finished by running the same command again | The rerun ended "files-created=72 written-as-new=1 overwritten=0"; expected "written-as-new=0" |
+| The digest check in the installer | the map is checked before anything is written (and 1 more) | `--keep-authority docs/rules` installed; expected "PRD.md differs from the newest approval." |
+| The digest check in the drift check | the drift check reports each way kept documents and their map can go wrong (and 1 more) | "PASS authority-map"; expected "FAIL docs/rules/PRD.md differs from the newest approval (2026-12-20)." |
+| The CRLF normalisation in the installer | line endings change neither the documents' digests nor the checks (and 27 more) | "docs/rules/authority_map.json: PRD.md differs from the newest approval. The owner approves the exact text: record its digest with their words." |
+| The CRLF normalisation in the drift check | line endings change neither the documents' digests nor the checks (and 9 more) | "FAIL docs/rules/PRD.md differs from the newest approval (2026-12-20)." |
+| The setting-versus-record check | the drift check reports each way kept documents and their map can go wrong | The expected line is missing: "ENG_AUTHORITY_DIR is docs/law, but the setup log records the kept folder docs/rules" |
+| The default-branch comparison of approvals | an earlier approval and the record are compared with the default branch | The expected line is missing: "approval 1 (2026-12-20, Sam Owner) differs from the copy on trunk: an approval is never edited or removed" |
+| The default-branch comparison of the record | an earlier approval and the record are compared with the default branch | The expected line is missing: "the setup log no longer holds the record line that trunk has" |
+| The kept-folder token exemption | the other checks read the kept documents and never ask to change them | "FAIL docs/rules/LAW.md still has 1 placeholder(s): {{TOKEN}}" |
+| The `authority-map` filter | the drift check accepts kept documents before and after their commit (and 1 more) | "FAIL authority-map" in a project that keeps the kit's documents |
+| The record-line prefix | the record line names the parts, comes last and still satisfies the Codex installer (and 10 more) | The last line was "installer-run: …"; expected "installer-components: authority installer-run: …" |
+| The installer never writing a kept file | an owner file at the name of an added file is refused, with or without --force (and 2 more) | "docs/rules/authority_map.json: registries/bounds.json differs from the newest approval. The owner approves the exact text: record its digest with their words." |
+| The walk filter | each selection writes exactly its own files and lists them per part (and 4 more) | `--only authority` also wrote .claude/agents/design-reviewer.md and the rest of the kit |
+| Validate-before-first-write | --force refuses uncommitted files and overwrites committed ones (and 4 more) | No refusal: both changed files were already overwritten when the check ran |
+| The per-part recorded refusal | a recorded part is refused, also in a dry run, with the way to add another part (and 2 more) | A second run was accepted; expected "refused. … records that the installer already ran" |
+| The folder allow-list | folder names and document names follow their rules | "docs/my rules/authority_map.json does not exist. Write it with the owner first (AI_SETUP_GUIDE.md, phase 3)." |
+| The `--force` dirty-tree refusal | --force refuses uncommitted files and overwrites committed ones | `--force` ran; expected "--force would overwrite files with uncommitted changes: .claude/settings.json, docs/follow_ups.md." |
+
+The first round left two rules without a red case: the end of the boundary match and the kept-folder token exemption. The
+cases "text beside the name of the rules folder is left alone" and "the other checks read the kept documents and never
+ask to change them" now cover them; the table shows the second round for both.

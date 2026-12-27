@@ -371,7 +371,13 @@ const keptFolder = (value, parts, files) => {
     'Copy or move them into the project (for example docs/rules/) and run again.';
   const root = realpathSync.native(dstRoot);
   const full = path.resolve(dstRoot, value);
-  const given = insideOf(dstRoot, full) ?? insideOf(root, full);
+  // The part of the given path below the project: the outermost folder on it that is the project under any spelling
+  // (letter case, a Windows 8.3 name, a link to a folder above the project).
+  let given = null;
+  for (let p = full; ; p = path.dirname(p)) {
+    if (existsSync(p) && realpathSync.native(p) === root) given = path.relative(p, full);
+    if (p === path.dirname(p)) break;
+  }
   if (given === null) refuse(outside);
   if (!existsSync(full) || !statSync(full).isDirectory()) refuse(`"${value}" is not a folder in this project. Name the folder that holds your rules documents.`);
   let p = dstRoot;

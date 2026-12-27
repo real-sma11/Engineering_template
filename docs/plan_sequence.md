@@ -7,7 +7,7 @@ This queue tracks changes to the kit. Installed projects receive their own [queu
 | Plan | Requested | State |
 |---|---|---|
 | [001 · Local Codex support](plans/001_codex_support.md) | 14 December 2026 | IN PROGRESS. Windows preview implemented. Release qualification open. |
-| [002 · Install chosen components](plans/002_install_components.md) | 15 December 2026 | IN PROGRESS. **Next build**, on `install-components`. Designed and reviewed, 0 of 19 tasks built. [Start here](gate-reports/plan-002/memory.md). |
+| [002 · Install chosen components](plans/002_install_components.md) | 15 December 2026 | IN PROGRESS on `install-components`. Built and tested; the independent check and close-out are left. [Handoff](gate-reports/plan-002/memory.md) · [gate record](gate-reports/plan-002/gates.md). |
 | 003 · Hybrid runtime | 16 December 2026 | PARKED by the owner. [Draft #3](https://github.com/real-sma11/Engineering_template/pull/3) closed without merging. Branch `plan/003_hybrid_runtime` kept. |
 | 004 · Hybrid qualification | 17 December 2026 | ON HOLD with 003. Proposal only, on `plan/004_hybrid_qualification`. |
 

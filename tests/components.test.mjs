@@ -509,7 +509,11 @@ test('the kept folder is stored as it is spelled on disk',t=>{
     refused(r,keep('DOCS/Rules'),'"DOCS/Rules" is not a folder in this project. Name the folder that holds your rules documents.');
     refused(r,keep('docs\\rules'),'unsafe path "docs\\\\rules" (the kept folder)');
   }
-  for(const f of ['docs/rules/','./docs/rules','docs/plans/../rules',path.join(r,'docs/rules')])
+  // The project under another name for its parent folder, which is how an 8.3 or a linked path arrives.
+  const alias=path.join(path.dirname(path.dirname(r)),path.basename(path.dirname(r))+'-alias');
+  fs.symlinkSync(path.dirname(r),alias,'junction');
+  t.after(()=>fs.unlinkSync(alias));
+  for(const f of ['docs/rules/','./docs/rules','docs/plans/../rules',path.join(r,'docs/rules'),path.join(alias,path.basename(r),'docs/rules')])
     assert.match(ok(install(r,'--show','.claude/settings.json','--keep-authority',f)),/"ENG_AUTHORITY_DIR": "docs\/rules"/,f);
 });
 test('the map is checked before anything is written',t=>{
@@ -674,12 +678,15 @@ test('a role nobody has leaves no dead reference',t=>{
 });
 test('text beside the name of the rules folder is left alone',t=>{
   const near='Keep `docs/authority-docs/x.md`, `docs/authority_docs/`, `old/docs/authority/y.md` and docs/authority.bak, but not `docs/authority/` or docs/authority.';
-  const changed=kitCopy(t,dir=>write(dir,'root/docs/epics/README.md',read(dir,'root/docs/epics/README.md')+'\n'+near+'\n'));
+  // A longer file name is not the kit's file: only its folder is renamed.
+  const longer=['See docs/authority/architecture.md.bak, `docs/authority/architecture.mdx` and docs/authority/architecture.md.','See docs/rules/architecture.md.bak, `docs/rules/architecture.mdx` and docs/rules/ARCHITECTURE.md.'];
+  const changed=kitCopy(t,dir=>write(dir,'root/docs/epics/README.md',read(dir,'root/docs/epics/README.md')+'\n'+near+'\n'+longer[0]+'\n'));
   const r=kept(t);
   write(r,'docs/authority-docs/x.md','mine');write(r,'docs/rules_docs/y.md','mine');
   const before=bytes(r);
   ok(node(r,path.join(changed,'install.mjs'),...keep('docs/rules')));
-  assert.ok(read(r,'docs/epics/README.md').includes(near.replace('`docs/authority/` or docs/authority.','`docs/rules/` or docs/authority.')),read(r,'docs/epics/README.md').slice(-220));
+  assert.ok(read(r,'docs/epics/README.md').includes(near.replace('`docs/authority/` or docs/authority.','`docs/rules/` or docs/authority.')),read(r,'docs/epics/README.md').slice(-420));
+  assert.ok(read(r,'docs/epics/README.md').endsWith('\n'+longer[1]+'\n'),read(r,'docs/epics/README.md').slice(-220));
   for(const p of Object.keys(before))assert.equal(sha(raw(r,p)),before[p],p);
 });
 test('the kit adds every list the owner lacks, empty and signed off, and only those',t=>{
@@ -928,6 +935,11 @@ test('the other checks read the kept documents and never ask to change them',t=>
   git(r,'checkout','--','.');
   write(r,'docs/INDEX.md',read(r,'docs/INDEX.md')+'\n`rules/gone.md`\n');
   failsWith(r,'docs/INDEX.md names `rules/gone.md` but rules/gone.md does not exist','index-paths');
+  // Under docs/, where the kit's own files are searched for unfilled tokens, the owner's text keeps its tokens too.
+  const under=keptInstalled(t,{documents:{'LAW.md':['constitution','{{TOKEN}} <!-- FILL: ours -->\n']}});
+  commit(under,'setup');
+  passes(under);
+  assert.match(ok(drift(under,'--strict')),/^PASS placeholders$/m);
 });
 test('the drift check refuses every unsafe stored path',t=>{
   const r=keptInstalled(t);
