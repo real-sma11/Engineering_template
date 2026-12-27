@@ -149,3 +149,10 @@ A third "default unchanged" contradiction was found and fixed: making `.gitignor
 ### Open
 
 - None. The owner answered the §4.6 question on 2026-12-16: "B" (plan §4.0 ruling 7).
+
+## Found while building
+
+| Date | Contradiction | Outcome |
+|---|---|---|
+| 2026-12-27 | §4.1 and §4.2 refuse the Claude Code kit without rules documents; CMP-004's acceptance expected `--only claude,dashboard` to install in an empty project | Owner ruling 8, "1a": refuse, suggest adding `authority`; CMP-004's acceptance changed |
+| 2026-12-27 | §4.2 has `--show` validate a fully approved map; §4.4 needs `--show` to compute the digests that approval holds | Asked; open |

@@ -65,7 +65,7 @@ Hard dependencies: Claude Code kit → Rules documents (`CLAUDE.template.md:47-6
 
 ### 4.0 Rulings and decisions
 
-**Owner rulings, 2026-12-15 (1–6) and 2026-12-16 (7):**
+**Owner rulings, 2026-12-15 (1–6) 2026-12-16 (7) and 2026-12-27 (8):**
 
 1. **Four parts are shown:** "Rules documents", "Claude Code kit" (plans, records and checks are inside it), "Live dashboard", "Codex". Memory stays a yes/no setup question.
 2. **The dashboard can be left out;** it is installed by default.
@@ -74,6 +74,8 @@ Hard dependencies: Claude Code kit → Rules documents (`CLAUDE.template.md:47-6
 5. **No machine-checkable rules list:** the kit adds an empty one in the chosen folder, shown in the approval message.
 6. **Codex on a Claude setup this kit did not install:** first add the kit's Claude Code kit, merged with the owner's instructions, then Codex.
 7. **The other lists the kit's rules rely on** (error codes, limits, configurable-variable sources, and the rules-list schema page): the kit adds each one the owner does not have, empty, with a fixed name, in the chosen folder, named in the approval message. Every kit rule stays on.
+
+8. **The Claude Code kit without rules documents is refused** (2026-12-27, "1a", on a contradiction found while building: §4.1 and §4.2 refuse it, the first text of CMP-004 expected it to install). The refusal stays, its message suggests adding `authority`, and CMP-004's acceptance is changed to match.
 
 **Orchestrator decisions:**
 
@@ -126,7 +128,7 @@ node engineering_template/install.mjs --show <path> [--keep-authority <folder>]
 - Naming `codex` exits 2: `Codex is added with enable-codex.mjs; see CODEX_SETUP.md.`
 - An unknown part exits 2: `unknown part "<id>"; parts: authority, claude, dashboard, codex`.
 
-**Dependencies:** each `requires` entry must be chosen or recorded (§4.3); `authority` is also met by a kept folder. Otherwise exit 2, for example: `"dashboard" needs "claude": add it (--only claude,dashboard) or install it first.`
+**Dependencies:** each `requires` entry must be chosen or recorded (§4.3); `authority` is also met by a kept folder. Otherwise exit 2, for example: `"dashboard" needs "claude": add it (--only claude,dashboard) or install it first.` The suggested `--only` list names every part still missing, so in an empty project it is `--only authority,claude,dashboard` (ruling 8).
 
 **Copying:** the walk is filtered to the chosen parts; a part not chosen is never read, written or given a `.new`. Keep mode compares rewritten bytes (§4.5). Unchanged: no overwrite without `--force`; an identical file is skipped; a different file gets `.new`; no network; nothing outside the project.
 
@@ -348,7 +350,7 @@ Tests first: CMP-001 pins today's behaviour; CMP-002 writes every new case, each
 - [ ] **CMP-001** — Add `tests/goldens/create-goldens.mjs` (with `--check`), `tests/goldens/mask.mjs`, the goldens of §4.10's first row generated from `51f1b22`, the case `default behaviour equals the goldens`, and a goldens section in `tests/README.md`. *Acceptance:* the case passes at `51f1b22` on Linux and Windows against the same committed files; `node tests/goldens/create-goldens.mjs --check` exits 0; `grep -rE 'engineering-kit-test-|[0-9]{4}-[0-9]{2}-[0-9]{2}T' tests/goldens/default` prints nothing.
 - [ ] **CMP-002** — Write `tests/components.test.mjs` with every case named in §4.2, §4.3, §4.4, §4.5, §4.6, §4.7, §4.10 and CMP-013 to CMP-015, and add their names to `tests/cases.json`. *Acceptance:* `node tests/run.mjs` lists each new case as failing on its message, control or value assertion, never on an exit code alone or a crash; the output is recorded in `docs/gate-reports/plan-002/gates.md`.
 - [ ] **CMP-003** — Add `components.json` (§4.1, the rewrite table with exact-text entries, its allow-list, `keepAuthority.adds`), the `keep_authority/` sources, and a "Parts" section in `MANIFEST.md`. *Acceptance:* the ownership case passes: every `root/` file and `gitignore.append.txt` belongs to exactly one part, and the default parts' installed paths equal the 84 keys of `paths.json`; the table case passes: every entry matches exactly once in the current `root/` sources, and every line of the §1 `rg` is covered by an entry or the allow-list; no file under `root/` changes (`git diff --stat main -- root` is empty).
-- [ ] **CMP-004** — In `install.mjs`, add `--list-components`, `--only`, `--skip`, the selection and dependency refusals, the new usage line, and per-part grouping (§4.2). *Acceptance:* the selection, dependency and usage cases pass with message and control; `--only dashboard` in an empty project exits 2 with the §4.2 text and `--only claude,dashboard` exits 0; the golden case passes.
+- [ ] **CMP-004** — In `install.mjs`, add `--list-components`, `--only`, `--skip`, the selection and dependency refusals, the new usage line, and per-part grouping (§4.2). *Acceptance:* the selection, dependency and usage cases pass with message and control; in an empty project `--only dashboard` exits 2 with the §4.2 text, `--only claude,dashboard` exits 2 with a message that suggests adding `authority`, and `--only authority,claude,dashboard` exits 0 (ruling 8); the golden case passes.
 - [ ] **CMP-005** — In `install.mjs`, add the record line, its parsing, the union with the legacy rule, the recorded refusals and their new advice text, and the `--list-components` states (§4.3). *Acceptance:* the record cases pass: on a legacy log `--only dashboard` is allowed only without `collect.mjs`; the switching and second-folder refusals hold with and without `--force`; a no-flag rerun exits 1 with message 2 of §4.2; only the last line is recorded and the union is right; the parse case passes; the line matches the `enable-codex.mjs:25` pattern.
 - [ ] **CMP-006** — In `install.mjs`, add the D7 `--force` rules, the `.new` rule, validate-before-first-write, atomic writes for kit-added files and `.gitignore`, and the `// after-write` seam (§4.2). *Acceptance:* the `--force` contract cases (refusal and committed control) and the `.new` case pass; a refused run leaves the project's snapshot unchanged; `grep -c "// after-write" install.mjs` is 1; the golden case passes.
 - [ ] **CMP-007** — In `install.mjs`, add `--keep-authority` validation (§4.4): normalisation, allow-list (D6), document names, overlap over every part's `writesFolders`, outside-project, ignored folders, the map, formats, the `invariant_registry` shape, digests, and the D8 collision refusal. *Acceptance:* the kept-folder refusal cases pass with message and control, the collision refusal with and without `--force`; each refused run leaves the snapshot unchanged; the Windows-spelling, names and overlap cases pass on both systems.
