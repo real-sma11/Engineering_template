@@ -17,6 +17,7 @@ Local runs use Node 24 on Linux in a clean shell with no Git configuration overr
 | CMP-002 | `node tests/run.mjs` | Red on purpose: 54 new cases fail, 41 older cases pass (table below) |
 | CMP-003 | `node --test tests/components.test.mjs`, ownership and rewrite-table cases | Both pass: 84 default paths, every rewrite entry found once, every line of the search covered |
 | CMP-003 | `git diff --stat 51f1b22 -- root` | Empty |
+| CMP-004 | `node --test tests/components.test.mjs`: usage and selection cases; `goldens.test.mjs` | Pass. The dependency and grouping cases pass up to their first step that reads a recorded install or the new record line, which CMP-005 adds; they are green there |
 
 ## CMP-002: every new case red before the build
 

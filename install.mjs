@@ -31,60 +31,120 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const args = process.argv.slice(2);
-const known = new Set(['--dry-run', '--force', '--help', '-h']);
-for (const a of args) {
-  if (!known.has(a)) {
-    console.error(`install: unknown argument "${a}". Usage: node engineering_template/install.mjs [--dry-run] [--force]`);
-    process.exit(2);
-  }
-}
-if (args.includes('--help') || args.includes('-h')) {
-  console.log('Usage: node engineering_template/install.mjs [--dry-run] [--force]');
-  process.exit(0);
-}
-const dryRun = args.includes('--dry-run');
-const force = args.includes('--force');
+const USAGE =
+  'Usage: node engineering_template/install.mjs [--list-components] [--only a,b | --skip a,b] [--keep-authority <folder>] [--show <path>] [--dry-run] [--force]';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const srcRoot = path.join(here, 'root');
 const dstRoot = process.cwd();
 
-if (!existsSync(srcRoot) || !statSync(srcRoot).isDirectory()) {
-  console.error(`install: "${srcRoot}" is missing. Run this from the project root as: node engineering_template/install.mjs`);
-  process.exit(2);
-}
-if (!existsSync(path.join(dstRoot, '.git'))) {
-  console.error(`install: "${dstRoot}" is not a git repository (no .git). Run "git init" first, then run this again.`);
-  process.exit(2);
-}
-
-// Refuse to install the template onto itself.
-if (path.resolve(dstRoot) === path.resolve(srcRoot) || path.resolve(dstRoot) === path.resolve(here)) {
-  console.error('install: run this from the project root, not from inside engineering_template/.');
-  process.exit(2);
-}
-
-// Refuse a second run once the setup log records the first one.
-const setupLog = path.join(dstRoot, 'docs', 'gate-reports', 'authority-setup', 'setup_log.md');
-if (!force && existsSync(setupLog)) {
-  let logged = null;
-  try {
-    logged = readFileSync(setupLog, 'utf8').split(/\r?\n/).find((l) => /installer-run:/.test(l)) ?? null;
-  } catch {
-    logged = null;
-  }
-  if (logged) {
-    console.error(
-      'install: refused. docs/gate-reports/authority-setup/setup_log.md records that the installer already ran:\n' +
-        `  ${logged.trim()}\n` +
-        'A second run would write a ".new" copy beside every file filled since then. Do not re-run it. To copy one\n' +
-        'missing file, copy it by hand from engineering_template/root/ (dot-claude -> .claude, dot-github -> .github).\n' +
-        'Only if you really mean to overwrite the installed files with the template again: add --force.',
-    );
-    process.exit(1);
+// Every refusal is thrown before the first write and printed once, at the end of this file.
+class Refusal extends Error {
+  constructor(message, exit = 2) {
+    super(message);
+    this.exit = exit;
   }
 }
+const refuse = (message, exit) => {
+  throw new Refusal(message, exit);
+};
+
+// ---- The command line ----
+
+const VALUES = {
+  '--only': 'needs a list of parts, for example --only claude,dashboard.',
+  '--skip': 'needs a list of parts, for example --skip dashboard.',
+  '--keep-authority': 'needs the folder that holds your rules documents.',
+  '--show': 'needs a path.',
+};
+const FLAGS = new Set(['--dry-run', '--force', '--help', '-h', '--list-components']);
+const parseArguments = (args) => {
+  const o = {};
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (FLAGS.has(a)) o[a] = true;
+    else if (Object.hasOwn(VALUES, a)) {
+      const value = args[i + 1];
+      if (value === undefined || value.startsWith('--')) refuse(`${a} ${VALUES[a]} ${USAGE}`);
+      if (a in o) refuse(`${a} is given twice. ${USAGE}`);
+      o[a] = value;
+      i += 1;
+    } else refuse(`unknown argument "${a}". ${USAGE}`);
+  }
+  const others = (...allowed) => Object.keys(o).some((k) => !allowed.includes(k));
+  if (!o['--help'] && !o['-h']) {
+    if (o['--list-components'] && others('--list-components')) refuse(`--list-components takes no other option. ${USAGE}`);
+    if ('--show' in o && others('--show', '--keep-authority')) refuse(`--show takes no other option than --keep-authority. ${USAGE}`);
+    if ('--only' in o && '--skip' in o) refuse(`--only and --skip cannot be combined. ${USAGE}`);
+  }
+  return o;
+};
+
+// ---- The parts (components.json) ----
+
+const kitData = () => JSON.parse(readFileSync(path.join(here, 'components.json'), 'utf8'));
+const inPart = (part, rel) => part.paths.some((p) => (p.endsWith('/') ? rel.startsWith(p) : rel === p));
+
+// The ids this run installs, in the order of components.json.
+const selectParts = (parts, o) => {
+  const mine = parts.filter((p) => p.installer === 'install.mjs').map((p) => p.id);
+  const parse = (option) => {
+    const ids = o[option].split(',').map((x) => x.trim()).filter(Boolean);
+    if (ids.length === 0) refuse(`${option} ${VALUES[option]} ${USAGE}`);
+    for (const id of ids) {
+      if (!parts.some((p) => p.id === id)) refuse(`unknown part "${id}"; parts: ${parts.map((p) => p.id).join(', ')}`);
+      if (id === 'codex') refuse('Codex is added with enable-codex.mjs; see CODEX_SETUP.md.');
+    }
+    return ids;
+  };
+  const keeps = '--keep-authority' in o;
+  if ('--only' in o) {
+    const only = parse('--only');
+    if (keeps && only.includes('authority')) refuse('"authority" installs the kit\'s rules documents; --keep-authority keeps yours. Choose one.');
+    return mine.filter((id) => only.includes(id));
+  }
+  const skip = '--skip' in o ? parse('--skip') : [];
+  if (keeps) skip.push('authority');
+  const chosen = mine.filter((id) => !skip.includes(id) && parts.find((p) => p.id === id).default);
+  if (chosen.length === 0) refuse('nothing is left to install: --skip names every part.');
+  return chosen;
+};
+
+// Each part a chosen part needs must be chosen or installed; a kept folder stands for the rules documents.
+const checkNeeds = (parts, chosen, installed) => {
+  const part = (id) => parts.find((p) => p.id === id);
+  const missing = new Set();
+  const visit = (id) => {
+    for (const need of part(id).requires) {
+      if (chosen.includes(need) || installed.has(need) || missing.has(need)) continue;
+      missing.add(need);
+      visit(need);
+    }
+  };
+  chosen.forEach(visit);
+  if (missing.size === 0) return;
+  const first = chosen.find((id) => part(id).requires.some((need) => missing.has(need)));
+  const need = part(first).requires.find((n) => missing.has(n));
+  const all = parts.map((p) => p.id).filter((id) => chosen.includes(id) || missing.has(id));
+  refuse(
+    `"${first}" needs "${need}": add it (--only ${all.join(',')}) or ` +
+      (need === 'authority' ? 'keep your own rules documents (--keep-authority <folder>).' : 'install it first.'),
+  );
+};
+
+const listParts = (parts, installed) => {
+  console.log('The parts of the engineering kit, and what this project has:');
+  for (const p of parts) {
+    console.log(`\n${p.id} - ${p.title}`);
+    console.log(`  holds: ${p.holds}`);
+    const needs = p.requires.map((n) => (n === 'authority' ? 'authority, or your own rules documents (--keep-authority <folder>)' : n));
+    console.log(`  needs: ${needs.join(', ') || 'nothing'}`);
+    console.log(`  state: ${installed.has(p.id) ? 'installed' : 'not installed'}`);
+  }
+  console.log('\nTo install chosen parts: --only <part>,<part> or --skip <part>. Codex is added with enable-codex.mjs (CODEX_SETUP.md).');
+};
+
+// ---- The kit's files ----
 
 const mapSegment = (seg, isLast) => {
   if (seg.startsWith('dot-') && seg.length > 4) return `.${seg.slice(4)}`;
@@ -105,11 +165,17 @@ const walk = (dir, rel = []) => {
   return out;
 };
 
-const created = [];
-const skipped = [];
-const sidecar = [];
-const overwritten = [];
-const written = []; // files whose content came from the template, for the placeholder scan
+const GITIGNORE_APPEND = 'gitignore.append.txt';
+
+// Every file the kit installs: { full, source, rel, part }. root/gitignore.append.txt is never copied.
+const kitFiles = (parts) =>
+  walk(srcRoot)
+    .filter((f) => !(f.rel.length === 1 && f.rel[0] === GITIGNORE_APPEND))
+    .map((f) => {
+      const source = f.rel.join('/');
+      const rel = f.rel.map((seg, i) => mapSegment(seg, i === f.rel.length - 1)).join('/');
+      return { full: f.full, source, rel, part: parts.find((p) => inPart(p, source))?.id };
+    });
 
 const sameContent = (a, b) => {
   try {
@@ -119,101 +185,170 @@ const sameContent = (a, b) => {
   }
 };
 
-const GITIGNORE_APPEND = 'gitignore.append.txt';
+// ---- The run ----
 
-for (const f of walk(srcRoot)) {
-  if (f.rel.length === 1 && f.rel[0] === GITIGNORE_APPEND) continue; // handled below, never copied
-  const mapped = f.rel.map((seg, i) => mapSegment(seg, i === f.rel.length - 1));
-  const relOut = mapped.join('/');
-  const target = path.join(dstRoot, ...mapped);
-  const put = (dest) => {
-    if (dryRun) return;
-    mkdirSync(path.dirname(dest), { recursive: true });
-    copyFileSync(f.full, dest);
+const main = () => {
+  const o = parseArguments(process.argv.slice(2));
+  if (o['--help'] || o['-h']) {
+    console.log(USAGE);
+    return;
+  }
+  const dryRun = Boolean(o['--dry-run']);
+  const force = Boolean(o['--force']);
+  if (!existsSync(srcRoot) || !statSync(srcRoot).isDirectory()) {
+    refuse(`"${srcRoot}" is missing. Run this from the project root as: node engineering_template/install.mjs`);
+  }
+  const { components: parts } = kitData();
+  if (o['--list-components']) {
+    listParts(parts, new Set());
+    return;
+  }
+  const chosen = selectParts(parts, o);
+  if (!existsSync(path.join(dstRoot, '.git'))) {
+    refuse(`"${dstRoot}" is not a git repository (no .git). Run "git init" first, then run this again.`);
+  }
+  // Refuse to install the template onto itself.
+  if (path.resolve(dstRoot) === path.resolve(srcRoot) || path.resolve(dstRoot) === path.resolve(here)) {
+    refuse('run this from the project root, not from inside engineering_template/.');
+  }
+
+  // Refuse a second run once the setup log records the first one.
+  const setupLog = path.join(dstRoot, 'docs', 'gate-reports', 'authority-setup', 'setup_log.md');
+  if (!force && existsSync(setupLog)) {
+    let logged = null;
+    try {
+      logged = readFileSync(setupLog, 'utf8').split(/\r?\n/).find((l) => /installer-run:/.test(l)) ?? null;
+    } catch {
+      logged = null;
+    }
+    if (logged) {
+      refuse(
+        'refused. docs/gate-reports/authority-setup/setup_log.md records that the installer already ran:\n' +
+          `  ${logged.trim()}\n` +
+          'A second run would write a ".new" copy beside every file filled since then. Do not re-run it. To copy one\n' +
+          'missing file, copy it by hand from engineering_template/root/ (dot-claude -> .claude, dot-github -> .github).\n' +
+          'Only if you really mean to overwrite the installed files with the template again: add --force.',
+        1,
+      );
+    }
+  }
+  checkNeeds(parts, chosen, new Set());
+
+  const selected = '--only' in o || '--skip' in o;
+  const created = [];
+  const skipped = [];
+  const sidecar = [];
+  const overwritten = [];
+  const written = []; // files whose content came from the template, for the placeholder scan
+
+  for (const f of kitFiles(parts)) {
+    if (!chosen.includes(f.part)) continue; // a part that was not chosen is never read or written
+    const target = path.join(dstRoot, ...f.rel.split('/'));
+    const put = (dest) => {
+      if (dryRun) return;
+      mkdirSync(path.dirname(dest), { recursive: true });
+      copyFileSync(f.full, dest);
+    };
+    if (!existsSync(target)) {
+      put(target);
+      created.push({ part: f.part, text: f.rel });
+      written.push({ rel: f.rel, src: f.full });
+    } else if (sameContent(f.full, target)) {
+      skipped.push({ part: f.part, text: `${f.rel} (identical)` });
+    } else if (force) {
+      put(target);
+      overwritten.push({ part: f.part, text: f.rel });
+      written.push({ rel: f.rel, src: f.full });
+    } else {
+      put(`${target}.new`);
+      sidecar.push({ part: f.part, text: `${f.rel}.new  (existing ${f.rel} kept)` });
+      written.push({ rel: `${f.rel}.new`, src: f.full });
+    }
+  }
+
+  // .gitignore: append the chosen parts' lines from gitignore.append.txt that are missing; never remove or reorder.
+  const gitignoreAdded = [];
+  const appendSrc = path.join(srcRoot, GITIGNORE_APPEND);
+  if (existsSync(appendSrc)) {
+    const mine = new Set(parts.filter((p) => chosen.includes(p.id)).flatMap((p) => p.gitignore));
+    const wanted = readFileSync(appendSrc, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && mine.has(l));
+    const giPath = path.join(dstRoot, '.gitignore');
+    const existing = existsSync(giPath) ? readFileSync(giPath, 'utf8') : '';
+    const have = new Set(existing.split(/\r?\n/).map((l) => l.trim()));
+    for (const l of wanted) if (!have.has(l)) gitignoreAdded.push(l);
+    if (gitignoreAdded.length > 0 && !dryRun) {
+      const sep = existing === '' || existing.endsWith('\n') ? '' : '\n';
+      writeFileSync(giPath, `${existing}${sep}${gitignoreAdded.join('\n')}\n`);
+    }
+  }
+
+  const label = dryRun ? 'would be ' : '';
+  // With chosen parts, a list is grouped: "  [part] count", then its files.
+  const list = (title, items) => {
+    console.log(`${title}: ${items.length}`);
+    if (!selected) for (const i of items) console.log(`  ${i.text}`);
+    else {
+      for (const id of parts.map((p) => p.id)) {
+        const own = items.filter((i) => i.part === id);
+        if (own.length > 0) console.log([`  [${id}] ${own.length}`, ...own.map((i) => `    ${i.text}`)].join('\n'));
+      }
+    }
   };
-  if (!existsSync(target)) {
-    put(target);
-    created.push(relOut);
-    written.push({ rel: relOut, src: f.full });
-  } else if (sameContent(f.full, target)) {
-    skipped.push(`${relOut} (identical)`);
-  } else if (force) {
-    put(target);
-    overwritten.push(relOut);
-    written.push({ rel: relOut, src: f.full });
-  } else {
-    put(`${target}.new`);
-    sidecar.push(`${relOut}.new  (existing ${relOut} kept)`);
-    written.push({ rel: `${relOut}.new`, src: f.full });
-  }
-}
+  console.log(`install: ${dryRun ? 'DRY RUN into' : 'installing into'} ${dstRoot}${force ? ' (--force)' : ''}`);
+  list(`${label}created`, created);
+  list(`${label}skipped (already exists, identical)`, skipped);
+  list(`${label}written as .new (already exists, different - merge by hand)`, sidecar);
+  if (force) list(`${label}overwritten`, overwritten);
+  console.log(`.gitignore lines ${dryRun ? 'that would be ' : ''}appended: ${gitignoreAdded.length}`);
+  for (const l of gitignoreAdded) console.log(`  ${l}`);
 
-// .gitignore: append the lines from gitignore.append.txt that are missing; never remove or reorder.
-const gitignoreAdded = [];
-const appendSrc = path.join(srcRoot, GITIGNORE_APPEND);
-if (existsSync(appendSrc)) {
-  const wanted = readFileSync(appendSrc, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-  const giPath = path.join(dstRoot, '.gitignore');
-  const existing = existsSync(giPath) ? readFileSync(giPath, 'utf8') : '';
-  const have = new Set(existing.split(/\r?\n/).map((l) => l.trim()));
-  for (const l of wanted) if (!have.has(l)) gitignoreAdded.push(l);
-  if (gitignoreAdded.length > 0 && !dryRun) {
-    const sep = existing === '' || existing.endsWith('\n') ? '' : '\n';
-    writeFileSync(giPath, `${existing}${sep}${gitignoreAdded.join('\n')}\n`);
+  // Placeholder scan over the template content that was (or would be) written.
+  const tokenRe = /\{\{[A-Z][A-Z0-9_]*\}\}/g;
+  const counts = new Map(); // token -> { count, files:Set }
+  const templateCounts = new Map(); // the same, for files under docs/templates/
+  for (const w of written) {
+    const bucket = w.rel.startsWith('docs/templates/') ? templateCounts : counts;
+    let text;
+    try {
+      const buf = readFileSync(w.src);
+      if (buf.includes(0)) continue; // binary
+      text = buf.toString('utf8');
+    } catch {
+      continue;
+    }
+    for (const m of text.matchAll(tokenRe)) {
+      const e = bucket.get(m[0]) ?? { count: 0, files: new Set() };
+      e.count += 1;
+      e.files.add(w.rel);
+      bucket.set(m[0], e);
+    }
   }
-}
-
-const label = dryRun ? 'would be ' : '';
-const list = (title, items) => {
-  console.log(`${title}: ${items.length}`);
-  for (const i of items) console.log(`  ${i}`);
+  console.log(`placeholders still present in the files ${dryRun ? 'that would be ' : ''}written: ${counts.size} distinct`);
+  for (const [tok, e] of [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    console.log(`  ${tok}  x${e.count} in ${e.files.size} file(s)`);
+  }
+  console.log(`placeholders under docs/templates/: ${templateCounts.size} distinct (filled each time a template is used — leave them)`);
+  for (const [tok, e] of [...templateCounts.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    console.log(`  ${tok}  x${e.count} in ${e.files.size} file(s)`);
+  }
+  console.log(
+    `install: ${created.length} created, ${skipped.length} skipped-existing, ${sidecar.length} written-as-.new` +
+      (force ? `, ${overwritten.length} overwritten` : '') +
+      `, ${gitignoreAdded.length} .gitignore line(s) ${dryRun ? 'to append' : 'appended'}` +
+      (dryRun ? ' (dry run: nothing was written)' : ''),
+  );
+  if (sidecar.length > 0) console.log('install: merge each .new file into its original, then delete the .new file.');
+  if (!dryRun) {
+    const when = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+    console.log('install: record this exact line in docs/gate-reports/authority-setup/setup_log.md (it stops a second run):');
+    console.log(`installer-run: ${when} files-created=${created.length} written-as-new=${sidecar.length} overwritten=${overwritten.length}`);
+  }
 };
-console.log(`install: ${dryRun ? 'DRY RUN into' : 'installing into'} ${dstRoot}${force ? ' (--force)' : ''}`);
-list(`${label}created`, created);
-list(`${label}skipped (already exists, identical)`, skipped);
-list(`${label}written as .new (already exists, different - merge by hand)`, sidecar);
-if (force) list(`${label}overwritten`, overwritten);
-list(`.gitignore lines ${dryRun ? 'that would be ' : ''}appended`, gitignoreAdded);
 
-// Placeholder scan over the template content that was (or would be) written.
-const tokenRe = /\{\{[A-Z][A-Z0-9_]*\}\}/g;
-const counts = new Map(); // token -> { count, files:Set }
-const templateCounts = new Map(); // the same, for files under docs/templates/
-for (const w of written) {
-  const bucket = w.rel.startsWith('docs/templates/') ? templateCounts : counts;
-  let text;
-  try {
-    const buf = readFileSync(w.src);
-    if (buf.includes(0)) continue; // binary
-    text = buf.toString('utf8');
-  } catch {
-    continue;
-  }
-  for (const m of text.matchAll(tokenRe)) {
-    const e = bucket.get(m[0]) ?? { count: 0, files: new Set() };
-    e.count += 1;
-    e.files.add(w.rel);
-    bucket.set(m[0], e);
-  }
+try {
+  main();
+} catch (e) {
+  if (!(e instanceof Refusal)) throw e;
+  console.error(`install: ${e.message}`);
+  process.exitCode = e.exit;
 }
-console.log(`placeholders still present in the files ${dryRun ? 'that would be ' : ''}written: ${counts.size} distinct`);
-for (const [tok, e] of [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-  console.log(`  ${tok}  x${e.count} in ${e.files.size} file(s)`);
-}
-console.log(`placeholders under docs/templates/: ${templateCounts.size} distinct (filled each time a template is used — leave them)`);
-for (const [tok, e] of [...templateCounts.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-  console.log(`  ${tok}  x${e.count} in ${e.files.size} file(s)`);
-}
-console.log(
-  `install: ${created.length} created, ${skipped.length} skipped-existing, ${sidecar.length} written-as-.new` +
-    (force ? `, ${overwritten.length} overwritten` : '') +
-    `, ${gitignoreAdded.length} .gitignore line(s) ${dryRun ? 'to append' : 'appended'}` +
-    (dryRun ? ' (dry run: nothing was written)' : ''),
-);
-if (sidecar.length > 0) console.log('install: merge each .new file into its original, then delete the .new file.');
-if (!dryRun) {
-  const when = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
-  console.log('install: record this exact line in docs/gate-reports/authority-setup/setup_log.md (it stops a second run):');
-  console.log(`installer-run: ${when} files-created=${created.length} written-as-new=${sidecar.length} overwritten=${overwritten.length}`);
-}
-process.exit(0);
