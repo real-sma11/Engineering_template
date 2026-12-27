@@ -34,7 +34,7 @@ jobs:
       - name: Check the plan and shared guard
         shell: bash
         run: |
-          node root/scripts/eng/plan-lint.mjs --root . docs/plans/001_codex_support.md
+          node root/scripts/eng/plan-lint.mjs --root . docs/plans/001_codex_support.md docs/plans/002_install_components.md
           node root/dot-claude/hooks/guard-bash.mjs --self-test
   linux:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
@@ -44,6 +44,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+          fetch-depth: 0 # tests/components.test.mjs installs earlier commits of the kit
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
@@ -63,6 +64,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+          fetch-depth: 0 # tests/components.test.mjs installs earlier commits of the kit
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
