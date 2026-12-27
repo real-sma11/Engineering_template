@@ -162,3 +162,38 @@ Defects the tests found in finished tasks, and their fixes:
 | Date | Defect | Outcome |
 |---|---|---|
 | 2026-12-27 | On Windows an absolute 8.3 path to the kept folder was refused as outside the project (run 52134103059), against §4.4 step 1: only the project's own two spellings were recognised | The installer looks for the project folder on the given path by its real name. The case now also gives the project through a linked parent folder, so Linux checks it too |
+
+## Independent check of the build (2026-12-27)
+
+An agent that wrote none of the code checked `ec1d138` against the plan in its own clone, with its own projects. It
+confirmed that the default installation equals `51f1b22` outside the listed changes, over 18 starting states and four
+sets of options. It reported 15 findings: 1 blocker, 2 major, 8 minor, 4 small.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | `--force` wrote through links: over uncommitted text, a kept document, or a file outside the project | Fixed. The committed check looks at the file the link leads to; a write outside the project or into the kept folder is refused; a second name on the disk keeps its text |
+| 2 | Without `--force`, a kit folder that is a link into the kept folder put kit files there | Fixed by the same check |
+| 3 | `--force` overwrote uncommitted text in a submodule | Fixed. Such a file is looked up in its own repository |
+| 4 | A kept document with `#` in its name failed `index-paths` for good | Fixed |
+| 5 | A file where a folder must be crashed the installer part-way | Fixed. Found before the first write |
+| 6 | A map that git ignores was accepted | Fixed. Refused |
+| 7 | `docs/INDEX.md` and `docs/implementation/README.md` kept "level 5" beside the owner's own order | Fixed in the rewrite table |
+| 8 | Sentences still named an architecture that nobody has | Fixed in the rewrite table, in every installed text file |
+| 9 | Several rules had no test | Tests added; each rule was switched off once ([gates](gates.md)) |
+| 10 | The handoff was out of date | Rewritten at close-out |
+| 11 | Older commits, on `main` too, carry an author address that is not a noreply address | **Open, for the owner.** They were there before this build, and changing them needs a force-push. This build's commits use a noreply address |
+| 12 | A `.gitignore` that is a broken link was replaced by a file | Fixed. Written through, as before |
+| 13 | A broken link, or a name that is not UTF-8, in the kept folder went unreported | Fixed. On Windows git does not list a broken folder link |
+| 14 | A `.gitignore` that is not UTF-8 now keeps its bytes; the old kit damaged it | Kept, and listed in §4.2 |
+| 15 | The guide said nothing needs `engineering_template/` after setup, but adding a part does | Fixed in the guides |
+
+It also named four limits of the plan itself. They are left as designed, for the owner:
+
+- FAIL 0 "right after install" cannot hold before the files are filled: `placeholders`, `db-setup-mirror` and
+  `db-rls-coverage` always fail on a new project. The cases assert exactly those three, then FAIL 0 after filling and
+  after the commit.
+- The CI file the kit installs checks out without history, so there the comparison of earlier approvals with the default
+  branch only warns (§4.7 asks for that warning).
+- A changed `order` or role in the map, without a new approval, is not reported: approvals hold digests of documents only.
+- A record line that was wrapped in backticks or given a full stop in the setup log is not read as a record (§4.3).
+

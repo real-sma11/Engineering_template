@@ -387,7 +387,7 @@ git diff main -- tests/fixtures/base-install/paths.json   # 84 keys, three diges
 
 Gates:
 
-- The default behaviour equals the goldens except the four §4.2 changed messages, each asserted; the base-install record changes only in the three named digests.
+- The default behaviour equals the goldens except the six changes listed in §4.2, each asserted; the base-install record changes only in the three named digests.
 - Every selection writes exactly its manifest set.
 - Kept documents are raw-byte identical through install, drift check, hook and rerun, and their digests are stable across `core.autocrlf`.
 - All end-to-end cases ((i) with variants, (ii), (iii), (iv-a), (iv-b)) pass.

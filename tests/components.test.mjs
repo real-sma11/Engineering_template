@@ -453,7 +453,8 @@ test('--force looks inside a repository within the project',t=>{
 });
 test('git variables in the environment do not lead the checks to another repository',t=>{
   const r=project(t), other=project(t);
-  write(r,'CLAUDE.md','not committed\n');
+  for(const x of [r,other])write(x,'CLAUDE.md','not committed\n');
+  commit(other,'committed only here');
   const env={...process.env,GIT_DIR:path.join(other,'.git'),GIT_WORK_TREE:other,GIT_INDEX_FILE:path.join(other,'.git','index')};
   const res=spawnSync(process.execPath,[path.join(kit,'install.mjs'),'--force'],{cwd:r,env,encoding:'utf8',windowsHide:true});
   assert.equal(res.stderr.trim(),'install: --force would overwrite files with uncommitted changes: CLAUDE.md. Commit them first, so the old text stays in git.');
@@ -1023,7 +1024,8 @@ test('the drift check reports each way kept documents and their map can go wrong
     [()=>edit(m=>{m.order.push('nope.md')}),'the order in the map names something that is not a document of the map'],
     [()=>edit(m=>{m.approvals=[]}),'the map holds no approval by the owner'],
     [()=>{fs.rmSync(path.join(r,at+'legal'),{recursive:true});write(r,at+'legal','x')},at+'legal is in the folder but not in the map'],
-    [()=>link(path.join(r,'gone'),path.join(r,at+'dangling')),at+'dangling is in the folder but not in the map'],
+    // A broken link; on Windows git does not list one, so there is nothing to find there.
+    ...(windows?[]:[[()=>fs.symlinkSync('gone',path.join(r,at+'dangling')),at+'dangling is in the folder but not in the map']]),
     [()=>edit(m=>{m.order.pop()}),'the order in the map must name every document exactly once: '+map.order.at(-1)+' is missing or repeated'],
     [()=>edit(m=>{delete m.approvals[0].documents['PRD.md']}),at+'PRD.md has no digest in the newest approval (2026-12-20)'],
     [()=>edit(m=>{m.folder='docs/other'}),'ENG_AUTHORITY_DIR is docs/rules, but the map in that folder names docs/other'],

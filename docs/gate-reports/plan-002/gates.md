@@ -140,3 +140,37 @@ it printed; the unchanged branch passes all of them.
 The first round left two rules without a red case: the end of the boundary match and the kept-folder token exemption. The
 cases "text beside the name of the rules folder is left alone" and "the other checks read the kept documents and never
 ask to change them" now cover them; the table shows the second round for both.
+
+## Rules added after the independent check, or found without a test by it
+
+The same method: each rule switched off alone in its own clone. The case for the Git variables was too weak at first and
+was corrected; the table shows the second run for it.
+
+| Rule switched off | Case that turned red | Output |
+|---|---|---|
+| The file a link leads to | --force looks at the file a link leads to and never writes outside the project | A committed file behind a link was refused as uncommitted |
+| No write outside the project | --force looks at the file a link leads to and never writes outside the project | A stack trace; expected "scripts/dashboard/README.md would be written outside the project" |
+| No write into the kept folder through a link | a kept folder that is outside, missing, ignored or behind a link is refused | The expected line is missing: "docs/templates/builder_brief.md would be written into docs/rules, where the rules documents stay as they are, because a link is on its path. Remove the link, then run again." |
+| The second name of a file | --force looks at the file a link leads to and never writes outside the project | The text of AGENTS.md was the kit's; expected "mine" |
+| The repository inside the project | --force looks inside a repository within the project | `--force` ran; expected "--force would overwrite files with uncommitted changes: .claude/settings.json." |
+| The way of a write | a file where a folder must be, or a folder where a file must be, is found before the first write | "EEXIST: file already exists, mkdir …/docs"; expected "docs is a file, and the kit needs a folder there." |
+| The ignored map | the map is checked before anything is written | The expected line is missing: "docs/rules/authority_map.json: git ignores it, so it would never reach the repository. Remove that ignore rule, then run again." |
+| Atomic writes | a list or a .gitignore is never left half written | Exit 0; the stop between writing and renaming was never reached |
+| An ignored added file | the map is checked before anything is written | The expected line is missing: "docs/rules/authority_map.json: registries/error_codes.json is listed but git ignores it." |
+| One document per role, installer | the map is checked before anything is written | "legal/Terms é, 2026.txt is not a text file an agent can read"; expected "… both have the role architecture" |
+| One document per role, drift check | the drift check reports each way kept documents and their map can go wrong | The expected line is missing: "FAIL the map has 2 documents with the role architecture: only one may have it, the others are "other"" |
+| Letter case in the overlap check | a kept folder that overlaps a folder the kit writes is refused | "SCRIPTS/rules/authority_map.json does not exist."; expected "SCRIPTS/rules is also where the kit writes scripts" |
+| Skip-worktree files | --force refuses uncommitted files and overwrites committed ones | The expected line is missing: "--force would overwrite files with uncommitted changes: docs/follow_ups.md. Commit them first, so the old text stays in git." |
+| Two kept folders in the record | the installer refuses every unsafe stored path in the map and the record | The message for an installed part; expected "… records two kept folders, docs/rules and docs/law." |
+| CRLF in rewritten files | a kit checked out with CRLF line endings writes the same text with CRLF | CLAUDE.md had LF line endings only |
+| Git variables in the environment | git variables in the environment do not lead the checks to another repository | `--force` ran; expected "--force would overwrite files with uncommitted changes: CLAUDE.md." |
+| Every approval is complete, installer | the map is checked before anything is written | The expected line is missing: "docs/rules/authority_map.json: "approvals" must hold the owner's approval: "on" (YYYY-MM-DD), "by", "words" and "documents"." |
+| Role documents in JSON parse | a document with a role is readable text and a rules list has the shape the checks read | "invariant_registry.json has no digest in the newest approval"; expected "codes.json is not valid JSON" |
+| Leftover temporary files | a list or a .gitignore is never left half written | "invariant_registry.json.engineering-template.tmp is in the folder but not listed." |
+| Unknown role, drift check | the drift check reports each way kept documents and their map can go wrong | The expected line is missing: "FAIL docs/rules/ARCHITECTURE.md has a role the kit does not know" |
+| `eol`, drift check | the drift check reports each way kept documents and their map can go wrong | The expected line is missing: "FAIL docs/rules/ARCHITECTURE.md must have "eol": "lf" in the map" |
+| A document listed twice, drift check | the drift check reports each way kept documents and their map can go wrong | The expected line is missing: "FAIL docs/rules/ARCHITECTURE.md is in the map twice" |
+| An unknown name in the order, drift check | the drift check reports each way kept documents and their map can go wrong | The expected line is missing: "FAIL the order in the map names something that is not a document of the map" |
+| No approval, drift check | the drift check reports each way kept documents and their map can go wrong | The expected line is missing: "FAIL the map holds no approval by the owner" |
+| A broken link in the folder, drift check | the drift check reports each way kept documents and their map can go wrong | The expected line is missing: "FAIL docs/rules/dangling is in the folder but not in the map" |
+| A "#" in a document name | every document name the installer accepts passes the checks | "FAIL docs/INDEX.md names `docs/rules/C` but docs/rules/C does not exist" |
