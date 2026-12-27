@@ -1,5 +1,7 @@
 # Handoff 003 — Hybrid runtime preview · 17 December 2026
 
+> **Newer handoff, 27 December 2026:** start with [working memory](../gate-reports/plan-003/memory.md). The latest full run failed on Windows after this page was written.
+
 ## State
 
 [Draft #3](https://github.com/real-sma11/Engineering_template/pull/3) targets main at `51f1b22`. Nothing has merged or deployed. The transfer imported 20 commits through `9a93de4`. Use `git worktree list` to locate the `plan/003_hybrid_runtime` checkout. Preserve the separate `install-components` worktree and main checkout. The first review found two preflight defects. Regression tests are in `5c370cd` and fixes in `f134ec3`. Windows CI then exposed a short-path problem. Tests `13f8f58` and fix `2f62680` passed [full dispatch 50131154712](https://github.com/real-sma11/Engineering_template/actions/runs/50131154712). See [gate evidence](../gate-reports/plan-003/gates.md) and [review history](../gate-reports/plan-003/review-history.md).
