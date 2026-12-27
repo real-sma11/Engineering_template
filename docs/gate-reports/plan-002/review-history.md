@@ -197,3 +197,22 @@ It also named four limits of the plan itself. They are left as designed, for the
 - A changed `order` or role in the map, without a new approval, is not reported: approvals hold digests of documents only.
 - A record line that was wrapped in backticks or given a full stop in the setup log is not read as a record (§4.3).
 
+### Second check, of the fixes (2026-12-27)
+
+Another agent that wrote none of the code checked `1724e84` in its own clone: 2 major, 4 minor and 6 small findings. Again
+the default installation equalled `51f1b22` outside the listed changes, over 19 starting states and four sets of options.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | A link whose text holds `..` behind a linked folder was checked at one file and written at another, so every new link check could be passed | Fixed. The path is resolved once, the way the system does it, and the write goes to exactly that answer |
+| 2 | The same in a default run, for `.gitignore` | Fixed by the same change |
+| 3 | A broken link whose own folder is missing crashed the installer part-way | Fixed. Found before the first write |
+| 4 | §4.2 item 5 said a folder at the name of a kit file is refused; without `--force` the kit's file is written beside it, as before | §4.2 corrected; the behaviour stays |
+| 5 | `.gitignore` as a folder gave a stack trace | Fixed. Refused with a message |
+| 6 | With a kept architecture, the kit's texts cited section numbers of the kit's own document | Fixed in the rewrite table |
+| 7 | A comma was lost in one rewritten sentence | Fixed |
+| 8 | Two texts still listed a build sequence or an architecture nobody has | Fixed |
+| 9 | A `.gitignore` with a second name on the disk, or that is no ordinary file, was replaced | Fixed. A default run writes it in place, as before |
+| 10 | Seven rules had no red case | Tests added; each rule was switched off once ([gates](gates.md)) |
+| 11 | Parts that need links to files were left out on Windows without a word | They run there where the account may make such links; otherwise the case says `NOT RUN` |
+| 12 | The handoff was out of date | Rewritten at close-out |

@@ -347,36 +347,53 @@ const uncommitted = (files, repository = dstRoot) => {
   });
 };
 
-// Where a write at this path really lands: every link on it followed, also one whose target does not exist yet.
+// The file or folder that a path of the project really names, every link followed the way the system follows it, also when
+// the last link leads to a file that does not exist yet. The checks and the write both use this one answer.
 const landing = (rel) => {
+  const lost = () => refuse(`${rel} is a link that cannot be followed. Remove or repair it, then run again.`);
   let p = at(rel);
   const missing = [];
-  for (;;) {
-    const found = lstatSync(p, { throwIfNoEntry: false });
-    if (found?.isSymbolicLink()) {
-      p = path.resolve(realpathSync.native(path.dirname(p)), readlinkSync(p));
-    } else if (found) return path.join(realpathSync.native(p), ...missing);
-    else {
+  for (let links = 0; ; ) {
+    let real = null;
+    try {
+      real = path.join(realpathSync.native(p), ...missing);
+    } catch {
+      // nothing there yet, or a broken link
+    }
+    if (real !== null) return real.includes('\uFFFD') && !at(rel).includes('\uFFFD') ? lost() : real; // a name that is not UTF-8
+    if (present(p)) {
+      try {
+        // Not path.resolve: it would take ".." out of the text before the link in front of it is followed.
+        const to = readlinkSync(p);
+        const folder = path.isAbsolute(to) ? path.dirname(to) : `${realpathSync.native(path.dirname(p))}${path.sep}${path.dirname(to)}`;
+        links += 1;
+        if (links > 40) throw new Error('a circle');
+        p = path.join(realpathSync.native(folder), path.basename(to));
+      } catch {
+        lost();
+      }
+    } else {
       missing.unshift(path.basename(p));
       p = path.dirname(p);
     }
   }
 };
 
-// Refuses a write that cannot succeed because something else stands on its path. Runs before landing().
+// Refuses a write that cannot succeed because something else stands on its path.
 const checkWay = (rel) => {
   const names = rel.split('/');
   for (let n = 1; n <= names.length; n++) {
     const part = names.slice(0, n).join('/');
     const last = n === names.length;
-    let found;
+    let found = null;
     try {
       found = statSync(at(part), { throwIfNoEntry: false });
-    } catch (e) {
-      refuse(`${part} cannot be read (${e.code}). Remove or repair it, then run again.`);
+    } catch {
+      landing(part); // a link that leads back to itself
     }
     if (!found) {
-      if (!last && present(at(part))) refuse(`${part} is a link to something that does not exist. Remove the link, then run again.`);
+      if (last) landing(part);
+      else if (present(at(part))) refuse(`${part} is a link to something that does not exist. Remove the link, then run again.`);
       return;
     }
     if (found.isDirectory() === last) {
@@ -670,20 +687,22 @@ const show = (rel, files, kept, rewritten) => {
 // ---- Writing ----
 
 const TEMPORARY = '.engineering-template.tmp';
-// One completed write of the run: `data` is a Buffer, or { copy: <file of the kit> }. With `atomic`, the text is
-// written beside the target and moved into place, so a stopped run never leaves half a file. A target that is a second
-// name of another file on the disk (a hard link) becomes a file of its own; the other one keeps its text.
-const writeOne = (rel, data, atomic = false) => {
-  const target = at(rel);
+// One completed write of the run: `data` is a Buffer, or { copy: <file of the kit> }. A target that is a second name of
+// another file on the disk (a hard link) becomes a file of its own; the other one keeps its text. With `atomic`, the text
+// is written beside the target and moved into place, so a stopped run never leaves half a file; with `inPlace` too, a
+// target with a second name, or that is no ordinary file, is written as it stands, and its other name shows the same text.
+const writeOne = (rel, data, { atomic = false, inPlace = false } = {}) => {
+  const target = landing(rel);
   mkdirSync(path.dirname(target), { recursive: true });
-  if (!atomic && existsSync(target) && statSync(target).nlink > 1) unlinkSync(realpathSync(target));
-  if (!Buffer.isBuffer(data)) copyFileSync(data.copy, target);
-  else if (!atomic) writeFileSync(target, data);
-  else {
-    const real = landing(rel);
-    writeFileSync(real + TEMPORARY, data);
-    if (existsSync(real)) chmodSync(real + TEMPORARY, statSync(real).mode);
-    renameSync(real + TEMPORARY, real);
+  const there = statSync(target, { throwIfNoEntry: false });
+  if (atomic && !(inPlace && there && (there.nlink > 1 || !there.isFile()))) {
+    writeFileSync(target + TEMPORARY, data);
+    if (there) chmodSync(target + TEMPORARY, there.mode);
+    renameSync(target + TEMPORARY, target);
+  } else {
+    if (there?.nlink > 1 && !inPlace) unlinkSync(target);
+    if (Buffer.isBuffer(data)) writeFileSync(target, data);
+    else copyFileSync(data.copy, target);
   }
   // after-write
 };
@@ -775,7 +794,8 @@ const main = () => {
   if (existsSync(appendSrc)) {
     const mine = new Set(parts.filter((p) => chosen.includes(p.id)).flatMap((p) => p.gitignore));
     const wanted = readFileSync(appendSrc, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && mine.has(l));
-    const existing = existsSync(at('.gitignore')) ? readFileSync(at('.gitignore')) : Buffer.alloc(0);
+    if (wanted.length > 0) checkWay('.gitignore');
+    const existing = wanted.length > 0 && existsSync(at('.gitignore')) ? readFileSync(at('.gitignore')) : Buffer.alloc(0);
     const have = new Set(existing.toString('utf8').split(/\r?\n/).map((l) => l.trim()));
     for (const l of wanted) if (!have.has(l)) gitignoreAdded.push(l);
     if (gitignoreAdded.length > 0) {
@@ -806,8 +826,8 @@ const main = () => {
 
   // Everything has been checked; now write.
   if (!dryRun) {
-    for (const w of writes) writeOne(w.rel, w.data, w.atomic);
-    if (gitignore) writeOne('.gitignore', gitignore, true);
+    for (const w of writes) writeOne(w.rel, w.data, { atomic: w.atomic });
+    if (gitignore) writeOne('.gitignore', gitignore, { atomic: true, inPlace: !selected });
   }
 
   const label = dryRun ? 'would be ' : '';

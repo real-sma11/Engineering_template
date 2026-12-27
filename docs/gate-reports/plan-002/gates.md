@@ -174,3 +174,17 @@ was corrected; the table shows the second run for it.
 | No approval, drift check | the drift check reports each way kept documents and their map can go wrong | The expected line is missing: "FAIL the map holds no approval by the owner" |
 | A broken link in the folder, drift check | the drift check reports each way kept documents and their map can go wrong | The expected line is missing: "FAIL docs/rules/dangling is in the folder but not in the map" |
 | A "#" in a document name | every document name the installer accepts passes the checks | "FAIL docs/INDEX.md names `docs/rules/C` but docs/rules/C does not exist" |
+| ".." behind a link is followed, not taken out of the text | a link is followed the way the system follows it | The lines went to `ig` beside the link's folder, not to `x/ig` |
+| The system's own answer for a link that exists | a link is followed the way the system follows it | `--force` ran; expected "--force would overwrite files with uncommitted changes: CLAUDE.md." |
+| A link to a name that is not UTF-8 | a link is followed the way the system follows it | The kit was installed; expected "… is a link that cannot be followed." |
+| A name that is not UTF-8 in the kept folder, installer | the map is checked before anything is written | The kit was installed; expected "caf�.md is in the folder but not listed." |
+| A name that is not UTF-8 in the kept folder, drift check | the drift check reports each way kept documents and their map can go wrong | "PASS authority-map"; expected "docs/rules/caf�.md is in the folder but not in the map" |
+| A broken link in the kept folder, installer | the map is checked before anything is written | The kit was installed; expected "dangling is in the folder but not listed." |
+| The link check for `.gitignore` | --force looks at the file a link leads to and never writes outside the project | The kit was installed; expected ".gitignore would be written outside the project" |
+| The link check for `.new` files | --force looks at the file a link leads to and never writes outside the project | The kit was installed; expected "CLAUDE.md.new would be written outside the project" |
+| The default installation follows links as before | --force looks at the file a link leads to and never writes outside the project | ".gitignore would be written outside the project"; expected an installation |
+| The mode of `.gitignore` | the new .gitignore lines are added without changing the rest of the file | The mode became 644; expected 600 |
+| A `.gitignore` with a second name | the new .gitignore lines are added without changing the rest of the file | The two names no longer hold the same text |
+| A broken link at the name of a file | a file where a folder must be, or a folder where a file must be, is found before the first write | A crash after files had been written |
+| A `.gitignore` that is a folder | a file where a folder must be, or a folder where a file must be, is found before the first write | "EISDIR: illegal operation on a directory"; expected ".gitignore is a folder, and the kit needs a file there." |
+| The ignored map under `--show` | the map is checked before anything is written | The file was printed; expected "git ignores it, so it would never reach the repository." |

@@ -425,7 +425,7 @@ test('--force looks at the file a link leads to and never writes outside the pro
   ok(install(two,'--force'));
   assert.equal(read(two,'AGENTS.md'),'mine\n');
   assert.ok(raw(two,'CLAUDE.md').equals(raw(kit,'root/CLAUDE.template.md')));
-  if(windows)return; // a link to a file needs extra rights there; the folder links above are junctions
+  if(noFileLinks(t))return; // the folder links above are junctions
   const one=project(t);
   write(one,'AGENTS.md','mine\n');
   fs.symlinkSync('AGENTS.md',path.join(one,'CLAUDE.md'));
@@ -436,6 +436,66 @@ test('--force looks at the file a link leads to and never writes outside the pro
   ok(install(one,'--force'));
   assert.ok(raw(one,'AGENTS.md').equals(raw(kit,'root/CLAUDE.template.md')));
   assert.equal(fs.readlinkSync(path.join(one,'CLAUDE.md')),'AGENTS.md');
+  // What a run without --force creates through a link, too.
+  const three=project(t), beyond=path.join(path.dirname(three),'beyond');
+  fs.mkdirSync(beyond);
+  write(three,'CLAUDE.md','mine\n');
+  fs.symlinkSync(path.join(beyond,'new.md'),path.join(three,'CLAUDE.md.new'),'file');
+  refused(three,['--only','authority,claude'],outside('CLAUDE.md.new'));
+  fs.unlinkSync(path.join(three,'CLAUDE.md.new'));
+  fs.symlinkSync(path.join(beyond,'ignore'),path.join(three,'.gitignore'),'file');
+  refused(three,['--only','authority,claude'],outside('.gitignore'));
+  assert.deepEqual(fs.readdirSync(beyond),[]);
+  // The default installation keeps following the owner's links.
+  ok(install(three));
+  assert.deepEqual(fs.readdirSync(beyond),['ignore']);
+});
+test('a link is followed the way the system follows it',t=>{
+  const r=project(t), away=path.join(path.dirname(r),'away'), law='docs/rules/PRD.md';
+  if(windows)return t.diagnostic('NOT RUN: Windows takes ".." out of a link before it follows the folder before it');
+  const lost='--force would overwrite files with uncommitted changes: CLAUDE.md. Commit them first, so the old text stays in git.';
+  const outside=p=>p+' would be written outside the project, because a link is on its path. Remove the link, then run again.';
+  fs.mkdirSync(path.join(r,'x/y'),{recursive:true});fs.mkdirSync(path.join(away,'sub'),{recursive:true});
+  fs.symlinkSync('x/y',path.join(r,'l'));fs.symlinkSync('l/../t.md',path.join(r,'CLAUDE.md'));
+  write(r,'t.md','decoy\n');write(r,'x/t.md','mine\n');
+  commit(r,'links');
+  write(r,'x/t.md','not committed\n');
+  refused(r,['--force'],lost);
+  commit(r,'committed');
+  ok(install(r,'--force'));
+  assert.equal(read(r,'t.md'),'decoy\n');
+  assert.ok(raw(r,'x/t.md').equals(raw(kit,'root/CLAUDE.template.md')));
+  // Behind a link that leaves the project.
+  fs.unlinkSync(path.join(r,'l'));fs.symlinkSync(path.join(away,'sub'),path.join(r,'l'));
+  write(away,'t.md','elsewhere\n');
+  commit(r,'away');
+  refused(r,['--force'],outside('CLAUDE.md'));
+  assert.equal(read(away,'t.md'),'elsewhere\n');
+  const two=project(t), decoy=()=>write(two,'ig','decoy\n');
+  fs.mkdirSync(path.join(two,'x/y'),{recursive:true});decoy();
+  fs.symlinkSync('x/y',path.join(two,'l'));fs.symlinkSync('l/../ig',path.join(two,'.gitignore'));
+  write(two,'x/ig','real\n');
+  ok(install(two));
+  assert.equal(read(two,'ig'),'decoy\n');
+  assert.match(read(two,'x/ig'),/^real\n[^]*engineering_template\/\n$/);
+  const fresh=project(t); // the same with a file that does not exist yet
+  fs.mkdirSync(path.join(fresh,'x/y'),{recursive:true});
+  fs.symlinkSync('x/y',path.join(fresh,'l'));fs.symlinkSync('l/../ig',path.join(fresh,'.gitignore'));
+  ok(install(fresh));
+  assert.deepEqual([has(fresh,'x/ig'),has(fresh,'ig')],[true,false]);
+  if(process.platform==='linux'){ // only Linux stores a name that is not UTF-8
+    const odd=project(t), folder=Buffer.concat([Buffer.from(odd+'/d'),Buffer.from([0xff])]);
+    fs.mkdirSync(folder);fs.symlinkSync(folder,path.join(odd,'scripts'));
+    const no=install(odd,'--only','authority,claude');
+    assert.deepEqual([no.stderr,no.status,has(odd,'CLAUDE.md')],['install: scripts/eng/closeout-guard.mjs is a link that cannot be followed. Remove or repair it, then run again.\n',2,false]);
+  }
+  // Into the kept folder.
+  const own=kept(t), text=sha(raw(own,law));
+  fs.symlinkSync('docs/rules/legal',path.join(own,'l'));fs.symlinkSync('l/../PRD.md',path.join(own,'CLAUDE.md'));
+  write(own,'PRD.md','decoy\n');
+  commit(own,'links');
+  refused(own,[...keep('docs/rules'),'--force'],'CLAUDE.md would be written into docs/rules, where the rules documents stay as they are, because a link is on its path. Remove the link, then run again.');
+  assert.equal(sha(raw(own,law)),text);
 });
 test('--force looks inside a repository within the project',t=>{
   const r=project(t), inner=path.join(r,'.claude'), message='--force would overwrite files with uncommitted changes: .claude/settings.json. Commit them first, so the old text stays in git.';
@@ -473,10 +533,16 @@ test('a file where a folder must be, or a folder where a file must be, is found 
   link(path.join(r,'gone'),path.join(r,'scripts'));
   refused(r,[],'scripts is a link to something that does not exist. Remove the link, then run again.');
   fs.unlinkSync(path.join(r,'scripts'));
-  if(!windows){ // a link to a file needs extra rights there
-    fs.symlinkSync('CLAUDE.md',path.join(r,'CLAUDE.md'));
-    refused(r,[],'CLAUDE.md cannot be read (ELOOP). Remove or repair it, then run again.');
-    fs.unlinkSync(path.join(r,'CLAUDE.md'));
+  fs.mkdirSync(path.join(r,'.gitignore'));
+  refused(r,[],inTheWay('.gitignore','folder','file'));
+  fs.rmdirSync(path.join(r,'.gitignore'));
+  if(!noFileLinks(t)){
+    const no=p=>p+' is a link that cannot be followed. Remove or repair it, then run again.';
+    for(const p of ['CLAUDE.md','.gitignore'])for(const to of [p,'no-folder/x']){
+      fs.symlinkSync(to,path.join(r,p),'file');
+      refused(r,[],no(p));
+      fs.unlinkSync(path.join(r,p));
+    }
   }
   ok(install(r));
   const own=kept(t,{folder:'rules'});
@@ -519,9 +585,20 @@ test('the new .gitignore lines are added without changing the rest of the file',
   record(r,components('authority'));
   ok(install(r,'--only','claude'));
   assert.equal(raw(r,'.gitignore').toString('latin1'),own.toString('latin1')+'\n.claude/settings.local.json\n.project-map/\nengineering_template/\n');
-  if(windows)return; // a link to a file needs extra rights there
+  // A second name of the file on the disk keeps showing the same text, and the file keeps its mode, as before this kit.
+  const two=project(t);
+  write(two,'ignore','dist\n');fs.chmodSync(path.join(two,'ignore'),0o600);
+  fs.linkSync(path.join(two,'ignore'),path.join(two,'.gitignore'));
+  ok(install(two));
+  assert.ok(raw(two,'ignore').equals(raw(two,'.gitignore')));
+  const one=project(t);
+  write(one,'.gitignore','dist\n');fs.chmodSync(path.join(one,'.gitignore'),0o600);
+  const mode=fs.statSync(path.join(one,'.gitignore')).mode;
+  ok(install(one));
+  assert.equal(fs.statSync(path.join(one,'.gitignore')).mode,mode);
+  if(noFileLinks(t))return;
   const linked=project(t);
-  fs.symlinkSync('ignore-rules',path.join(linked,'.gitignore'));
+  fs.symlinkSync('ignore-rules',path.join(linked,'.gitignore'),'file');
   ok(install(linked));
   assert.equal(fs.readlinkSync(path.join(linked,'.gitignore')),'ignore-rules');
   assert.match(read(linked,'ignore-rules'),/^engineering_template\/$/m);
@@ -533,6 +610,13 @@ const keep=folder=>['--keep-authority',folder];
 const mapProblem=(text,folder='docs/rules')=>folder+'/'+mapFile+': '+text;
 const nameRule=folder=>'the folder name "'+folder+'" is not allowed: use only ASCII letters, digits, ".", "_" and "-", and no "." at the start or end of a name. Rename the folder, then run again.';
 const link=(target,at)=>fs.symlinkSync(target,at,'junction');
+// Windows makes a link to a file only for an administrator or in developer mode. Without that right these parts are left
+// out, and the case says so in its output.
+const fileLinks=(()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'link-probe-'));
+  try{fs.symlinkSync('x',path.join(dir,'y'),'file');return true}catch(e){if(!windows)throw e;return false}finally{fs.rmSync(dir,{recursive:true,force:true})}
+})();
+const noFileLinks=t=>{if(!fileLinks)t.diagnostic('NOT RUN: this account may not make links to files');return !fileLinks};
 
 test('a kept folder that is outside, missing, ignored or behind a link is refused',t=>{
   const r=kept(t);
@@ -676,12 +760,23 @@ test('the map is checked before anything is written',t=>{
     [change('PRD.md',{added_by_kit:true}),'PRD.md is marked "added_by_kit", but the kit adds no document with the role constitution'],
   ])try1(value,mapProblem(text+'.'));
   write(r,'docs/rules/'+mapFile,good);
+  if(process.platform==='linux'){
+    const unlisted=name=>mapProblem(name+' is in the folder but not listed. Give it a role, or list it as "other".');
+    fs.symlinkSync('gone',path.join(r,'docs/rules/dangling'));
+    refused(r,keep('docs/rules'),unlisted('dangling'));
+    fs.unlinkSync(path.join(r,'docs/rules/dangling'));
+    fs.writeFileSync(notUtf8(r),'x');
+    const no=install(r,...keep('docs/rules')); // refused() cannot read such a name
+    assert.deepEqual([no.stderr,no.status,has(r,'CLAUDE.md')],['install: '+unlisted('caf\uFFFD.md')+'\n',2,false]);
+    fs.unlinkSync(notUtf8(r));
+  }
   write(r,'.gitignore','.gitkeep\n');
   refused(r,keep('docs/rules'),mapProblem('.gitkeep is listed but git ignores it.'));
   write(r,'.gitignore','registries/\n');
   refused(r,keep('docs/rules'),mapProblem('registries/error_codes.json is listed but git ignores it.'));
   write(r,'.gitignore',mapFile+'\n');
-  refused(r,keep('docs/rules'),mapProblem('git ignores it, so it would never reach the repository. Remove that ignore rule, then run again.'));
+  for(const show of [[],['--show','CLAUDE.md']])
+    refused(r,[...show,...keep('docs/rules')],mapProblem('git ignores it, so it would never reach the repository. Remove that ignore rule, then run again.'));
   write(r,'.gitignore','\n');
   ok(install(r,...keep('docs/rules')));
 });
@@ -721,6 +816,8 @@ test('an owner file at the name of an added file is refused, with or without --f
   ok(install(r,...keep('docs/rules')));
   assert.equal(read(r,'docs/rules/limits.json'),'{"mine":1}\n');
 });
+// A name in the kept folder that is not UTF-8. Only Linux can store one.
+const notUtf8=r=>Buffer.concat([Buffer.from(path.join(r,'docs/rules')+'/caf'),Buffer.from([0xe9]),Buffer.from('.md')]);
 // Values no stored path may have. Every reader of a stored path gets the same table: the map, the record, the setting.
 const unsafe=['..','../x','.git','docs/.git/x','C:/x','C:x','/etc/passwd','//server/share','docs\\rules','docs/rules.','docs/rules ','docs/ru\u0001les',''];
 test('the installer refuses every unsafe stored path in the map and the record',t=>{
@@ -785,7 +882,7 @@ test('an installation with kept documents names the owner\'s files everywhere',t
     ['is defined in `docs/rules/invariant_registry.md`',law],['| Authority documents and registries | `docs/rules/` |',law],
     ['<docs/rules/plan/Order of work.md milestone>',read(r,'docs/implementation/README.md')],
     ['Each code from docs/rules/registries/error_codes.json this area emits',read(r,'docs/implementation/README.md')],
-    ['are named in `docs/rules/ARCHITECTURE.md` §3',index],
+    ['are named in `docs/rules/ARCHITECTURE.md`.',index],
     ['<`docs/rules/<file>` §x.y>',read(r,'docs/templates/builder_brief.md')]])assert.ok(where.includes(text),text);
   assert.equal(JSON.parse(read(r,'.claude/settings.json')).env.ENG_AUTHORITY_DIR,'docs/rules');
   assert.equal(JSON.parse(read(project2(t),'.claude/settings.json')).env.ENG_AUTHORITY_DIR,undefined,'a default installation has no such setting');
@@ -794,6 +891,14 @@ test('an installation with kept documents names the owner\'s files everywhere',t
   for(const p of partFiles('claude').filter(p=>p.endsWith('.mjs')))assert.ok(raw(r,p).equals(fs.readFileSync(path.join(kit,'root',p.replace(/^\.claude/,'dot-claude')))),p);
 });
 const project2=t=>fixture(t,false);
+test('no kit text cites a section number of the owner\'s architecture',t=>{
+  const r=kept(t);
+  ok(install(r,...keep('docs/rules')));
+  for(const p of Object.keys(bytes(r)).filter(p=>!p.startsWith('docs/rules/')&&/\.(md|json|yml)$/.test(p)))
+    assert.doesNotMatch(read(r,p),/architecture(?:\.md)?`?,? \(?§|ARCHITECTURE\.md`?,? §/i,p);
+  assert.match(read(r,'docs/INDEX.md'),/are named in `docs\/rules\/ARCHITECTURE\.md`\.$/m);
+  assert.match(read(r,'.claude/skills/migration-authoring/SKILL.md'),/= `yes`,\n  the migration that creates a table/);
+});
 test('a role nobody has leaves no dead reference',t=>{
   const documents={'LAW.md':['constitution','The law\n']}, r=kept(t,{folder:'rules',documents});
   ok(install(r,...keep('rules')));
@@ -804,7 +909,7 @@ test('a role nobody has leaves no dead reference',t=>{
   assert.match(read(r,'CLAUDE.md'),/^4\. A provider that is down follows the failure policy/m);
   // Nothing sends the reader to an architecture document, or to a level the owner's order does not have.
   for(const p of Object.keys(bytes(r)).filter(p=>!p.startsWith('rules/')&&p.endsWith('.md')))
-    assert.doesNotMatch(read(r,p),/\bthe architecture\b(?! view)|architecture(?:'s| §| \(§)|\blevels? \d|level-1 law/i,p);
+    assert.doesNotMatch(read(r,p),/\bthe architecture\b(?! view)|architecture(?:'s| §| \(§)|\blevels? \d|level-1 law|build.sequence/i,p);
   assert.match(read(r,'docs/epics/README.md'),/first build of\s+\{\{PROJECT_NAME\}\}\. A normal plan needs no epic/);
 });
 test('text beside the name of the rules folder is left alone',t=>{
@@ -897,8 +1002,8 @@ test('an interrupted run is finished by running the same command again',t=>{
 test('a list or a .gitignore is never left half written',t=>{
   const stop=kitCopy(t,dir=>{
     const text=read(dir,'install.mjs');
-    assert.equal(text.split('renameSync(real').length,2,'one place moves a finished text into place');
-    write(dir,'install.mjs',text.replace('renameSync(real','process.exit(74);renameSync(real'));
+    assert.equal(text.split('renameSync(target').length,2,'one place moves a finished text into place');
+    write(dir,'install.mjs',text.replace('renameSync(target','process.exit(74);renameSync(target'));
   });
   const temporary=r=>Object.keys(bytes(r)).filter(p=>p.endsWith('.engineering-template.tmp'));
   const r=kept(t), before=bytes(r), stopped=node(r,path.join(stop,'install.mjs'),...keep('docs/rules'));
@@ -1024,8 +1129,9 @@ test('the drift check reports each way kept documents and their map can go wrong
     [()=>edit(m=>{m.order.push('nope.md')}),'the order in the map names something that is not a document of the map'],
     [()=>edit(m=>{m.approvals=[]}),'the map holds no approval by the owner'],
     [()=>{fs.rmSync(path.join(r,at+'legal'),{recursive:true});write(r,at+'legal','x')},at+'legal is in the folder but not in the map'],
-    // A broken link; on Windows git does not list one, so there is nothing to find there.
-    ...(windows?[]:[[()=>fs.symlinkSync('gone',path.join(r,at+'dangling')),at+'dangling is in the folder but not in the map']]),
+    // A broken link and a name that is not UTF-8: git on Windows lists no broken link, and only Linux stores such a name.
+    ...(process.platform!=='linux'?[]:[[()=>fs.symlinkSync('gone',path.join(r,at+'dangling')),at+'dangling is in the folder but not in the map'],
+      [()=>fs.writeFileSync(notUtf8(r),'x'),at+'caf\uFFFD.md is in the folder but not in the map']]),
     [()=>edit(m=>{m.order.pop()}),'the order in the map must name every document exactly once: '+map.order.at(-1)+' is missing or repeated'],
     [()=>edit(m=>{delete m.approvals[0].documents['PRD.md']}),at+'PRD.md has no digest in the newest approval (2026-12-20)'],
     [()=>edit(m=>{m.folder='docs/other'}),'ENG_AUTHORITY_DIR is docs/rules, but the map in that folder names docs/other'],

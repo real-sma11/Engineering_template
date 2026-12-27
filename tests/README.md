@@ -47,6 +47,10 @@ git diff -- tests/fixtures/base-install/
 Review the diff: it must list exactly the installed files you meant to change. Commit it together with the change.
 Never regenerate the record to silence a difference you cannot explain.
 
+Some cases make a link to a file. Windows allows that only to an administrator or in developer mode; without that right
+these parts do not run, and `node --test tests/components.test.mjs` prints `NOT RUN` with the reason. Two parts never run
+on Windows, for the reason written beside them: `..` behind a link, and a broken link in the kept folder.
+
 ## The default behaviour (`goldens/`)
 
 `goldens.test.mjs` runs the installer without options, the drift check and the session-start hook in throwaway projects
