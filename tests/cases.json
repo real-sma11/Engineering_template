@@ -99,6 +99,8 @@
     "kept documents keep every byte through the installation, the checks and a later part",
     "--force never replaces an added file that a ruling has filled",
     "an interrupted run is finished by running the same command again",
+    "a run stopped inside one file is finished, or says which file to delete first",
+    "a link text that Windows cannot follow is refused there",
     "a list or a .gitignore is never left half written",
     "--show prints what the installer would write, also beside an installation",
     "--show works before the owner has approved, and the installation does not",

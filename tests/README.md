@@ -48,8 +48,10 @@ Review the diff: it must list exactly the installed files you meant to change. C
 Never regenerate the record to silence a difference you cannot explain.
 
 Some cases make a link to a file. Windows allows that only to an administrator or in developer mode; without that right
-these parts do not run, and `node --test tests/components.test.mjs` prints `NOT RUN` with the reason. Two parts never run
-on Windows, for the reason written beside them: `..` behind a link, and a broken link in the kept folder.
+these parts do not run, and `node --test tests/components.test.mjs` prints `NOT RUN` with the reason. These
+parts never run on Windows, for the reason written beside each: `..` behind a link that exists, a link text such as
+`note.txt/`, a broken link in the kept folder, and names that are not UTF-8 (only Linux runs those). One case runs only on
+Windows: a link text that Windows cannot follow.
 
 ## The default behaviour (`goldens/`)
 

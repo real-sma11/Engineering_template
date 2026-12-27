@@ -57,7 +57,7 @@ Hard dependencies: Claude Code kit → Rules documents (`CLAUDE.template.md:47-6
 1. `install.mjs --list-components` shows four parts: what each holds, what it needs, whether it is installed, and what an older install must update first.
 2. `--only` / `--skip` install a chosen set; a choice that lacks a needed part is refused with a specific message. With no flags, a fresh install writes the same files and prints the same output (masked for time and path) as today; goldens pin it. The intentional changes on the no-flag path are listed in one place, §4.2 "Changed messages and rules", each with its own assertion.
 3. `--keep-authority <folder>`: the owner names the folder that holds their rules documents. They stay byte-identical and become the read-only rules, in an order of precedence the owner approves. Every kit file that names the kit's rules files points into that folder. There is no interview: a few values and one approval message.
-4. Parts can be added later. One record line per run names the parts. A rerun of a recorded part is refused without `--force`; an interrupted run is finished by running the same command again (a kit file it was writing at that moment may be cut short, as today; its whole text then comes as `.new`).
+4. Parts can be added later. One record line per run names the parts. A rerun of a recorded part is refused without `--force`; an interrupted run is finished by running the same command again (the one kit file it was writing at that moment may be cut short: when the run was creating it, its whole text then comes as `.new`; a `.new` or an overwritten file is named in a refusal, and is deleted or restored first).
 5. `--force` changes its contract (D7): it refuses to overwrite a file with uncommitted changes, never writes into the kept folder, and never switches between kept and kit rules documents.
 6. The guides show both of the owner's examples, and each example and each older-install route is an end-to-end test.
 
@@ -149,10 +149,9 @@ node engineering_template/install.mjs --show <path> [--keep-authority <folder>]
 4. A `.new` is written only when absent or identical; otherwise exit 2 before any write: `install: <file>.new already exists with other content. Merge or delete it, then run again.`
 5. Something on the path of a write that makes the write impossible exits 2 before any write, where the run used to crash part-way: `install: <path> is a file, and the kit needs a folder there. Move or rename it, then run again.` The same holds for a folder where a file must be written (a folder at the name of a kit file still gets the kit's file beside it as `.new`), and for a link that cannot be followed: a broken one where a folder is needed or whose own folder is missing, one that leads back to itself, one to a name that is not UTF-8, or one that makes one name both a file and a folder of the kit. A few of these, such as a link to a name that is not UTF-8, used to work by luck.
 6. The lines added to `.gitignore` leave its other bytes as they are, also when it is not UTF-8; the run used to damage such a file. Without options, a `.gitignore` with a second name on the disk, or that is no ordinary file, is written in place and not atomically, so its other name shows the same text as before. When something of the owner's stands at the name of the temporary file (`<file>.engineering-template.tmp`), the run exits 2 before any write.
+7. With two names that lead to one file, `--dry-run` reports what the real run does: one of the two texts goes beside it as `.new`.
 
-With two names that lead to one file, `--dry-run` now reports what the real run does.
-
-Items 5 and 6 were added on 2026-12-27, after the independent checks of the build.
+Items 5 to 7 were added on 2026-12-27, after the independent checks of the build.
 
 **Links (2026-12-27, from the same check).** Item 3 is about the file a link leads to, and a file in a repository inside the project (a submodule) is looked up in that repository. With `--force`, chosen parts or a kept folder, a write that a link would lead outside the project or into the kept folder exits 2 before any write. A no-flag run without `--force` creates its files through the owner's links as it always did. Overwriting a file that has a second name on the disk (a hard link) leaves the other name's text alone.
 
@@ -238,7 +237,7 @@ In keep mode, every chosen `.md`/`.json`/`.yml` file is rewritten before compari
 
 **Comparison and scan:** the identical / `.new` / `--force` comparison and the placeholder scan (`install.mjs:114-148,182`) use the rewritten bytes.
 
-**Interruption:** a kit-added file equal to its expected bytes counts as identical. Running the same command again writes only what is missing or different, prints no `.new` for files the first run wrote, and prints the record line once.
+**Interruption:** a kit-added file equal to its expected bytes counts as identical. Running the same command again writes only what is missing or different, prints no `.new` for files the first run finished, and prints the record line once.
 
 ### 4.6 Registry-backed kit rules when the owner keeps their documents
 
@@ -389,7 +388,7 @@ git diff main -- tests/fixtures/base-install/paths.json   # 84 keys, three diges
 
 Gates:
 
-- The default behaviour equals the goldens except the six changes listed in §4.2, each asserted; the base-install record changes only in the three named digests.
+- The default behaviour equals the goldens except the seven changes listed in §4.2, each asserted; the base-install record changes only in the three named digests.
 - Every selection writes exactly its manifest set.
 - Kept documents are raw-byte identical through install, drift check, hook and rerun, and their digests are stable across `core.autocrlf`.
 - All end-to-end cases ((i) with variants, (ii), (iii), (iv-a), (iv-b)) pass.

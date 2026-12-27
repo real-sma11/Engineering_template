@@ -242,8 +242,24 @@ was lost, nothing was written outside the project, and the kept folder gained on
 | # | Finding | Outcome |
 |---|---|---|
 | 1 | `windows` failed on `c141d8e`: a link to a file whose text ends in "/" was written through there | Fixed. Refused on Windows too |
-| 2 | "A stopped run is finished by running it again" is not true for a kit file that was being written at that moment | The statement is corrected; the old installer had the same window, and no text of the owner is involved |
+| 2 | "A stopped run is finished by running it again" is not true for a kit file that was being written at that moment | The statement is corrected; the old installer had the same window, and the owner's text is touched only where a `.gitignore` has a second name on the disk (check of the last fixes, 2) |
 | 3 | The gate record left out failed workflow runs | Added, all of them |
 | 4 | A kit name linked to the temporary name lost the kit's text | Fixed. Refused |
 | 5 | Two more links into folders that the same run makes were refused | Fixed. As before |
 | 6 | One gate row named an old commit | Row added |
+
+### Check of the last fixes (2026-12-27, asked for by the owner)
+
+A fifth agent checked `c141d8e..0f9ebc4` in its own clone, Windows first (with a model of its file system, and the log of
+the `windows` job): 4 minor and 4 small findings, nothing more serious. No run that completed lost uncommitted text.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | The statement about a stopped run did not hold for a `.new` or an overwritten file: the next run refuses and names it | Statement corrected; a case shows both ways |
+| 2 | "`.gitignore` is never cut short" is not true when it has a second name on the disk | Statement corrected; the old installer had the same window |
+| 3 | Where letter case does not count, a link spelled differently from a kit name lost one kit text | Fixed. Looked up without letter case on Windows and macOS |
+| 4 | On Windows, two kinds of link text that Windows cannot follow were written through | Fixed. Refused there |
+| 5 | With `--force`, a kit name linked to a committed, empty temporary name lost the kit's text | Fixed. Refused |
+| 6 | `tests/README.md` left out some parts that do not run on Windows | Corrected; one of them runs there now, the others say `NOT RUN` |
+| 7 | Three rules had no red case, and the gate record said one | Two cases added; the third is a rule for Windows, and the record says so |
+| 8 | The changed `--dry-run` had no number in §4.2 and no case | Item 7 of §4.2, with its case |

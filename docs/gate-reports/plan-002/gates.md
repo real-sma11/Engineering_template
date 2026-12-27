@@ -40,7 +40,7 @@ Local runs use Node 24 on Linux in a clean shell with no Git configuration overr
 | CMP-018 | `node tests/run.mjs` on the unchanged copy (Linux) | `All 96 passed, 0 skipped, 0 temporary folders left` |
 | CMP-018 | `node root/scripts/dashboard/selftest.mjs` (Linux) | `155 passed, 0 failed` with a temporary folder other than `/tmp`. With `/tmp` one case fails, on `51f1b22` too: its sample text holds `/tmp`, which the page then hides. Not changed here |
 | CMP-010 | `generated-from.json` after the later fixes | Names the newest commit that changed `root/`; the 84 keys and the three digests are as above |
-| CMP-019 | `node tests/run.mjs` (Linux) | `All 107 passed, 0 skipped, 0 temporary folders left` |
+| CMP-019 | `node tests/run.mjs` (Linux) | `All 109 passed, 0 skipped, 0 temporary folders left` |
 | CMP-019 | `node tests/goldens/create-goldens.mjs --check` | `19 goldens match` |
 | CMP-019 | `node root/dot-claude/hooks/guard-bash.mjs --self-test` | `663/663 passed` |
 | CMP-019 | `node root/scripts/dashboard/selftest.mjs`, temporary folder other than `/tmp` | `155 passed, 0 failed` |
@@ -50,7 +50,7 @@ Local runs use Node 24 on Linux in a clean shell with no Git configuration overr
 
 ## Workflow runs
 
-Every run dispatched for this plan. The run of the final commit is named in the pull request, because a commit cannot
+Every run for this plan. The run of the final commit is named in the pull request, because a commit cannot
 name its own run.
 
 | Run | Commit | Result |
@@ -65,6 +65,8 @@ name its own run.
 | 52140795563 | `1724e84` | All four jobs passed |
 | 52144036517 | `af5d087` | `windows`, `CI gate` failed: a test compared a CRLF checkout with LF |
 | 52149925471 | `c141d8e` | `windows`, `CI gate` failed: a link to a file whose text ends in "/" was written through (a real defect, fixed) |
+| 52154498612 | `0f9ebc4` | All four jobs passed |
+| 52154489355 | `0f9ebc4` | The draft pull request's own run: `CI gate` red by design, `linux` and `windows` skipped |
 
 ## CMP-002: every new case red before the build
 
@@ -221,9 +223,14 @@ was corrected; the table shows the second run for it.
 | A link to a folder this run makes | two names that lead to one place lose no text, and a link may lead to a folder this run makes | ".gitignore is a link that cannot be followed."; expected an installation |
 | One name for a file and a folder | two names that lead to one place lose no text, and a link may lead to a folder this run makes | "EEXIST: file already exists, mkdir"; expected "CLAUDE.md cannot be written" |
 | A folder made earlier at the name of a file | two names that lead to one place lose no text, and a link may lead to a folder this run makes | ".claude/settings.json cannot be written"; expected an installation with one .new file |
+| A kit file at the temporary name | the name of the temporary file is not followed, and a file of the owner there stays | `--force` ran; expected ".gitignore.engineering-template.tmp is in the way" |
+| A folder link whose text ends in "/" | two names that lead to one place lose no text, and a link may lead to a folder this run makes | "scripts is a link to something that does not exist."; expected an installation |
+| A link on the way to a folder this run makes | two names that lead to one place lose no text, and a link may lead to a folder this run makes | "scripts/dashboard/README.md is a link that cannot be followed."; expected an installation |
 
-One guard has no red case on Linux: "something stands where a broken link leads". The other rules catch each layout tried
-there first; it stays as a last stop, because Windows reads the end of a link's text differently.
+Rules with no red case on Linux: "something stands where a broken link leads" (the other rules catch each layout tried
+there first; it stays as a last stop, because Windows reads the end of a link's text differently), and four that only
+matter on Windows: a separator at the end of a link's text, "/" in a stored text, `..` behind a link, and letter case.
+The `windows` job runs the cases for those four.
 
 ## Random links against the old installer
 
@@ -237,4 +244,5 @@ finished; no write before a refusal; no crash; no uncommitted text lost; nothing
 | 1,200 | Two defects: a crash when a link makes one name a file and a folder, and a refusal where the old run finished |
 | 1,680 | One defect: the same crash through `.gitignore` |
 | 1,680 | None. 547 installed exactly as before; 1,127 where the old run crashed now refuse first; 6 refuse by §4.2 item 4 |
-| 1,520 on the final code | None. 498 installed exactly as before; 1,020 where the old run crashed now refuse first; 2 refuse by §4.2 item 4 |
+| 1,520 | None. 498 installed exactly as before; 1,020 where the old run crashed now refuse first; 2 refuse by §4.2 item 4 |
+| 330 after the check of the last fixes | None. 106 installed exactly as before; 224 where the old run crashed now refuse first |

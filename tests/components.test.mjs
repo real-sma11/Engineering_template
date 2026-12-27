@@ -469,6 +469,13 @@ test('the name of the temporary file is not followed, and a file of the owner th
   fs.mkdirSync(path.join(lost,'docs'));
   fs.symlinkSync('../'+temporary,path.join(lost,'docs/INDEX.md'),'file');
   refused(lost,[],inTheWay(temporary,'.gitignore'));
+  // Also when it is empty and committed, so that --force may write over it.
+  const both=project(t);
+  fs.mkdirSync(path.join(both,'docs'));
+  write(both,temporary,'');
+  fs.symlinkSync('../'+temporary,path.join(both,'docs/INDEX.md'),'file');
+  commit(both,'links');
+  refused(both,['--force'],inTheWay(temporary,'.gitignore'));
   fs.symlinkSync(law,path.join(own,temporary),'file');
   const text=sha(raw(own,law));
   refused(own,keep('docs/rules'),inTheWay(temporary,'.gitignore'));
@@ -484,7 +491,21 @@ test('two names that lead to one place lose no text, and a link may lead to a fo
   const of=p=>raw(kit,'root/docs/'+p+'/README.md');
   assert.ok(raw(r,'notes/README.md').equals(of('epics')));
   assert.ok(raw(r,'notes/README.md.new').equals(of('plans')));
+  // A dry run reports the same.
+  const dry=project(t);
+  fs.mkdirSync(path.join(dry,'notes'));fs.mkdirSync(path.join(dry,'docs'));
+  link(path.join(dry,'notes'),path.join(dry,'docs/plans'));link(path.join(dry,'notes'),path.join(dry,'docs/epics'));
+  const said=ok(install(dry,'--dry-run'));
+  assert.match(said,/^install: 82 created, 0 skipped-existing, 1 written-as-\.new,/m);
+  assert.match(said,/docs\/plans\/README\.md\.new  \(existing docs\/plans\/README\.md kept\)/);
   if(noFileLinks(t))return;
+  // Where letter case does not count, two spellings are one file; where it counts, they are two.
+  const spelled=project(t), oneCase=windows||process.platform==='darwin';
+  fs.mkdirSync(path.join(spelled,'docs'));
+  fs.symlinkSync('../claude.md',path.join(spelled,'docs/INDEX.md'),'file');
+  assert.match(lastLine(ok(install(spelled))),oneCase?/files-created=82 written-as-new=1 /:/files-created=83 written-as-new=0 /);
+  assert.ok(raw(spelled,'CLAUDE.md').equals(raw(kit,'root/CLAUDE.template.md')));
+  assert.ok(raw(spelled,oneCase?'docs/INDEX.md.new':'claude.md').equals(raw(kit,'root/docs/INDEX.md')));
   const two=project(t);
   fs.symlinkSync('docs/ignore',path.join(two,'.gitignore'),'file');
   fs.symlinkSync('docs',path.join(two,'scripts'),'dir');
@@ -498,6 +519,20 @@ test('two names that lead to one place lose no text, and a link may lead to a fo
   fs.symlinkSync('../../docs/plans/',path.join(six,'scripts/dashboard/README.md'),'dir');
   assert.match(lastLine(ok(install(six))),/ written-as-new=1 /);
   assert.match(read(six,'docs/ignore'),/engineering_template\/$/m);
+  const seven=project(t);
+  fs.symlinkSync('docs/',path.join(seven,'scripts'),'dir');
+  fs.symlinkSync('.',path.join(seven,'l'),'dir');
+  fs.symlinkSync('l/docs/plans/ignore',path.join(seven,'.gitignore'),'file');
+  ok(install(seven));
+  assert.ok(has(seven,'docs/eng/plan-lint.mjs'));
+  assert.match(read(seven,'docs/plans/ignore'),/engineering_template\/$/m);
+  // ".." behind a link: Windows takes it out of the text first, so there the two readings differ and the link is refused.
+  const eight=project(t);
+  fs.mkdirSync(path.join(eight,'docs/sub'),{recursive:true});
+  fs.symlinkSync(path.join('docs','sub'),path.join(eight,'l'),'dir');
+  fs.symlinkSync(path.join('l')+path.sep+'..'+path.sep+path.join('plans','ignore'),path.join(eight,'.gitignore'),'file');
+  if(windows)refused(eight,[],'.gitignore is a link that cannot be followed. Remove or repair it, then run again.');
+  else{ok(install(eight));assert.match(read(eight,'docs/plans/ignore'),/engineering_template\/$/m)}
   const three=project(t);
   fs.mkdirSync(path.join(three,'.claude'));
   fs.symlinkSync(path.join('..','docs','settings'),path.join(three,'.claude/settings.json'),'file');
@@ -612,7 +647,7 @@ test('a file where a folder must be, or a folder where a file must be, is found 
     refused(r,['--force'],no('CLAUDE.md'));
     for(const p of ['CLAUDE.md',...Array.from({length:70},(_,n)=>'chain-'+n)])fs.unlinkSync(path.join(r,p));
     for(const p of ['CLAUDE.md','.gitignore'])for(const to of [p,'no-folder/x','note.txt/','note.txt/.','note.txt/x','note.txt/..','new-name/']){
-      if(windows&&to.startsWith('note.txt/'))continue; // Windows takes the end of such a text away and finds the file
+      if(windows&&/^note\.txt\/\.{0,2}$/.test(to)){t.diagnostic('NOT RUN: '+to+': Windows takes the end of such a text away and finds the file');continue}
       fs.symlinkSync(to,path.join(r,p),'file');
       refused(r,[],no(p));
       fs.unlinkSync(path.join(r,p));
@@ -1072,6 +1107,38 @@ test('an interrupted run is finished by running the same command again',t=>{
     assert.deepEqual(bytes(r),wanted);
     for(const p of law)assert.equal(bytes(r)[p],before[p]);
   }
+});
+test('a run stopped inside one file is finished, or says which file to delete first',t=>{
+  const stop=(name)=>kitCopy(t,dir=>{
+    const text=read(dir,'install.mjs'), copy='else copyFileSync(data.copy, target);';
+    assert.equal(text.split(copy).length,2,'one place copies a file of the kit');
+    write(dir,'install.mjs',text.replace(copy,"else if(rel==="+JSON.stringify(name)+"){writeFileSync(target,readFileSync(data.copy).subarray(0,100));process.exit(75)}"+copy));
+  });
+  const fresh=project(t);
+  assert.equal(node(fresh,path.join(stop('CLAUDE.md'),'install.mjs')).status,75);
+  assert.match(lastLine(ok(install(fresh))),/ written-as-new=1 /);
+  assert.ok(raw(fresh,'CLAUDE.md.new').equals(raw(kit,'root/CLAUDE.template.md')));
+  const own=project(t);
+  write(own,'CLAUDE.md','mine\n');
+  assert.equal(node(own,path.join(stop('CLAUDE.md.new'),'install.mjs')).status,75);
+  refused(own,[],'CLAUDE.md.new already exists with other content. Merge or delete it, then run again.');
+  fs.unlinkSync(path.join(own,'CLAUDE.md.new'));
+  ok(install(own));
+  assert.equal(read(own,'CLAUDE.md'),'mine\n');
+  assert.ok(raw(own,'CLAUDE.md.new').equals(raw(kit,'root/CLAUDE.template.md')));
+});
+test('a link text that Windows cannot follow is refused there',t=>{
+  if(!windows)return t.diagnostic('NOT RUN: the rule is about Windows');
+  if(noFileLinks(t))return;
+  // Node turns "/" into "\\" when it makes a link; other programs may not, so the reader is changed instead.
+  const r=project(t), before=path.join(path.dirname(r),'slash.mjs');
+  fs.writeFileSync(before,"import fs from 'node:fs';import {syncBuiltinESMExports} from 'node:module';const real=fs.readlinkSync;fs.readlinkSync=(...a)=>real(...a).replaceAll('\\\\','/');syncBuiltinESMExports();");
+  fs.mkdirSync(path.join(r,'x'));
+  fs.symlinkSync(path.join('x','t.md'),path.join(r,'CLAUDE.md'),'file');
+  const res=run(r,process.execPath,['--import',pathToFileURL(before).href,path.join(kit,'install.mjs')]);
+  assert.equal(res.stderr.trim(),'install: CLAUDE.md is a link that cannot be followed. Remove or repair it, then run again.');
+  assert.equal(res.status,2);
+  assert.equal(has(r,'docs'),false);
 });
 test('a list or a .gitignore is never left half written',t=>{
   const stop=kitCopy(t,dir=>{
