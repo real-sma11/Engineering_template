@@ -16,7 +16,7 @@
   ".claude/skills/debugging-playbook/SKILL.md": "e892ae4deb5d21a91390113bce24753a554207e51f17790c0849975ff495e5e7",
   ".claude/skills/decision-briefs/SKILL.md": "a11237508f0d114453ba9ae089471f154c30265fbb1dea32bf70f8d541c944aa",
   ".claude/skills/design-review/SKILL.md": "57206777456eb1712f24980b30205383f82a4adc769874297f2837bd5870631c",
-  ".claude/skills/drift-check/SKILL.md": "487866207e92f1e7a068bd1fe9b94f70535ec0e413474f1eca3928ed9f9bc639",
+  ".claude/skills/drift-check/SKILL.md": "3c1989667d0c1bfcaed2979f637c7516bf9247ee285e788209824f0c463105da",
   ".claude/skills/handoff/SKILL.md": "4fbf038b01da5570974e574d5ab05542612201a576f6fe8a0a36ff0532c45353",
   ".claude/skills/invariants/SKILL.md": "a7118d96485dc0dcf6994baeae63aed65147f6c0e0bf8c52fa25afab378aee4b",
   ".claude/skills/migration-authoring/SKILL.md": "b507009f628d0d923cd8a6ea275b2f7c67b5cd4677fdb9cfb344f4119ccc249e",
@@ -80,7 +80,7 @@
   "scripts/dashboard/tokens.mjs": "8721aa062122d1a4bd36876453768bcfa8d6b7c1b939afe207a02384ff0c165d",
   "scripts/dashboard/wrap-publish.mjs": "30aaac26fcd4c328f6ced72430a6c853840890122ff2bba3f9bf17e35942b534",
   "scripts/eng/closeout-guard.mjs": "971c71d4de3948b09e0b685479a1b64ad0859c236cd82565450094f4c2be8c3d",
-  "scripts/eng/drift-check.mjs": "009e02b11c82a8a28603460cce952742329de56931f9eaf998a7d66bd13b03c7",
+  "scripts/eng/drift-check.mjs": "87e2d2123a1afb7c44bfd8ccaf3ae5be779acca6631afd87399f1e863c39ed5b",
   "scripts/eng/next-plan-number.mjs": "946603e9629fd83d1b95767a57ec0c9c072fa4a3c7bbb9e9f03e95976adafa37",
   "scripts/eng/plan-lint.mjs": "bf921eff94ab6c3c5268079e6f709aa97186ac45d8ed4101410b2dbb42170fbe"
 }

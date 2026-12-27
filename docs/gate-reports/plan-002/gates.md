@@ -22,6 +22,8 @@ Local runs use Node 24 on Linux in a clean shell with no Git configuration overr
 | CMP-006 | `node --test tests/components.test.mjs`: `--force`, `.new` and `.gitignore` cases; `goldens.test.mjs`; `grep -c "// after-write" install.mjs` | Pass; `1` |
 | CMP-007 | `goldens.test.mjs`; the kept-folder refusal cases of `components.test.mjs` | Goldens pass. The refusal cases build their approved map with `--show`, which CMP-008 adds; all of them pass there, on the code of this task |
 | CMP-008 | `node --test tests/components.test.mjs`: rewrite, boundary, added lists, interruption (writes 1, 6 and the last), `--show` and all CMP-007 refusal cases; `goldens.test.mjs` | Pass (37 of 54). The kept-bytes case passes its installer steps and stops at the drift check, which CMP-009 builds |
+| CMP-009 | `node --test tests/components.test.mjs`: every `authority-map` finding, the default-branch comparison, the other checks, unsafe paths and line endings; `goldens.test.mjs`; `install.test.mjs` | Pass; every drift golden still matches |
+| CMP-009 | `git diff 51f1b22 -- tests/fixtures/base-install/paths.json` | 84 keys; only the digests of `scripts/eng/drift-check.mjs` and `.claude/skills/drift-check/SKILL.md` changed |
 
 ## CMP-002: every new case red before the build
 

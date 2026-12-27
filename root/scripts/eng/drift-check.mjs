@@ -4,6 +4,20 @@
 // Built-in checks (each is one entry of the CHECKS array below; add your own entries to the array):
 //   plan-lint            runs scripts/eng/plan-lint.mjs over docs/plans
 //   authority-json       every docs/authority/**/*.json parses
+//   authority-map        only when the owner keeps their own rules documents: ENG_AUTHORITY_DIR is set in
+//                        .claude/settings.json ("env"), or the setup log records a kept folder; a project without
+//                        either never sees this check. <folder>/authority_map.json lists the documents, their roles and
+//                        order, and the owner's approvals with a digest per document. FAIL: the setting, the map's
+//                        folder and the record disagree or are not a safe path; a document is unlisted, missing or
+//                        ignored by git; no single constitution, or an order that leaves a document out; an invariant
+//                        registry of another shape; a document that differs from the newest approval; an approval or
+//                        record line of the default branch that was changed or removed; CLAUDE.md, .claude/ (not the
+//                        hooks), docs/templates/ or docs/INDEX.md still naming the kit's docs/authority; a document
+//                        docs/INDEX.md does not list. WARN: an approval the default branch does not have yet; no
+//                        default branch to compare with. It runs read-only git commands (ls-files, rev-parse, show).
+//                        With a kept folder, authority-json reads the documents with a role and the lists the kit
+//                        added, registry-signoff only those lists, invariants the document with that role,
+//                        placeholders skips the folder, and index-paths also checks paths that start with it
 //   invariants           every "(invariant: <ID>)" or "(invariant_registry: <ID>)" cited in source comments names an
 //                        id in docs/authority/invariant_registry.json; every entry with status "active" (entries
 //                        marked "_example": true are skipped) has at least one enforcement surface whose file exists
@@ -65,6 +79,7 @@
 // To add a check: push { name, description, run(ctx) } onto CHECKS; run returns an array of
 // { level: 'FAIL' | 'WARN', message } (an empty array means PASS). ctx = { root, strict, read(rel), exists(rel), walk(dir, filter) }.
 
+import { execFileSync } from 'node:child_process';
 import {createHash} from 'node:crypto';
 import { lstatSync, existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -695,6 +710,221 @@ const idempotencyHints = (log, finalState) => {
   return out;
 };
 
+// ---- Rules documents the owner keeps (ENG_AUTHORITY_DIR). The kit's own folder is docs/authority.
+
+const KIT_AUTHORITY = 'docs/authority';
+const AUTHORITY_MAP = 'authority_map.json';
+const SETUP_LOG = 'docs/gate-reports/authority-setup/setup_log.md';
+const KEPT_RECORD = /^.*installer-components: [a-z]+(?:,[a-z]+)* authority=kept:(\S+) installer-run: \S+ files-created=\d+ written-as-new=\d+ overwritten=\d+\s*$/;
+const AUTHORITY_ROLES = new Set(['constitution', 'architecture', 'build_sequence', 'glossary', 'invariant_registry', 'invariant_schema', 'error_codes', 'bounds', 'variable_sources', 'other']);
+
+// The rule for every stored path (install.mjs and .claude/hooks/session-start.mjs carry the same one): no empty, ".",
+// ".." or ".git" name, no \, : or control character, no dot or space at the end of a name, no link. Returns null when
+// the path is safe, else "name" or "link".
+const unsafePart = (root, rel) => {
+  if (typeof rel !== 'string') return 'name';
+  let p = root;
+  for (const name of rel.split('/')) {
+    if (!name || /^(?:\.{1,2}|\.git)$/i.test(name) || /[\\:\0-\x1f\x7f]|[. ]$/.test(name)) return 'name';
+    p = path.join(p, name);
+    try {
+      if (lstatSync(p, { throwIfNoEntry: false })?.isSymbolicLink()) return 'link';
+    } catch {
+      // a file stands where a folder is named: nothing there to follow
+    }
+  }
+  return null;
+};
+const safeRel = (root, rel) => unsafePart(root, rel) === null;
+const isRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+// SHA-256 with CRLF read as LF, so that a checkout with other line endings has the same digest; a file with a NUL byte
+// is hashed as it is.
+const textDigest = (bytes) => {
+  const text = bytes.includes(0) ? bytes : Buffer.from(bytes.toString('latin1').replaceAll('\r\n', '\n'), 'latin1');
+  return createHash('sha256').update(text).digest('hex');
+};
+
+// Read-only git in the project, without overrides from the environment; null when git fails.
+const gitRead = (root, ...args) => {
+  const env = { ...process.env };
+  for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_PREFIX', 'GIT_NAMESPACE']) delete env[k];
+  try {
+    return execFileSync('git', ['-C', root, ...args], { env, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28, timeout: 30000, windowsHide: true }).toString();
+  } catch {
+    return null;
+  }
+};
+
+// Null in a project with the kit's own rules documents. Otherwise what is stored about the kept ones, unchecked but
+// for the path rule: { set, setting, recorded, folder, map, error, documents }. `folder` is null when no stored value
+// is safe; `documents` holds only entries with a safe path, so every reader may join them to the folder.
+const keptCache = new WeakMap();
+const keptAuthority = (ctx) => {
+  if (keptCache.has(ctx)) return keptCache.get(ctx);
+  const env = dbSettings(ctx);
+  const set = isRecord(env) && Object.hasOwn(env, 'ENG_AUTHORITY_DIR');
+  const setting = set ? env.ENG_AUTHORITY_DIR : undefined;
+  const recorded = (ctx.exists(SETUP_LOG) ? ctx.read(SETUP_LOG).split(/\r?\n/) : []).map((l) => KEPT_RECORD.exec(l)?.[1]).filter((f) => f !== undefined);
+  let kept = null;
+  if (set || recorded.length > 0) {
+    const folder = [setting, ...recorded].find((f) => safeRel(ctx.root, f)) ?? null;
+    kept = { set, setting, recorded, folder, map: null, error: null, documents: [] };
+    const file = `${folder}/${AUTHORITY_MAP}`;
+    if (folder === null) kept.error = null;
+    else if (!safeRel(ctx.root, file) || !ctx.exists(file)) kept.error = `${file} does not exist`;
+    else {
+      try {
+        const map = JSON.parse(ctx.read(file).replace(/^\uFEFF/, ''));
+        if (isRecord(map) && map.schema === 1 && [map.order, map.documents, map.approvals].every(Array.isArray)) kept.map = map;
+        else kept.error = `${file} must be an object with "schema": 1, "folder", "order", "documents" and "approvals"`;
+      } catch (e) {
+        kept.error = `${file} is not valid JSON: ${e.message}`;
+      }
+    }
+    kept.documents = (kept.map?.documents ?? []).filter((d) => isRecord(d) && typeof d.path === 'string' && safeRel(ctx.root, `${folder}/${d.path}`));
+  }
+  keptCache.set(ctx, kept);
+  return kept;
+};
+// The JSON files the authority checks read: all of the kit's, or of the kept ones those that `pick` selects.
+const authorityJson = (ctx, pick) => {
+  const kept = keptAuthority(ctx);
+  if (!kept) return ctx.walk(KIT_AUTHORITY, (r) => r.endsWith('.json')).map((r) => `${KIT_AUTHORITY}/${r}`);
+  return kept.documents.filter((d) => /\.json$/i.test(d.path) && pick(d)).map((d) => `${kept.folder}/${d.path}`).filter((f) => ctx.exists(f));
+};
+const sameEntry = (a, b) => {
+  const plain = (v) => (Array.isArray(v) ? v.map(plain) : isRecord(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, plain(v[k])])) : v);
+  return JSON.stringify(plain(a)) === JSON.stringify(plain(b));
+};
+
+function authorityMap(ctx) {
+  const kept = keptAuthority(ctx);
+  const { root } = ctx;
+  const { folder, map } = kept;
+  const out = [];
+  const fail = (message) => out.push({ level: 'FAIL', message });
+  const warn = (message) => out.push({ level: 'WARN', message });
+
+  // The setting, the record and the map name one safe folder.
+  if (kept.set && !safeRel(root, kept.setting)) fail('ENG_AUTHORITY_DIR in .claude/settings.json is not a safe path inside the project');
+  for (const f of new Set(kept.recorded)) {
+    if (!safeRel(root, f)) fail('the kept folder in the setup log is not a safe path inside the project');
+    else if (!kept.set) fail(`the setup log records the kept folder ${f}, but ENG_AUTHORITY_DIR is not set in .claude/settings.json`);
+    else if (safeRel(root, kept.setting) && kept.setting !== f) fail(`ENG_AUTHORITY_DIR is ${kept.setting}, but the setup log records the kept folder ${f}`);
+  }
+  if (kept.error) fail(kept.error);
+  if (!map) return out;
+  if (!safeRel(root, map.folder)) fail('the folder in the map is not a safe path inside the project');
+  else if (map.folder !== folder) fail(`${kept.set ? 'ENG_AUTHORITY_DIR' : 'the kept folder'} is ${folder}, but the map in that folder names ${map.folder}`);
+
+  // The list of documents equals the folder.
+  const seen = new Set();
+  const roles = new Map();
+  map.documents.forEach((d, i) => {
+    if (!kept.documents.includes(d)) return fail(`document ${i + 1} in the map has no safe path inside the folder`);
+    if (seen.has(d.path)) fail(`${folder}/${d.path} is in the map twice`);
+    seen.add(d.path);
+    if (!AUTHORITY_ROLES.has(d.role)) return fail(`${folder}/${d.path} has a role the kit does not know`);
+    if (d.role !== 'other') roles.set(d.role, (roles.get(d.role) ?? 0) + 1);
+    return undefined;
+  });
+  if ((roles.get('constitution') ?? 0) !== 1) fail(`the map needs exactly one document with the role constitution, and has ${roles.get('constitution') ?? 0}`);
+  for (const [role, n] of roles) if (role !== 'constitution' && n > 1) fail(`the map has ${n} documents with the role ${role}: only one may have it, the others are "other"`);
+  for (const p of seen) if (map.order.filter((x) => x === p).length !== 1) fail(`the order in the map must name every document exactly once: ${p} is missing or repeated`);
+  if (map.order.some((p) => !seen.has(p))) fail('the order in the map names something that is not a document of the map');
+  const listing = [gitRead(root, '--literal-pathspecs', 'ls-files', '-z', '--', folder), gitRead(root, '--literal-pathspecs', 'ls-files', '-z', '--others', '--exclude-standard', '--', folder)];
+  if (listing.includes(null)) fail(`git could not list ${folder}, so the map was not compared with it`);
+  else {
+    const held = new Set(listing.join('').split('\0').filter((p) => p && ctx.exists(p)).map((p) => p.slice(folder.length + 1)));
+    for (const p of [...seen, AUTHORITY_MAP]) {
+      if (held.has(p)) continue;
+      fail(`${folder}/${p} is in the map but ${ctx.exists(`${folder}/${p}`) ? 'git ignores it' : 'does not exist'}`);
+    }
+    for (const p of [...held].sort()) if (!seen.has(p) && p !== AUTHORITY_MAP) fail(`${folder}/${p} is in the folder but not in the map`);
+  }
+
+  // Every document is the text the owner approved last.
+  const complete = (a) => isRecord(a) && ['on', 'by', 'words'].every((k) => typeof a[k] === 'string' && a[k].trim()) && isRecord(a.documents);
+  const bad = map.approvals.findIndex((a) => !complete(a));
+  if (map.approvals.length === 0) fail('the map holds no approval by the owner');
+  else if (bad >= 0) fail(`approval ${bad + 1} in the map must hold "on", "by", "words" and "documents"`);
+  const newest = map.approvals.at(-1);
+  for (const d of kept.documents) {
+    const rel = `${folder}/${d.path}`;
+    if (!ctx.exists(rel)) continue; // reported above
+    const bytes = readFileSync(path.join(root, rel));
+    const eol = bytes.includes(0) ? 'raw' : 'lf';
+    if (d.eol !== eol) fail(`${rel} must have "eol": "${eol}" in the map`);
+    if (d.role === 'invariant_registry') {
+      let list = null;
+      try {
+        list = JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''));
+      } catch {
+        list = null; // authority-json names the error
+      }
+      if (!isRecord(list) || !Array.isArray(list.invariants) || !['registry_version', 'status', 'approved_by', 'approved_on'].every((k) => typeof list[k] === 'string' && list[k].trim())) {
+        fail(`${rel} has the role invariant_registry but not the shape the checks read ("invariants" as a list, "registry_version", "status", "approved_by", "approved_on")`);
+      }
+    }
+    if (!complete(newest)) continue;
+    if (!Object.hasOwn(newest.documents, d.path)) fail(`${rel} has no digest in the newest approval (${newest.on})`);
+    else if (newest.documents[d.path] !== textDigest(bytes)) {
+      fail(`${rel} differs from the newest approval (${newest.on}). It changes only by an owner ruling: add an "approvals" entry with the owner's words and the new digests`);
+    }
+  }
+
+  // What the default branch already holds is never rewritten: earlier approvals, and the record of the kept folder.
+  const branch = dbSettings(ctx).ENG_DEFAULT_BRANCH;
+  const name = unsetSetting(branch) ? 'the default branch' : branch;
+  const ref = unsetSetting(branch) ? undefined : [`refs/heads/${branch}`, `refs/remotes/origin/${branch}`].find((x) => gitRead(root, 'rev-parse', '--verify', '--quiet', `${x}^{commit}`) !== null);
+  if (!ref) warn(`${name} could not be read here (no such branch, or a shallow clone), so earlier approvals were not compared with it`);
+  else {
+    let before = [];
+    try {
+      before = JSON.parse((gitRead(root, 'show', `${ref}:./${folder}/${AUTHORITY_MAP}`) ?? '{}').replace(/^\uFEFF/, '')).approvals ?? [];
+    } catch {
+      warn(`the map on ${name} is not valid JSON, so earlier approvals were not compared with it`);
+    }
+    if (!Array.isArray(before)) before = [];
+    const show = (a, i) => `approval ${i + 1} (${a?.on}, ${a?.by})`;
+    before.forEach((a, i) => {
+      if (!sameEntry(a, map.approvals[i])) fail(`${show(a, i)} differs from the copy on ${name}: an approval is never edited or removed`);
+    });
+    map.approvals.forEach((a, i) => {
+      if (i >= before.length) warn(`${show(a, i)} is not on ${name} yet: check its words against the owner's ruling`);
+    });
+    const now = new Set((ctx.exists(SETUP_LOG) ? ctx.read(SETUP_LOG) : '').split(/\r?\n/).map((l) => l.trim()));
+    for (const l of (gitRead(root, 'show', `${ref}:./${SETUP_LOG}`) ?? '').split(/\r?\n/)) {
+      if (KEPT_RECORD.test(l) && !now.has(l.trim())) fail(`the setup log no longer holds the record line that ${name} has: ${l.trim()}`);
+    }
+  }
+
+  // The kit's files name the kept folder, not the kit's own.
+  const inside = (p) => p === folder || p.startsWith(`${folder}/`);
+  const textFile = /\.(md|json|ya?ml|txt|toml)$/;
+  const files = [
+    ...(ctx.exists('CLAUDE.md') ? ['CLAUDE.md'] : []),
+    ...ctx.walk('.claude', (r) => textFile.test(r) && !r.startsWith('hooks/')).map((r) => `.claude/${r}`),
+    ...ctx.walk('docs/templates', (r) => textFile.test(r)).map((r) => `docs/templates/${r}`),
+    ...(ctx.exists('docs/INDEX.md') ? ['docs/INDEX.md'] : []),
+  ];
+  const named = /(?<![A-Za-z0-9._/-])docs\/authority(?=\/|[^A-Za-z0-9._-]|$)[^\s`"'()<>|,;]*/g;
+  for (const file of files) {
+    ctx.read(file).split(/\r?\n/).forEach((line, i) => {
+      const found = [...line.matchAll(named)].map((m) => m[0].replace(/[.:]+$/, '')).filter((p) => !inside(p));
+      if (file === 'docs/INDEX.md') found.push(...[...line.matchAll(/`(authority\/[^`]*)`/g)].map((m) => m[1]).filter((p) => !inside(`docs/${p}`)));
+      if (found.length > 0) fail(`${file}:${i + 1} names ${found[0]}, which is not in ${folder}`);
+    });
+  }
+  if (!ctx.exists('docs/INDEX.md')) fail('docs/INDEX.md does not exist, so nothing lists the documents of the map');
+  else {
+    const index = ctx.read('docs/INDEX.md');
+    for (const p of seen) if (!index.includes(`\`${folder}/${p}\``)) fail(`docs/INDEX.md does not list ${folder}/${p}`);
+  }
+  return out;
+}
+
 // The Codex installer's recovery journal lives in the Git directory of the worktree (.git, or the directory a linked
 // worktree's .git file names). Read as data; no Git command runs.
 function codexJournal(root) {
@@ -736,13 +966,10 @@ function codexIntegrity(ctx) {
   const marker='- codex-event: ';
   const assert=(ok,message)=>{if(!ok)throw Error(message)};
   function file(p){
-    let name=ctx.root;
-    for(const part of p.split('/')){
-      assert(part && !/^(?:\.{1,2}|\.git)$/i.test(part) && !/[\\:\0-\x1f]|[. ]$/.test(part),'Invalid inventory path');
-      name=path.join(name,part);
-      assert(!lstatSync(name,{throwIfNoEntry:false})?.isSymbolicLink(),'Linked path '+p);
-    }
-    return name;
+    const bad=unsafePart(ctx.root,p);
+    assert(bad!=='name','Invalid inventory path');
+    assert(bad!=='link','Linked path '+p);
+    return path.join(ctx.root,p);
   }
   function files(dir){
     const d=file(dir);
@@ -798,6 +1025,7 @@ function codexIntegrity(ctx) {
 
 export const CHECKS = [
   { name: 'codex-integrity', description: 'activated Codex files, lifecycle and skill parity', run: codexIntegrity },
+  { name: 'authority-map', description: "the owner's own rules documents equal the map and approvals the owner gave", run: authorityMap },
   {
     name: 'plan-lint',
     description: 'plan files follow the plan format',
@@ -811,13 +1039,13 @@ export const CHECKS = [
     name: 'authority-json',
     description: 'every docs/authority/**/*.json parses',
     run: (ctx) => {
-      if (!ctx.exists('docs/authority')) return [{ level: 'FAIL', message: 'docs/authority does not exist' }];
+      if (!keptAuthority(ctx) && !ctx.exists('docs/authority')) return [{ level: 'FAIL', message: 'docs/authority does not exist' }];
       const out = [];
-      for (const rel of ctx.walk('docs/authority', (r) => r.endsWith('.json'))) {
+      for (const file of authorityJson(ctx, (d) => d.role !== 'other')) {
         try {
-          JSON.parse(ctx.read(`docs/authority/${rel}`).replace(/^﻿/, ''));
+          JSON.parse(ctx.read(file).replace(/^﻿/, ''));
         } catch (e) {
-          out.push({ level: 'FAIL', message: `docs/authority/${rel} is not valid JSON: ${e.message}` });
+          out.push({ level: 'FAIL', message: `${file} is not valid JSON: ${e.message}` });
         }
       }
       return out;
@@ -827,7 +1055,10 @@ export const CHECKS = [
     name: 'invariants',
     description: 'cited invariant ids exist; active invariants are enforced where the registry says',
     run: (ctx) => {
-      const regRel = 'docs/authority/invariant_registry.json';
+      const kept = keptAuthority(ctx);
+      const own = kept?.documents.find((d) => d.role === 'invariant_registry');
+      if (kept && !own) return []; // authority-map says what is wrong with the map
+      const regRel = kept ? `${kept.folder}/${own.path}` : 'docs/authority/invariant_registry.json';
       if (!ctx.exists(regRel)) return [{ level: 'FAIL', message: `${regRel} is missing` }];
       let reg;
       try {
@@ -848,7 +1079,7 @@ export const CHECKS = [
         ids.add(inv.id);
       }
       // (1) citations in source comments
-      const files = ctx.walk('.', (r, name) => CODE_EXT.has(path.extname(name)) && !NON_SOURCE_TOP.has(r.split('/')[0]));
+      const files = ctx.walk('.', (r, name) => CODE_EXT.has(path.extname(name)) && !NON_SOURCE_TOP.has(r.split('/')[0]) && !(kept && r.startsWith(`${kept.folder}/`)));
       const citeRe = /\(invariant(?:_registry)?:\s*([A-Za-z0-9][A-Za-z0-9_.-]*)\s*\)/g;
       for (const rel of files) {
         let text;
@@ -897,10 +1128,8 @@ export const CHECKS = [
     name: 'registry-signoff',
     description: 'registry JSON files carry version and sign-off fields; no example entry after sign-off',
     run: (ctx) => {
-      if (!ctx.exists('docs/authority')) return [];
       const out = [];
-      for (const rel of ctx.walk('docs/authority', (r) => r.endsWith('.json'))) {
-        const file = `docs/authority/${rel}`;
+      for (const file of authorityJson(ctx, (d) => d.added_by_kit === true)) {
         let doc;
         try {
           doc = JSON.parse(ctx.read(file).replace(/^\uFEFF/, ''));
@@ -953,7 +1182,9 @@ export const CHECKS = [
       const targets = [];
       if (ctx.exists('CLAUDE.md')) targets.push('CLAUDE.md');
       const textFile = /\.(md|json|ya?ml|txt|toml)$/;
+      const kept = keptAuthority(ctx);
       const excluded = (rel) =>
+        (kept?.folder && rel.startsWith(`${kept.folder}/`)) || // the owner's text is never edited to satisfy a check
         rel.split('/').includes('engineering_template') ||
         rel.startsWith('docs/templates/') ||
         rel.startsWith('docs/gate-reports/authority-setup/');
@@ -973,7 +1204,7 @@ export const CHECKS = [
           out.push({ level, message: `${rel} still has ${hits.length} placeholder(s): ${distinct.slice(0, 6).join(' ')}${distinct.length > 6 ? ' ...' : ''}` });
         }
       }
-      for (const rel of ctx.walk('docs/authority', (r) => r.endsWith('.md'))) {
+      for (const rel of kept ? [] : ctx.walk('docs/authority', (r) => r.endsWith('.md'))) {
         const n = [...ctx.read(`docs/authority/${rel}`).matchAll(/<!--\s*(?:OPTIONAL\.\s*)?FILL\b/g)].length;
         if (n > 0) out.push({ level, message: `docs/authority/${rel} still has ${n} unfilled section(s) (<!-- FILL ... or <!-- OPTIONAL. FILL ...): write each one; an optional one may instead say "Not applicable — <reason>"` });
       }
@@ -1230,12 +1461,13 @@ export const CHECKS = [
       if (!ctx.exists('docs/INDEX.md')) return [{ level: 'WARN', message: 'docs/INDEX.md does not exist' }];
       const out = [];
       const seen = new Set();
+      const kept = keptAuthority(ctx);
       const text = ctx.read('docs/INDEX.md').replace(/```[\s\S]*?```/g, '');
       for (const m of text.matchAll(/`([^`\n]+)`/g)) {
         let span = m[1].trim().replace(/#.*$/, '').replace(/:\d+(-\d+)?$/, '');
         if (!span || /[\s*<>{}…|]|\.\.\.|NNN/.test(span)) continue;
         let rel = null;
-        if (span.startsWith('docs/')) rel = span;
+        if (span.startsWith('docs/') || (kept?.folder && span.startsWith(`${kept.folder}/`))) rel = span;
         else if (span.includes('/') && !span.startsWith('/') && !span.startsWith('.') && ctx.exists(`docs/${span.split('/')[0]}`)) rel = `docs/${span}`;
         if (!rel || seen.has(rel)) continue;
         seen.add(rel);
@@ -1254,7 +1486,7 @@ export const runChecks = (root, { strict = false, checks = CHECKS } = {}) => {
     exists: (rel) => existsSync(path.join(root, rel)),
     walk: (dir, accept) => walk(path.join(root, dir), accept),
   };
-  return checks.filter(c=>c.name!=='codex-integrity'||codexTrace(ctx)).map((c) => {
+  return checks.filter(c=>(c.name!=='codex-integrity'||codexTrace(ctx))&&(c.name!=='authority-map'||keptAuthority(ctx)!==null)).map((c) => {
     let findings;
     try {
       findings = c.run(ctx);

@@ -842,7 +842,7 @@ test('the drift check reports each way kept documents and their map can go wrong
   commit(r,'setup');
   const map=readMap(r), at='docs/rules/';
   const differs=p=>at+p+' differs from the newest approval (2026-12-20). It changes only by an owner ruling: add an "approvals" entry with the owner\'s words and the new digests';
-  const reset=()=>{git(r,'checkout','--','.');git(r,'clean','-fdq')};
+  const reset=()=>{git(r,'reset','-q','--hard');git(r,'clean','-fdq')};
   const edit=change=>{const m=structuredClone(map);change(m);writeMap(r,m)};
   for(const [change,text] of [
     [()=>write(r,at+'NEW.md','x'),at+'NEW.md is in the folder but not in the map'],
