@@ -9,6 +9,9 @@
 //     with the command that shows each one, because a handoff rides its pull request and is not on the default branch
 //     until that merges;
 //   - where the work order lives (docs/plan_sequence.md).
+// When the owner keeps their own rules documents (ENG_AUTHORITY_DIR in .claude/settings.json), it names that folder and
+// the constitution in it, read from the folder's authority_map.json. A setting or map it cannot use is never repeated;
+// the message then says to run the drift check. Without the setting it names docs/authority/.
 // It never says "fresh start": a missing handoff in this checkout does not mean there is no state.
 // It reads file names and runs read-only git commands only; it changes nothing.
 //
@@ -22,7 +25,7 @@
 // Exit codes: always 0. Any error still prints a minimal valid message (a problem here must never stop a session).
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -30,8 +33,57 @@ const LIMIT = 9000;
 const emit = (context) => {
   process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: context } })}\n`);
 };
-const FALLBACK =
-  "Session start: read the memory file project_state.md (START HERE: it names the newest handoff) and the memory index MEMORY.md, then docs/plan_sequence.md. The authority documents under docs/authority/ are read-only law. (The session-start hook hit a problem and could not list more.)";
+const KIT_LAW = 'the authority documents under docs/authority/ are read-only law';
+const fallback = (law = KIT_LAW) =>
+  `Session start: read the memory file project_state.md (START HERE: it names the newest handoff) and the memory index MEMORY.md, then docs/plan_sequence.md. ${law[0].toUpperCase()}${law.slice(1)}. (The session-start hook hit a problem and could not list more.)`;
+
+// The rule for every stored path (install.mjs and scripts/eng/drift-check.mjs carry the same one): no empty, ".", ".." or
+// ".git" name, no \, : or control character, no dot or space at the end of a name, no link.
+const safeRel = (root, rel) => {
+  if (typeof rel !== 'string') return false;
+  let p = root;
+  for (const name of rel.split('/')) {
+    if (!name || /^(?:\.{1,2}|\.git)$/i.test(name) || /[\\:\0-\x1f\x7f]|[. ]$/.test(name)) return false;
+    p = path.join(p, name);
+    try {
+      if (lstatSync(p, { throwIfNoEntry: false })?.isSymbolicLink()) return false;
+    } catch {
+      // a file stands where a folder is named: nothing there to follow
+    }
+  }
+  return true;
+};
+const readJson = (file) => JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+
+// The sentence that names the rules documents: the kit's own, or the folder and constitution the owner keeps.
+const lawOf = (root) => {
+  const unreadable = "the owner's rules documents are read-only law, but the rules folder's map could not be read; run the drift check";
+  let text;
+  try {
+    text = readFileSync(path.join(root, '.claude', 'settings.json'), 'utf8');
+  } catch {
+    return KIT_LAW;
+  }
+  let env;
+  try {
+    env = JSON.parse(text.replace(/^\uFEFF/, '')).env;
+  } catch {
+    return text.includes('ENG_AUTHORITY_DIR') ? unreadable : KIT_LAW;
+  }
+  if (env === null || typeof env !== 'object' || !Object.hasOwn(env, 'ENG_AUTHORITY_DIR')) return KIT_LAW;
+  try {
+    const folder = env.ENG_AUTHORITY_DIR;
+    if (!safeRel(root, folder) || !safeRel(root, `${folder}/authority_map.json`)) return unreadable;
+    const map = readJson(path.join(root, folder, 'authority_map.json'));
+    const laws = map.documents.filter((d) => d.role === 'constitution');
+    if (map.schema !== 1 || map.folder !== folder || laws.length !== 1 || typeof laws[0].path !== 'string') return unreadable;
+    const law = `${folder}/${laws[0].path}`;
+    if (!safeRel(root, law) || !existsSync(path.join(root, law))) return unreadable;
+    return `the rules documents under ${folder}/ are read-only law (the constitution is ${law})`;
+  } catch {
+    return unreadable;
+  }
+};
 
 const git = (root, args) => {
   try {
@@ -108,7 +160,7 @@ const build = () => {
 
   if (existsSync(path.join(root, 'docs', 'plan_sequence.md'))) tail.push('The ruled work order is docs/plan_sequence.md.');
   tail.push(
-    "Session-start routine: read project_state.md, the newest handoff it names (or the newest listed here), the memory index and docs/plan_sequence.md before starting any work; the authority documents under docs/authority/ are read-only law.",
+    `Session-start routine: read project_state.md, the newest handoff it names (or the newest listed here), the memory index and docs/plan_sequence.md before starting any work; ${lawOf(root)}.`,
   );
 
   // assemble, dropping the oldest branch entries until the JSON fits
@@ -126,12 +178,12 @@ const build = () => {
   while (shown > 0 && !fits(compose())) shown--;
   let text = compose().join('\n');
   while (!fits([text]) && text.length > 0) text = text.slice(0, Math.floor(text.length * 0.9));
-  return text || FALLBACK;
+  return text || fallback(lawOf(root));
 };
 
 try {
   emit(build());
 } catch {
-  emit(FALLBACK);
+  emit(fallback(lawOf(process.env.CLAUDE_PROJECT_DIR || process.cwd())));
 }
 process.exit(0);

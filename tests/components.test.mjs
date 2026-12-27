@@ -501,9 +501,10 @@ test('the kept folder is stored as it is spelled on disk',t=>{
   if(windows){
     for(const f of ['DOCS\\Rules','docs\\rules\\','./docs/RULES'])
       assert.match(lastLine(ok(install(r,'--only','claude','--keep-authority',f,'--force','--dry-run')))+ok(install(r,'--show','.claude/settings.json','--keep-authority',f)),/"ENG_AUTHORITY_DIR": "docs\/rules"/,f);
-    const short=run(r,'cmd',['/d','/c','for %I in ("docs\\rules") do @echo %~sI']).stdout.trim();
-    assert.ok(short,'cmd prints a short name');
-    assert.match(ok(install(r,'--show','.claude/settings.json','--keep-authority',path.isAbsolute(short)?short:'docs/rules')),/"ENG_AUTHORITY_DIR": "docs\/rules"/);
+    // The 8.3 spelling Windows gives the folder; where a volume has none, this is the long spelling again.
+    const short=spawnSync('cmd.exe',['/d','/c','for %I in ("'+path.join(r,'docs\\rules')+'") do @echo %~sI'],{cwd:r,encoding:'utf8',windowsVerbatimArguments:true}).stdout.trim();
+    assert.equal(fs.realpathSync.native(short),fs.realpathSync.native(path.join(r,'docs/rules')),'cmd printed: '+short);
+    assert.match(ok(install(r,'--show','.claude/settings.json','--keep-authority',short)),/"ENG_AUTHORITY_DIR": "docs\/rules"/,short);
   }else{
     refused(r,keep('DOCS/Rules'),'"DOCS/Rules" is not a folder in this project. Name the folder that holds your rules documents.');
     refused(r,keep('docs\\rules'),'unsafe path "docs\\\\rules" (the kept folder)');
@@ -985,6 +986,7 @@ test('the session hook names the kept folder and its constitution',t=>{
   assert.doesNotMatch(said,/docs\/authority/);
   const fallback=context(run(r,process.execPath,['.claude/hooks/session-start.mjs'],'null',{CLAUDE_PROJECT_DIR:''}));
   assert.match(fallback,/The session-start hook hit a problem/);
+  assert.match(fallback,/The rules documents under docs\/rules\/ are read-only law \(the constitution is docs\/rules\/PRD\.md\)\. /);
   assert.match(context(session(fixture(t))),/the authority documents under docs\/authority\/ are read-only law\.$/);
 });
 test('the session hook survives every unsafe or unreadable setting and never repeats it',t=>{
