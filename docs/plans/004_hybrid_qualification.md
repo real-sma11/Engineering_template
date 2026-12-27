@@ -1,6 +1,6 @@
 # Plan 004: Qualify trusted hybrid releases and reversible upgrades before a pilot
 
-**Status:** PROPOSED
+**Status:** BLOCKED — on hold by the owner since 2026-12-27, together with Plan 003 (see `docs/gate-reports/plan-004/memory.md`)
 **Created:** 2026-12-17
 **Risk class:** Class A — release approval, installation, host enforcement and CI. No product schema, database migration, authority, registry or invariant edits.
 **Branch:** `plan/004_hybrid_qualification`, new off `main` at `51f1b22`
