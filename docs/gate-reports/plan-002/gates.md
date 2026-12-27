@@ -188,3 +188,26 @@ was corrected; the table shows the second run for it.
 | A broken link at the name of a file | a file where a folder must be, or a folder where a file must be, is found before the first write | A crash after files had been written |
 | A `.gitignore` that is a folder | a file where a folder must be, or a folder where a file must be, is found before the first write | "EISDIR: illegal operation on a directory"; expected ".gitignore is a folder, and the kit needs a file there." |
 | The ignored map under `--show` | the map is checked before anything is written | The file was printed; expected "git ignores it, so it would never reach the repository." |
+| A link text that ends in "/" | a file where a folder must be, or a folder where a file must be, is found before the first write | The kit was installed; expected "CLAUDE.md is a link that cannot be followed." |
+| A link text that goes through a file | a file where a folder must be, or a folder where a file must be, is found before the first write | "EEXIST: file already exists, mkdir"; expected "… is a link that cannot be followed." |
+| The check of the temporary name | the name of the temporary file is not followed, and a file of the owner there stays | The kit was installed; expected ".gitignore.engineering-template.tmp is in the way" |
+| Two names that lead to one file | two names that lead to one place lose no text, and a link may lead to a folder this run makes | "files-created=83 written-as-new=0"; expected 82 and 1 |
+| A link to a folder this run makes | two names that lead to one place lose no text, and a link may lead to a folder this run makes | ".gitignore is a link that cannot be followed."; expected an installation |
+| One name for a file and a folder | two names that lead to one place lose no text, and a link may lead to a folder this run makes | "EEXIST: file already exists, mkdir"; expected "CLAUDE.md cannot be written" |
+| A folder made earlier at the name of a file | two names that lead to one place lose no text, and a link may lead to a folder this run makes | ".claude/settings.json cannot be written"; expected an installation with one .new file |
+
+One guard has no red case on Linux: "something stands where a broken link leads". The other rules catch each layout tried
+there first; it stays as a last stop, because Windows reads the end of a link's text differently.
+
+## Random links against the old installer
+
+A throwaway script made random layouts of links, hard links, files and folders at the names the kit writes, and ran
+`51f1b22` and this branch on the same layout without options, then this branch with `--force` and with
+`--only authority,claude` beside an uncommitted change. It checked: the same tree and output wherever the old run
+finished; no write before a refusal; no crash; no uncommitted text lost; nothing changed outside the project.
+
+| Layouts | Result |
+|---|---|
+| 1,200 | Two defects: a crash when a link makes one name a file and a folder, and a refusal where the old run finished |
+| 1,680 | One defect: the same crash through `.gitignore` |
+| 1,680 on the final code | None. 547 installed exactly as before; 1,127 where the old run crashed now refuse first; 6 refuse by §4.2 item 4 |

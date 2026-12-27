@@ -450,6 +450,62 @@ test('--force looks at the file a link leads to and never writes outside the pro
   ok(install(three));
   assert.deepEqual(fs.readdirSync(beyond),['ignore']);
 });
+test('the name of the temporary file is not followed, and a file of the owner there stays',t=>{
+  const temporary='.gitignore.engineering-template.tmp', r=project(t), law='docs/rules/PRD.md';
+  const inTheWay=(p,file)=>p+' is in the way: the installer writes '+file+' under that name first. Move or delete it, then run again.';
+  write(r,temporary,'mine\n');
+  refused(r,[],inTheWay(temporary,'.gitignore'));
+  fs.unlinkSync(path.join(r,temporary));
+  fs.mkdirSync(path.join(r,temporary));
+  refused(r,['--only','authority,claude'],inTheWay(temporary,'.gitignore'));
+  fs.rmdirSync(path.join(r,temporary));
+  ok(install(r));
+  const own=kept(t), list='docs/rules/registries/bounds.json'+temporary.slice('.gitignore'.length);
+  write(own,list,'mine\n');
+  refused(own,keep('docs/rules'),inTheWay(list,'docs/rules/registries/bounds.json'));
+  fs.unlinkSync(path.join(own,list));
+  if(noFileLinks(t))return;
+  fs.symlinkSync(law,path.join(own,temporary),'file');
+  const text=sha(raw(own,law));
+  refused(own,keep('docs/rules'),inTheWay(temporary,'.gitignore'));
+  assert.equal(sha(raw(own,law)),text);
+});
+test('two names that lead to one place lose no text, and a link may lead to a folder this run makes',t=>{
+  const r=project(t);
+  fs.mkdirSync(path.join(r,'notes'));fs.mkdirSync(path.join(r,'docs'));
+  link(path.join(r,'notes'),path.join(r,'docs/plans'));link(path.join(r,'notes'),path.join(r,'docs/epics'));
+  const out=ok(install(r));
+  assert.match(lastLine(out),/files-created=82 written-as-new=1 overwritten=0$/);
+  assert.match(out,/docs\/plans\/README\.md\.new  \(existing docs\/plans\/README\.md kept\)/);
+  const of=p=>raw(kit,'root/docs/'+p+'/README.md');
+  assert.ok(raw(r,'notes/README.md').equals(of('epics')));
+  assert.ok(raw(r,'notes/README.md.new').equals(of('plans')));
+  if(noFileLinks(t))return;
+  const two=project(t);
+  fs.symlinkSync('docs/ignore',path.join(two,'.gitignore'),'file');
+  fs.symlinkSync('docs',path.join(two,'scripts'),'dir');
+  ok(install(two));
+  assert.match(read(two,'docs/ignore'),/engineering_template\/$/m);
+  assert.ok(has(two,'docs/eng/plan-lint.mjs'));
+  const three=project(t);
+  fs.mkdirSync(path.join(three,'.claude'));
+  fs.symlinkSync(path.join('..','docs','settings'),path.join(three,'.claude/settings.json'),'file');
+  ok(install(three));
+  assert.ok(raw(three,'docs/settings').equals(raw(kit,'root/dot-claude/settings.template.json')));
+  // A folder this run made earlier stands at the name of the file: the file goes beside it, as with any other folder.
+  const five=project(t);
+  fs.mkdirSync(path.join(five,'.claude'));
+  fs.symlinkSync(path.join('..','docs'),path.join(five,'.claude/settings.json'),'dir');
+  assert.match(lastLine(ok(install(five))),/ written-as-new=1 /);
+  assert.ok(raw(five,'.claude/settings.json.new').equals(raw(kit,'root/dot-claude/settings.template.json')));
+  // One name for a file and a folder of the kit cannot work, whichever comes first.
+  for(const [p,to,named] of [['CLAUDE.md','docs','docs/INDEX.md'],['.gitignore','docs','.gitignore']]){
+    const four=project(t);
+    fs.mkdirSync(path.dirname(path.join(four,p)),{recursive:true});
+    fs.symlinkSync(to,path.join(four,p),'file');
+    refused(four,[],named+' cannot be written: a link makes one name both a file and a folder of the kit. Remove the link, then run again.');
+  }
+});
 test('a link is followed the way the system follows it',t=>{
   const r=project(t), away=path.join(path.dirname(r),'away'), law='docs/rules/PRD.md';
   if(windows)return t.diagnostic('NOT RUN: Windows takes ".." out of a link before it follows the folder before it');
@@ -538,7 +594,14 @@ test('a file where a folder must be, or a folder where a file must be, is found 
   fs.rmdirSync(path.join(r,'.gitignore'));
   if(!noFileLinks(t)){
     const no=p=>p+' is a link that cannot be followed. Remove or repair it, then run again.';
-    for(const p of ['CLAUDE.md','.gitignore'])for(const to of [p,'no-folder/x']){
+    write(r,'note.txt','mine\n');
+    // More links in a row than a system follows (Linux stops at 40, Windows at 63).
+    for(let n=0;n<70;n++)fs.symlinkSync(n?'chain-'+(n-1):'note.txt',path.join(r,'chain-'+n),'file');
+    fs.symlinkSync('chain-69',path.join(r,'CLAUDE.md'),'file');
+    refused(r,['--force'],no('CLAUDE.md'));
+    for(const p of ['CLAUDE.md',...Array.from({length:70},(_,n)=>'chain-'+n)])fs.unlinkSync(path.join(r,p));
+    for(const p of ['CLAUDE.md','.gitignore'])for(const to of [p,'no-folder/x','note.txt/','note.txt/.','note.txt/x','note.txt/..','new-name/']){
+      if(windows&&to.startsWith('note.txt/'))continue; // Windows takes the end of such a text away and finds the file
       fs.symlinkSync(to,path.join(r,p),'file');
       refused(r,[],no(p));
       fs.unlinkSync(path.join(r,p));
@@ -897,7 +960,7 @@ test('no kit text cites a section number of the owner\'s architecture',t=>{
   for(const p of Object.keys(bytes(r)).filter(p=>!p.startsWith('docs/rules/')&&/\.(md|json|yml)$/.test(p)))
     assert.doesNotMatch(read(r,p),/architecture(?:\.md)?`?,? \(?§|ARCHITECTURE\.md`?,? §/i,p);
   assert.match(read(r,'docs/INDEX.md'),/are named in `docs\/rules\/ARCHITECTURE\.md`\.$/m);
-  assert.match(read(r,'.claude/skills/migration-authoring/SKILL.md'),/= `yes`,\n  the migration that creates a table/);
+  assert.match(read(r,'.claude/skills/migration-authoring/SKILL.md'),/= `yes`,\r?\n  the migration that creates a table/);
 });
 test('a role nobody has leaves no dead reference',t=>{
   const documents={'LAW.md':['constitution','The law\n']}, r=kept(t,{folder:'rules',documents});

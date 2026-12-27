@@ -216,3 +216,19 @@ the default installation equalled `51f1b22` outside the listed changes, over 19 
 | 10 | Seven rules had no red case | Tests added; each rule was switched off once ([gates](gates.md)) |
 | 11 | Parts that need links to files were left out on Windows without a word | They run there where the account may make such links; otherwise the case says `NOT RUN` |
 | 12 | The handoff was out of date | Rewritten at close-out |
+
+### Third check, of the link code (2026-12-27)
+
+A third agent checked `af5d087` in its own clone: 1 major, 4 minor, 1 small. It compared 72,000 generated paths with where
+the system really writes.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | A link whose text ends in `/` or `/.`, or a chain longer than the system follows, was written through although the system cannot open it, and the file behind it lost its text | Fixed. Such a link is refused |
+| 2 | A link text that goes through a file crashed the installer part-way | Fixed. Refused before the first write |
+| 3 | The temporary file name was not checked, so a link there was followed and an owner's file there was lost | Fixed. Only what a stopped run left there is written over |
+| 4 | Two kit names that lead to one file lost one of the two texts without a word, where the old kit wrote a `.new` | Fixed. As before |
+| 5 | A default run refused a link into a folder that the kit makes earlier in the same run | Fixed. As before |
+| 6 | The handoff was still the old one | Rewritten |
+
+After it, random layouts were run against the old installer ([gates](gates.md)), which found and closed one more crash.

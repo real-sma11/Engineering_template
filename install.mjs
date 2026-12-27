@@ -347,37 +347,53 @@ const uncommitted = (files, repository = dstRoot) => {
   });
 };
 
+// What this run will write, decided before the first write: the real path of each file and its bytes, and each folder.
+const planned = { files: new Map(), folders: new Set() };
+
 // The file or folder that a path of the project really names, every link followed the way the system follows it, also when
-// the last link leads to a file that does not exist yet. The checks and the write both use this one answer.
-const landing = (rel) => {
-  const lost = () => refuse(`${rel} is a link that cannot be followed. Remove or repair it, then run again.`);
+// the last link leads to something that does not exist yet; null when the system could not follow it either. The checks
+// and the write both use this one answer.
+const follow = (rel) => {
   let p = at(rel);
   const missing = [];
   for (let links = 0; ; ) {
-    let real = null;
     try {
-      real = path.join(realpathSync.native(p), ...missing);
+      const real = path.join(realpathSync.native(p), ...missing);
+      return real.includes('\uFFFD') && !p.includes('\uFFFD') ? null : real; // a name that is not UTF-8
     } catch {
       // nothing there yet, or a broken link
     }
-    if (real !== null) return real.includes('\uFFFD') && !at(rel).includes('\uFFFD') ? lost() : real; // a name that is not UTF-8
-    if (present(p)) {
-      try {
-        // Not path.resolve: it would take ".." out of the text before the link in front of it is followed.
-        const to = readlinkSync(p);
-        const folder = path.isAbsolute(to) ? path.dirname(to) : `${realpathSync.native(path.dirname(p))}${path.sep}${path.dirname(to)}`;
-        links += 1;
-        if (links > 40) throw new Error('a circle');
-        p = path.join(realpathSync.native(folder), path.basename(to));
-      } catch {
-        lost();
-      }
-    } else {
+    if (!present(p)) {
       missing.unshift(path.basename(p));
       p = path.dirname(p);
+      continue;
+    }
+    links += 1;
+    let to = '';
+    try {
+      to = readlinkSync(p);
+    } catch {
+      return null; // no link: a folder that cannot be read
+    }
+    if (missing.length > 0 || path.sep === '\\') to = to.replace(path.sep === '\\' ? /[\\/]+$/ : /\/+$/, ''); // a folder's name may end so
+    const name = path.basename(to);
+    if (links > 40 || to.endsWith('/') || name === '.' || name === '..' || name === '') return null;
+    // Not path.resolve: it would take ".." out of the text before the link in front of it is followed.
+    const folder = path.isAbsolute(to) ? path.dirname(to) : `${realpathSync.native(path.dirname(p))}${path.sep}${path.dirname(to)}`;
+    const coming = path.normalize(folder);
+    try {
+      const real = realpathSync.native(folder);
+      if (!statSync(real).isDirectory()) return null;
+      p = path.join(real, name);
+    } catch {
+      // This run makes that folder first. Only ".." at the start is plain text: it leaves a real folder, not a link.
+      if (/[^.\\/][^]*[\\/]\.\.(?:[\\/]|$)/.test(to) || !planned.folders.has(coming)) return null;
+      p = path.join(coming, name);
     }
   }
 };
+const cannotFollow = (rel) => refuse(`${rel} is a link that cannot be followed. Remove or repair it, then run again.`);
+const landing = (rel) => follow(rel) ?? cannotFollow(rel);
 
 // Refuses a write that cannot succeed because something else stands on its path.
 const checkWay = (rel) => {
@@ -388,12 +404,16 @@ const checkWay = (rel) => {
     let found = null;
     try {
       found = statSync(at(part), { throwIfNoEntry: false });
-    } catch {
-      landing(part); // a link that leads back to itself
+    } catch (e) {
+      if (!lstatSync(at(part)).isSymbolicLink()) throw e;
+      cannotFollow(part); // for example a link that leads back to itself
     }
     if (!found) {
-      if (last) landing(part);
-      else if (present(at(part))) refuse(`${part} is a link to something that does not exist. Remove the link, then run again.`);
+      if (!present(at(part))) return;
+      // A broken link. As the file itself it is written through, unless something stands there that the system does not
+      // reach that way (a text that ends in "/", for example). As a folder it must lead to one this run makes.
+      if (last && present(landing(part))) cannotFollow(part);
+      if (!last && !planned.folders.has(follow(part))) refuse(`${part} is a link to something that does not exist. Remove the link, then run again.`);
       return;
     }
     if (found.isDirectory() === last) {
@@ -763,26 +783,45 @@ const main = () => {
   const overwritten = [];
   const writes = []; // { rel, data, bytes }: everything this run writes, decided before the first write
 
+  const plan = (rel, bytes) => {
+    checkWay(rel);
+    const real = landing(rel);
+    for (let p = real; p !== path.dirname(p); p = path.dirname(p)) {
+      if (p === real ? planned.folders.has(p) : planned.files.has(p)) {
+        refuse(`${rel} cannot be written: a link makes one name both a file and a folder of the kit. Remove the link, then run again.`);
+      }
+      if (p !== real) planned.folders.add(p);
+    }
+    planned.files.set(real, bytes);
+  };
+  // What a path holds when its turn comes: two names may lead to one file.
+  const textAt = (rel) => planned.files.get(follow(rel)) ?? contentOf(rel);
+  const taken = (rel) => existsSync(at(rel)) || planned.files.has(follow(rel)) || planned.folders.has(follow(rel));
+
   // First the lists the owner lacks. An added file is only ever created, never replaced.
   for (const a of kept?.adds ?? []) {
+    plan(a.rel, a.bytes);
     writes.push({ rel: a.rel, data: a.bytes, bytes: a.bytes, atomic: true });
     created.push({ part: 'authority', text: a.rel });
   }
   for (const f of files) {
     if (!chosen.includes(f.part)) continue; // a part that was not chosen is never read or written
     const bytes = rewritten(f);
-    const add = (rel) => writes.push({ rel, data: kept ? bytes : { copy: f.full }, bytes });
-    if (!existsSync(at(f.rel))) {
+    const add = (rel) => {
+      plan(rel, bytes);
+      writes.push({ rel, data: kept ? bytes : { copy: f.full }, bytes });
+    };
+    if (!taken(f.rel)) {
       add(f.rel);
       created.push({ part: f.part, text: f.rel });
-    } else if (contentOf(f.rel)?.equals(bytes)) {
+    } else if (textAt(f.rel)?.equals(bytes)) {
       skipped.push({ part: f.part, text: `${f.rel} (identical)` });
     } else if (force) {
       add(f.rel);
       overwritten.push({ part: f.part, text: f.rel });
     } else {
       const rel = `${f.rel}.new`;
-      if (existsSync(at(rel)) && !contentOf(rel)?.equals(bytes)) refuse(`${rel} already exists with other content. Merge or delete it, then run again.`);
+      if (taken(rel) && !textAt(rel)?.equals(bytes)) refuse(`${rel} already exists with other content. Merge or delete it, then run again.`);
       add(rel);
       sidecar.push({ part: f.part, text: `${rel}  (existing ${f.rel} kept)` });
     }
@@ -795,30 +834,40 @@ const main = () => {
     const mine = new Set(parts.filter((p) => chosen.includes(p.id)).flatMap((p) => p.gitignore));
     const wanted = readFileSync(appendSrc, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && mine.has(l));
     if (wanted.length > 0) checkWay('.gitignore');
-    const existing = wanted.length > 0 && existsSync(at('.gitignore')) ? readFileSync(at('.gitignore')) : Buffer.alloc(0);
+    const existing = (wanted.length > 0 && textAt('.gitignore')) || Buffer.alloc(0);
     const have = new Set(existing.toString('utf8').split(/\r?\n/).map((l) => l.trim()));
     for (const l of wanted) if (!have.has(l)) gitignoreAdded.push(l);
     if (gitignoreAdded.length > 0) {
       const sep = existing.length === 0 || existing.at(-1) === 0x0a ? '' : '\n';
       gitignore = Buffer.concat([existing, Buffer.from(`${sep}${gitignoreAdded.join('\n')}\n`)]);
+      plan('.gitignore', gitignore);
     }
   }
 
-  // Every write can succeed, and lands inside the project and outside the kept folder. A default installation without
-  // --force creates files and adds .gitignore lines, and keeps following the owner's links as it always did.
+  // Every write lands inside the project and outside the kept folder. A default installation without --force creates files
+  // and adds .gitignore lines, and keeps following the owner's links as it always did.
   const root = realpathSync.native(dstRoot);
   const lands = new Map(); // path of the kit -> where its text really goes, relative to the project
-  for (const rel of [...writes.map((w) => w.rel), ...(gitignore ? ['.gitignore'] : [])]) {
-    checkWay(rel);
-    if (!force && !selected) continue;
-    const real = insideOf(root, landing(rel));
-    if (real === null) refuse(`${rel} would be written outside the project, because a link is on its path. Remove the link, then run again.`);
-    lands.set(rel, slashed(real));
-    if (kept && slashed(real).startsWith(`${kept.folder}/`) && !kept.adds.some((a) => a.rel === rel)) {
-      refuse(`${rel} would be written into ${kept.folder}, where the rules documents stay as they are, because a link is on its path. Remove the link, then run again.`);
+  for (const w of [...writes, ...(gitignore ? [{ rel: '.gitignore', bytes: gitignore, atomic: true }] : [])]) {
+    const full = landing(w.rel);
+    if (force || selected) {
+      const real = insideOf(root, full);
+      if (real === null) refuse(`${w.rel} would be written outside the project, because a link is on its path. Remove the link, then run again.`);
+      lands.set(w.rel, slashed(real));
+      if (kept && slashed(real).startsWith(`${kept.folder}/`) && !kept.adds.some((a) => a.rel === w.rel)) {
+        refuse(`${w.rel} would be written into ${kept.folder}, where the rules documents stay as they are, because a link is on its path. Remove the link, then run again.`);
+      }
+    }
+    // Only what a stopped run left there, the start of the same text, is written over.
+    const temporary = full + TEMPORARY;
+    if (w.atomic && present(temporary)) {
+      const there = lstatSync(temporary);
+      if (!there.isFile() || there.nlink > 1 || there.size > w.bytes.length || !readFileSync(temporary).equals(w.bytes.subarray(0, there.size))) {
+        refuse(`${slashed(path.relative(root, temporary))} is in the way: the installer writes ${w.rel} under that name first. Move or delete it, then run again.`);
+      }
     }
   }
-  const lost = new Set(uncommitted([...new Set(overwritten.map((x) => lands.get(x.text)))]));
+  const lost = new Set(uncommitted([...new Set(overwritten.filter((x) => existsSync(at(x.text))).map((x) => lands.get(x.text)))]));
   if (lost.size > 0) {
     const files = overwritten.map((x) => x.text).filter((rel) => lost.has(lands.get(rel))).sort();
     refuse(`--force would overwrite files with uncommitted changes: ${files.join(', ')}. Commit them first, so the old text stays in git.`);

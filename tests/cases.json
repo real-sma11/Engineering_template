@@ -73,6 +73,8 @@
     "the dashboard is not added beside a Claude Code kit without its instructions",
     "--force refuses uncommitted files and overwrites committed ones",
     "--force looks at the file a link leads to and never writes outside the project",
+    "the name of the temporary file is not followed, and a file of the owner there stays",
+    "two names that lead to one place lose no text, and a link may lead to a folder this run makes",
     "a link is followed the way the system follows it",
     "--force looks inside a repository within the project",
     "git variables in the environment do not lead the checks to another repository",

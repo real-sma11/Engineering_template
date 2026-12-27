@@ -13,31 +13,31 @@ Why the shared engine was parked: it shared two scripts, added no skill, reviewe
 
 ## Where the work stands (as of 27 December 2026)
 
-- Branch `install-components`, off `main` at `51f1b22`. `main` has not moved since the plan was verified, so its line references should still hold. Check again before you start.
-- **0 of 19 tasks built.** The branch holds records only.
-- Design review is finished: two rounds, two reviewers each, every finding fixed. **No further design review round.** The build's tests prove the rest.
-- No question is open. The owner's seven rulings are in the plan's §4.0.
+- Branch `install-components`, off `main` at `51f1b22`. `main` had not moved at close-out.
+- **All 19 tasks are built.** The plan's boxes, the [gate record](gates.md) and the [review history](review-history.md) hold the evidence.
+- The owner ruled twice during the build, on two contradictions in the plan: rulings 8 ("1a") and 9 ("2a") in §4.0.
+- Agents that wrote none of the code checked the whole change in their own clones. Every finding is fixed, except the one that is the owner's to decide (below).
+- The pull request is a draft. Its description names the workflow run of the final commit.
 
 ## Next steps, in order
 
-1. Fetch and confirm that `main` is still `51f1b22`. If it moved, merge it in, recheck the plan's §2 and line references, and tell the owner what changed.
-2. **CMP-001:** the goldens that pin today's behavior, generated from `51f1b22`.
-3. **CMP-002:** every new test case, each shown red on its message, control or value, never on a crash. Record the output in `docs/gate-reports/plan-002/gates.md`.
-4. **CMP-003 to CMP-018** in order. They share files, so do not run them in parallel. Commit after each task with the default-install and golden cases green.
-5. Independent pre-merge verification by an agent that did not write the code, in its own clone. Fix every finding.
-6. **CMP-019:** push, open a draft pull request, and run the workflow by hand on the exact final commit. All four jobs must pass.
-7. Stop and ask the owner before marking it ready or merging.
+1. The owner decides whether to mark the pull request ready and merge it. Do neither without an explicit yes.
+2. Before a merge, fetch and confirm that `main` is still `51f1b22`. If it moved, merge it in, run every gate of §7 again and dispatch the workflow on the new commit.
 
-Record progress in the plan's checkboxes and in this file at every stopping point, and push, so another session can continue.
+## Open, for the owner
+
+- Older commits, on `main` too, carry an author address that is not a noreply address. Changing them needs a force-push.
+- Four limits of the plan as designed, listed at the end of "Independent check of the build" in the [review history](review-history.md). The one that matters most: the CI file the kit installs checks out without history, so there the comparison of earlier approvals with the default branch only warns.
+- Known and not changed: `node root/scripts/dashboard/selftest.mjs` fails one case where the temporary folder is `/tmp`, on `main` too, because its sample text holds `/tmp`.
 
 ## Things that are easy to get wrong
 
-- **The default installation must not change** except for the four messages in §4.2 and the three file digests in CMP-009 and CMP-010. Never regenerate the base-install record to silence a difference.
+- **The default installation must not change** except for the changes listed in §4.2 and the three file digests in CMP-009 and CMP-010. Never regenerate the base-install record to silence a difference.
 - **The build must not leave the kept rules folder changed.** Kept documents stay byte-identical.
 - **A draft pull request event is always red.** It skips linux and windows and fails `CI gate` on purpose. Only a manual dispatch counts for a draft.
-- **A Linux session cannot prove the Windows cases.** The windows job is the evidence, and the goldens must match on both systems. Dispatch early, after CMP-001, rather than only at the end.
+- **A Linux session cannot prove the Windows cases.** The windows job is the evidence, and the goldens must match on both systems. Dispatch after each larger change, rather than only at the end.
 - **CMP-015 needs the full Git history** (`5dc1280` and `997dc4c`). In a shallow clone run `git fetch --unshallow` first.
-- `node tests/run.mjs` checks case names against `tests/cases.json`. Zero skips and zero leftover folders are required. CMP-002 makes the suite red on purpose until the later tasks turn it green.
+- `node tests/run.mjs` checks case names against `tests/cases.json`. Zero skips and zero leftover folders are required. Add a new case to that file too.
 - Run the tests in a clean shell with Node 24, Git and Bash on PATH and no Git configuration overrides.
 
 ## Lessons from the parked hybrid work
