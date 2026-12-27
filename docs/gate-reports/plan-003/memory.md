@@ -1,21 +1,27 @@
 # Plan 003 · Working memory and handoff
 
-Written 27 December 2026 for a session that has only this branch. Start here, then read the [plan](../../plans/003_hybrid_runtime.md), the [gates](gates.md), the [review history](review-history.md) and the [17 December handoff](../../handoff/003_hybrid_runtime.md). Where this file and the older handoff differ, this file is newer. Recheck anything marked "as of" before relying on it.
+> **PARKED by the owner, 27 December 2026. Do not continue this build.**
+> The active work is Plan 002 on branch `install-components`. Start with `docs/gate-reports/plan-002/memory.md` there.
+
+This page keeps what a session would need if the owner reopens the plan. Then read the [plan](../../plans/003_hybrid_runtime.md), the [gates](gates.md), the [review history](review-history.md) and the [17 December handoff](../../handoff/003_hybrid_runtime.md). Where this file and the older handoff differ, this file is newer.
 
 ## Owner direction
 
-- **27 December 2026:** Plan 002 is superseded. Continue Plans 003 and 004.
-- This replaces a direction of 17 December that would have closed draft #3 without merging, put Plan 004 on hold and revived Plan 002. That direction was never carried out. Ignore it if you find it in older notes.
-- Continuing the build is not approval to merge. Keep draft #3 a draft. Marking it ready and merging each need the owner's explicit yes.
+- **17 December 2026, confirmed 27 December 2026:** the normal installation stays the product. Close draft #3 without merging, keep this branch, put Plan 004 on hold and build Plan 002.
+- Reasons: the shared engine shares two scripts, adds no skill, reviewer or check, makes installing harder and still needs several more plans.
+- Reopen it only if the owner says so, for example because a simple update command proves not to be enough or because other people start using the kit.
+- An earlier version of this page, in commit `76b0255`, said to continue Plans 003 and 004. That was withdrawn the same day.
 
 ## Where the work stands (as of 27 December 2026)
 
-- Branch `plan/003_hybrid_runtime`, off `main` at `51f1b22`. The last code commit is `ae092c2`, the last commit before this file is `06b3eb7`. [Draft #3](https://github.com/real-sma11/Engineering_template/pull/3) is open with no review comments.
+- Branch `plan/003_hybrid_runtime`, off `main` at `51f1b22`. The last code commit is `ae092c2`, the last commit before this file is `06b3eb7`. [Draft #3](https://github.com/real-sma11/Engineering_template/pull/3) is closed without merging.
 - HYB-001 to HYB-012 are ticked. **HYB-013 (close-out) is the only open task.**
 - **The latest full run is red, and the other records do not say so yet.** [Dispatch 50189537416](https://github.com/real-sma11/Engineering_template/actions/runs/50189537416) at `06b3eb7`: quick and linux passed, windows failed, so `CI gate` failed.
 - The last green full run is [50185268770](https://github.com/real-sma11/Engineering_template/actions/runs/50185268770) at `20c5e50`. It predates the fix in `ae092c2` and cannot close HYB-013.
 
-## Next steps, in order
+## Next steps, only if the owner reopens this plan
+
+First reopen draft #3 and bring in `main`, which will have changed.
 
 1. **Fix the Windows failure, tests first.**
    - Case: `Git preflight blocks conversion filters and context overrides before inspecting content` in `tests/hybrid.test.mjs`.
@@ -57,9 +63,9 @@ A secondary review on 17 December tested `ac62954`. These are accepted limits of
 
 ## Decisions to preserve
 
-- Plan 002 was replaced before any of its 19 tasks was built. Do not build from its checklist.
-- Its registry ruling, option (b), still binds later work on keeping an owner's own rules documents: the kit adds the missing lists, empty, with fixed names, in the folder the owner chose, and shows them before installing.
-- The owner's original request, to install only some parts and to keep existing rules documents, is still wanted and has **no plan number**. Plan 003 §5 lists it as later work. Raise it with the owner after Plan 004; do not add it here.
+- Plan 002 is active again on `install-components`. The copy of it on this branch is out of date; use the one there.
+- Plan 002 delivers what §5 of this plan left for later: installing only some parts and keeping an owner's own rules documents.
+- If this plan is reopened, its installer and checks must be reconciled with Plan 002's first.
 
 ## Working rules
 

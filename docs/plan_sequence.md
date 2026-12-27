@@ -7,8 +7,8 @@ This queue tracks changes to the kit. Installed projects receive their own [queu
 | Plan | Requested | State |
 |---|---|---|
 | [001 · Local Codex support](plans/001_codex_support.md) | 14 December 2026 | IN PROGRESS. Windows preview implemented. Release qualification open. |
-| [002 · Install chosen components](plans/002_install_components.md) | 15 December 2026 | SUPERSEDED by 003 before implementation. Keep the registry decision in §4.6. |
-| [003 · Hybrid runtime](plans/003_hybrid_runtime.md) | 16 December 2026 | IN PROGRESS. [Draft #3](https://github.com/real-sma11/Engineering_template/pull/3). Both pinned CLI profiles passed on Windows and Linux. The latest full run is red on Windows and HYB-013 is open. [Start here](gate-reports/plan-003/memory.md) · [Handoff](handoff/003_hybrid_runtime.md) · [Gates](gate-reports/plan-003/gates.md). |
+| [002 · Install chosen components](plans/002_install_components.md) | 15 December 2026 | **ACTIVE** on branch `install-components`. The copy on this branch is out of date. |
+| [003 · Hybrid runtime](plans/003_hybrid_runtime.md) | 16 December 2026 | PARKED by the owner on 27 December 2026. [Draft #3](https://github.com/real-sma11/Engineering_template/pull/3) closed without merging, branch kept. The latest full run was red on Windows and HYB-013 is open. [Record](gate-reports/plan-003/memory.md) · [Handoff](handoff/003_hybrid_runtime.md) · [Gates](gate-reports/plan-003/gates.md). |
 
 Plan 001 shipped as an optional preview in PR #2. Its live qualification remains open. The hybrid preview must preserve the default installation and cannot close those checks by proxy.
 

@@ -1,6 +1,6 @@
 # Handoff 003 — Hybrid runtime preview · 17 December 2026
 
-> **Newer handoff, 27 December 2026:** start with [working memory](../gate-reports/plan-003/memory.md). The latest full run failed on Windows after this page was written.
+> **Parked by the owner, 27 December 2026.** Do not continue from this page. See [working memory](../gate-reports/plan-003/memory.md). The active work is Plan 002 on branch `install-components`.
 
 ## State
 

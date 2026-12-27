@@ -11,10 +11,8 @@
 
 ---
 
-> **Replaced on 2026-12-16 by [Plan 003 · Hybrid runtime](003_hybrid_runtime.md).**
-> This is the original component design, retained for traceability. Work stopped before CMP-001.
-> All 19 tasks remain unchecked. Do not build the old installer from this checklist.
-> The owner selected option (b) in §4.6. The hybrid work retains the decision for future authority adoption.
+> **This copy is out of date.** On 2026-12-27 the owner made Plan 002 active again and parked Plan 003.
+> The current plan is on branch `install-components`. Build from that copy, not this one.
 
 ## 1. Why This Plan Exists
 

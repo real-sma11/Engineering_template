@@ -1,6 +1,6 @@
 # Plan 003: Share pinned hook engines offline while keeping project governance local
 
-**Status:** IN PROGRESS
+**Status:** BLOCKED — parked by the owner on 2026-12-27; draft #3 closed without merging, HYB-013 open (see `docs/gate-reports/plan-003/memory.md`)
 **Created:** 2026-12-16
 **Risk class:** Class A — changes trusted startup, command enforcement and installation paths in an opt-in preview. No product code, migration, database schema, authority, registry or invariant changes.
 **Branch:** `plan/003_hybrid_runtime`, new off `main` at `51f1b22`
