@@ -7,8 +7,11 @@ This queue tracks changes to the kit. Installed projects receive their own [queu
 | Plan | Requested | State |
 |---|---|---|
 | [001 · Local Codex support](plans/001_codex_support.md) | 14 December 2026 | IN PROGRESS. Windows preview implemented. Release qualification open. |
+| [002 · Install chosen components](plans/002_install_components.md) | 15 December 2026 | IN PROGRESS. **Next build**, on `install-components`. Designed and reviewed, 0 of 19 tasks built. [Start here](gate-reports/plan-002/memory.md). |
+| 003 · Hybrid runtime | 16 December 2026 | PARKED by the owner. [Draft #3](https://github.com/real-sma11/Engineering_template/pull/3) closed without merging. Branch `plan/003_hybrid_runtime` kept. |
+| 004 · Hybrid qualification | 17 December 2026 | ON HOLD with 003. Proposal only, on `plan/004_hybrid_qualification`. |
 
-Use the same branch, `plan/001_codex_support`, for the build. The local build preserves the default Claude installation and adds an optional Codex setup. Keep the combined stage open pending independent and live verification.
+Plan 001 shipped as an optional preview in PR #2. Its live checks remain open. Numbers 003 and 004 are taken; do not reuse them.
 
 | For | Read |
 |---|---|
@@ -20,4 +23,4 @@ Use the same branch, `plan/001_codex_support`, for the build. The local build pr
 | Checks repeated by the orchestrator and their limits | [Planning checks](gate-reports/plan-001/planning-checks.md) |
 | Pre-merge review of the imported preview and its fixes | [Pre-merge review fixes](gate-reports/plan-001/pre-merge-review-fixes.md) |
 
-There are no other queued kit plans in this snapshot. Before reserving another number, fetch the latest branches and run `node root/scripts/eng/next-plan-number.mjs --root . --explain` from the kit root.
+Before reserving another number, fetch the latest branches and run `node root/scripts/eng/next-plan-number.mjs --root . --explain` from the kit root.
