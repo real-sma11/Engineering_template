@@ -7,6 +7,11 @@ sign-off the survey is compared with the signed law (`AI_SETUP_GUIDE.md` phase 4
 
 A greenfield project (no code, no documents) skips this file.
 
+When the owner keeps their own rules documents (`AI_SETUP_GUIDE.md`, "Choosing parts"), do only the documents inventory
+(item 8 below), and only for the folder they named: for each file the role it could have (`FILLING_PROTOCOL.md` §0b) and
+its place in the order, both proposed for the owner to confirm. Skip the handling column: nothing is adopted, merged or
+archived.
+
 ## Rules
 
 - **Read-only.** Use read-only commands only: read files, list trees, `git log`, `git ls-files`, search. Never run the

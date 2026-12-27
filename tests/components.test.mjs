@@ -1032,6 +1032,16 @@ test('every phase a part names exists in the setup guide',()=>{
   }
   assert.match(guide,/skipped — part not chosen/);
 });
+test('the digest command of the filling protocol gives the digests the installer checks',t=>{
+  const text=read(kit,'authority_interview/FILLING_PROTOCOL.md').replaceAll('\r\n','\n'), found=/^node -e "(const c=.+)" docs\/rules\/PRD\.md$/m.exec(text);
+  assert.ok(found,'FILLING_PROTOCOL.md has the command');
+  // Bash reads \\ inside double quotes as one backslash and leaves \r and \n alone.
+  const code=found[1].replaceAll('\\\\','\\'), r=kept(t), map=readMap(r), files=map.documents.filter(d=>!d.added_by_kit).map(d=>'docs/rules/'+d.path);
+  const out=ok(run(r,process.execPath,['-e',code,...files])).trim().split('\n');
+  assert.deepEqual(out,files.map(p=>map.approvals[0].documents[p.slice(11)]+' '+p));
+  const name='docs/rules/invariant_registry.json';
+  assert.equal(ok(run(r,process.execPath,['-e',code,'-'],show(r,name,...keep('docs/rules')))).trim(),map.approvals[0].documents['invariant_registry.json']+' -');
+});
 // The owner's guide: the examples in "Installing only some parts", each with its steps and commands.
 function examples(){
   const text=read(kit,'HUMAN_GUIDE.md').replaceAll('\r\n','\n'), at=text.search(/^## .*Installing only some parts/m);

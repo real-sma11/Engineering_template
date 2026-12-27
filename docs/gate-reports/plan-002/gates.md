@@ -27,6 +27,8 @@ Local runs use Node 24 on Linux in a clean shell with no Git configuration overr
 | CMP-010 | `node --test tests/components.test.mjs`: both hook cases; `goldens.test.mjs`; `node root/dot-claude/hooks/guard-bash.mjs --self-test` | Pass; the hook goldens match; `guard-bash self-test: 663/663 passed` |
 | CMP-010 | `git diff 51f1b22 -- tests/fixtures/base-install/` | 84 keys, exactly three digests changed; `generated-from.json` names `04af7cb` with `uncommittedInstallChanges: []`. The digests went in with the change itself; the commit name needs the commit to exist, so it followed on its own |
 | CMP-008 | Workflow run 52132742031, dispatched on `5b92751` with CMP-009 to CMP-015 still to build | `quick` passed; `linux`, `windows` and `CI gate` failed, as expected for unbuilt tasks. One failure was a real Windows one: a test asked `cmd` for a short name with the wrong quoting. The test is fixed; the installer was right |
+| CMP-011 | `node --test tests/components.test.mjs`: the phase-ids case, and one added case that runs the digest command printed in `FILLING_PROTOCOL.md` | Pass |
+| CMP-011 | `grep -n -- "--keep-authority" AI_SETUP_GUIDE.md`; `grep -n "uncommitted" AI_SETUP_GUIDE.md` | The phase 5 command and the `--force` text of phase 5 step 2 are there |
 
 ## CMP-002: every new case red before the build
 

@@ -39,6 +39,80 @@ filled files. The two setup records are written at their final paths from the st
 
 ---
 
+## Choosing parts
+
+Read this section in phase 0. The kit is four parts (`components.json`; `MANIFEST.md` lists their files). By default a
+setup installs the first three and follows every phase. When the owner wants less, or already has something, ask which
+of these fits, record the choice under "Decisions", and follow its path:
+
+- **Everything** (the default): no option, every phase.
+- **Some of the kit's own parts:** `--only <part>,<part>` or `--skip <part>` in phase 5 step 2.
+- **"I already have rules documents":** the path below. There is no interview and nothing of theirs is rewritten.
+- **"I already have rules documents and Claude, and only need Codex":** run
+  `node engineering_template/install.mjs --list-components`, then follow the route of [CODEX_SETUP.md](CODEX_SETUP.md)
+  that fits what it prints.
+- **Adding a part to a project this kit already set up:** "Adding a part later" below.
+
+| Part | Phases and steps it needs |
+|---|---|
+| Rules documents | 2.11, 3, 4, 5 |
+| Claude Code kit | 5, 6, 7, 8, 9 |
+| Live dashboard | 5, 9.5 |
+| Codex | 1, 5, 6, 7 |
+
+Phases 0 to 2 apply to every setup (2.11 only as the table says). A phase or step that serves only parts that were not
+chosen is logged `skipped — part not chosen`. Without the dashboard, log step 9.5 that way and set memory's
+**Dashboard:** line to `off`: its instructions stay in `CLAUDE.md` and the `orchestrator` skill and apply only when that
+line says `on`.
+
+`node engineering_template/install.mjs --list-components` prints each part, what it needs, and whether it is installed,
+not installed, or older than this kit. `--show <path>` prints one file exactly as the installer would write it and
+changes nothing.
+
+### "I already have rules documents"
+
+The owner's documents stay where they are, byte for byte, and become the read-only law. `FILLING_PROTOCOL.md` §0b holds
+the rules and the format of the map. Follow the phases with these differences:
+
+| Phase | Runs | Skipped or changed |
+|---|---|---|
+| 0, 1 | As written | — |
+| 2 | Steps 1–10. Then ask the owner which folder holds their rules documents. Never propose one from a guess. It must be inside the project, hold only rules documents, and be named with ASCII letters, digits, `.`, `_` and `-`. Step 11 only as the survey's documents inventory (§8) of that folder, to propose each document's role and the order | The code survey (§1–§7, §9) |
+| 3 | Only G-01, P-01, P-02, C-01, C-07, T-01 to T-03, L-05, O-06 and O-07, each as "what I found" for a yes or a correction. Draft the map `<folder>/authority_map.json`. Print each file the kit will add with `node engineering_template/install.mjs --show <folder>/<name> --keep-authority <folder>` and record its digest | The twelve-stage interview |
+| 4 | One approval message (§0b). The owner's reply, word for word, and the digests go into the map's first `approvals` entry and under the setup log's "Decisions" | The shells, the read-back, the signing and the conformance gap list |
+| 5 | Step 1 and step 2 with `--keep-authority <folder>`: `node engineering_template/install.mjs --keep-authority <folder>`, once, never with `--force`. Then as written. Fill the `CLAUDE.md` setup blocks from the kept documents, each block ending with a `Source:` line; where they are silent, send the owner a decision brief. Then check the added lists: `node scripts/eng/drift-check.mjs --strict` shows no finding under `registry-signoff` or `authority-map` (a WARN that the approval is not on the default branch yet is expected until the setup merges) | The rule for `docs/authority/*.new` and the moves to `docs/archive/` |
+| 6 | As written | — |
+| 7 | Step 3 also adds the folder by path: `git add -- <folder>` | — |
+| 8 | Step 1 reads the document with the role `build_sequence`; without one, ask the owner for the order. In step 6 the verifier checks that the kept documents' digests equal the newest approval, that the map equals the message the owner approved, and that no kept file changed | "Authority documents equal the approved read-backs" |
+| 9 | As written | — |
+
+### Adding a part later
+
+A part is added as a numbered plan in its own worktree, like any other work:
+
+1. `node engineering_template/install.mjs --list-components`. Where it says "older than this kit", update those files
+   first (below).
+2. `node engineering_template/install.mjs --only <part> --dry-run`, and read the list. A recorded kept folder is used
+   without naming it again. The installer refuses a part that is already recorded.
+3. The same command without `--dry-run`. Add its last line, exactly as printed, to the setup log's "Events".
+4. Run that part's phases from the table above, then `node scripts/eng/drift-check.mjs --strict`.
+
+Codex is added with `enable-codex.mjs` (`CODEX_SETUP.md`), never with `install.mjs`.
+
+### Updating an older install
+
+A project set up from an earlier copy of the kit can lack text that a new part needs. `--list-components` names each
+file and the text it lacks. For each file:
+
+1. `node engineering_template/install.mjs --show <file>` prints the current text, with the owner's rules folder already
+   filled in when they keep one.
+2. Merge it into the installed file by hand, keeping every edit the project made. Never copy it over.
+3. Commit, and run `--list-components` again until the part reads `installed`.
+4. Where Codex is active and a merged file is a skill, run `node .codex/skills.mjs --apply` and commit the copies with
+   the originals.
+
+---
+
 ## Phase 0 — Ground rules
 
 **Entry:** the owner pasted the start prompt (or the resume prompt).
@@ -94,7 +168,10 @@ Current phase: <n> — <name> · Next step: <one line> · Waiting on the owner: 
    setup pull request has merged and plan 001 is being drafted), the setup log in that worktree is the current one. Tell the owner in two or three sentences where
    setup stands, re-check the entry condition of the first unfinished step, and continue from there.
 
-**Ask the owner:** nothing yet.
+4. Read "Choosing parts" above. If the owner's first message names parts, or says that they already have rules documents
+   or Claude, record which path applies.
+
+**Ask the owner:** nothing yet, unless step 4 leaves open which path they mean.
 
 **Exit check:** `docs/gate-reports/authority-setup/setup_log.md` exists with the five sections; Status says phase 1.
 
@@ -324,14 +401,17 @@ For Codex retain the base install and Claude defaults. After filling and merging
 
 **Do:**
 
-1. `node engineering_template/install.mjs --dry-run`. Read the list: files to create, identical files skipped, and
+1. `node engineering_template/install.mjs --dry-run` (with the options of the chosen path, "Choosing parts"). Read the list: files to create, identical files skipped, and
    `.new` sidecars (an existing file with different content). Exit code 2 means a precondition failed (no `.git`,
    or run from the wrong folder); fix and repeat.
 2. `node engineering_template/install.mjs`, **once**. After a successful run it prints an `installer-run:` line:
    add that exact line to the setup log (under "Events"). **Never re-run the installer** afterwards: the files are
    being filled, and a second run would only write `.new` copies of them. Once the setup log holds an
-   `installer-run:` line the installer refuses (exit 1, with a message) unless given `--force`; never use `--force`
-   in a setup.
+   `installer-run:` line the installer refuses to install the same parts again (exit 1, with a message) unless given
+   `--force`. Never use `--force` in a setup. Used later on purpose, it overwrites the chosen parts' files with the
+   template again; it refuses when one of them has uncommitted changes, so the old text stays in git, and it never
+   touches a kept rules folder. With chosen parts or a kept folder the line starts with `installer-components:`; record
+   it whole.
 3. **Merge every `.new` file** into its original, then delete the `.new`. The owner's content is never lost:
    - `CLAUDE.md.new`: the template's text becomes `CLAUDE.md`; the owner's previous instructions are kept under a
      final section "Project-specific instructions (kept from before setup)". Where an old instruction contradicts a
@@ -740,6 +820,7 @@ log says finished; the owner has the summary.
 | No CI yet, or not GitHub | Translate `ci.yml` to the host's CI keeping its three properties (drift check on drafts, heavy job only at ready, a gate job red on a skipped or cancelled run); `closeout-guard --may-ready-or-merge` needs `gh`, so replace it with the host's equivalent check | Until CI exists the orchestrator runs every gate itself and records it in `gates.md`; "set up CI" is plan 001 and a launch-list entry |
 | Non-Node stack | Add the language's setup step to `build-test`; keep Node for the drift-check job | The scripts and hooks are plain Node; Node stays installed |
 | An existing project | Phase 2 adds the as-built survey (`authority_interview/EXISTING_PROJECT_SURVEY.md`); phase 3 confirms instead of asking and briefs each existing authority-like document (adopt / merge / archive); phase 4 adds the conformance gap list; phase 8 puts its "fix the code" gaps first | The scan prefills facts about the code; product law is still only proposed until the owner says yes. Nothing of the owner's is deleted: originals go to `docs/archive/` |
+| The owner already has rules documents, or wants only some parts | "Choosing parts": `--keep-authority <folder>`, `--only` or `--skip` | Kept documents are never rewritten or moved; the kit adds only the empty lists its rules need |
 | Solo, script-sized | One milestone after milestone 0; a short interview (REQUIRED only, many `Not applicable`); the `project-map` agent and `docs/epics/` may go; one builder tier on the strong model | Same plan format, same verifier |
 
 **Never drop:** the authority stack (signed off, read-only, owner rulings only); plans with checkable acceptance
@@ -754,6 +835,7 @@ manual checks, launch list, handoffs, memory); the owner deciding product, price
 - Copying a secret value into a document instead of the setting's name.
 - Creating the repository from the command line (the fine-grained token cannot; the owner creates it, empty).
 - A token without Workflows: read and write (the first push of the CI file is refused).
+- Guessing which folder holds the owner's rules documents, or editing a kept document to satisfy a check.
 - Running the installer twice, or with `--force`, or leaving `.new` files unmerged.
 - Filling tokens inside `docs/templates/`, or editing the `{{` text inside the scripts and hooks.
 - Leaving `"_example": true` entries in a signed-off registry.
