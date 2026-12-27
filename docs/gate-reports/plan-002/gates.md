@@ -32,6 +32,7 @@ Local runs use Node 24 on Linux in a clean shell with no Git configuration overr
 | CMP-012 | `node --test tests/components.test.mjs`: the guide-commands case | Pass: the three examples have five steps or fewer and their commands run |
 | CMP-012 | `grep -c "list-components" README.md HUMAN_GUIDE.md CODEX_SETUP.md MANIFEST.md install.mjs`; `grep -n "uncommitted" install.mjs MANIFEST.md` | 1, 2, 1, 2 and 7; the `--force` text is in both. `HUMAN_GUIDE.html` and `grok_implement.html` were re-rendered for the changed parts by hand, because the kit ships no renderer |
 | CMP-013 | `node --test tests/components.test.mjs`: end-to-end (i), its `docs/authority` variant and two CRLF checkouts | Pass. `--strict` gives FAIL 0 once the installed files are filled, before the commit and after it. Unfilled, straight from the installer, it reports only the three checks every new setup still has to fill (placeholders and the two database settings), and nothing about the rules documents |
+| CMP-014 | `node --test tests/components.test.mjs`: end-to-end (ii) and (iii) | Pass |
 
 ## CMP-002: every new case red before the build
 
