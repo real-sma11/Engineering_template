@@ -39,6 +39,32 @@ Local runs use Node 24 on Linux in a clean shell with no Git configuration overr
 | CMP-018 | Each safety rule switched off alone in a throwaway clone | Every rule turns its case red (table below) |
 | CMP-018 | `node tests/run.mjs` on the unchanged copy (Linux) | `All 96 passed, 0 skipped, 0 temporary folders left` |
 | CMP-018 | `node root/scripts/dashboard/selftest.mjs` (Linux) | `155 passed, 0 failed` with a temporary folder other than `/tmp`. With `/tmp` one case fails, on `51f1b22` too: its sample text holds `/tmp`, which the page then hides. Not changed here |
+| CMP-010 | `generated-from.json` after the later fixes | Names the newest commit that changed `root/`; the 84 keys and the three digests are as above |
+| CMP-019 | `node tests/run.mjs` (Linux) | `All 107 passed, 0 skipped, 0 temporary folders left` |
+| CMP-019 | `node tests/goldens/create-goldens.mjs --check` | `19 goldens match` |
+| CMP-019 | `node root/dot-claude/hooks/guard-bash.mjs --self-test` | `663/663 passed` |
+| CMP-019 | `node root/scripts/dashboard/selftest.mjs`, temporary folder other than `/tmp` | `155 passed, 0 failed` |
+| CMP-019 | `node root/scripts/eng/plan-lint.mjs --root . docs/plans/002_install_components.md` | `1 file(s), 0 FAIL, 0 WARN` |
+| CMP-019 | `git diff main -- tests/fixtures/base-install/paths.json` | 84 keys, exactly three digests changed |
+| CMP-019 | `git rev-parse origin/main` | `51f1b22`: not moved |
+
+## Workflow runs
+
+Every run dispatched for this plan. The run of the final commit is named in the pull request, because a commit cannot
+name its own run.
+
+| Run | Commit | Result |
+|---|---|---|
+| 52128226684 | `5374aa3` | All four jobs passed (before any change) |
+| 52130658937 | `3a4f1a8` | All four jobs passed |
+| 52132742031 | `5b92751` | `linux`, `windows`, `CI gate` failed: tasks still to build, and one test's quoting on Windows |
+| 52133672678 | `f8ef23d` | `linux`, `CI gate` failed: tasks still to build; `windows` was cancelled |
+| 52134103059 | `3eed803` | `windows`, `CI gate` failed: an 8.3 path to the kept folder was refused (a real defect, fixed) |
+| 52136207126 | `ec1d138` | `windows`, `CI gate` failed: a test compared a CRLF checkout with LF |
+| 52139542207 | `8f50b95` | `windows`, `CI gate` failed: a test expected git to list a broken folder link, which it does not on Windows |
+| 52140795563 | `1724e84` | All four jobs passed |
+| 52144036517 | `af5d087` | `windows`, `CI gate` failed: a test compared a CRLF checkout with LF |
+| 52149925471 | `c141d8e` | `windows`, `CI gate` failed: a link to a file whose text ends in "/" was written through (a real defect, fixed) |
 
 ## CMP-002: every new case red before the build
 
@@ -210,4 +236,5 @@ finished; no write before a refusal; no crash; no uncommitted text lost; nothing
 |---|---|
 | 1,200 | Two defects: a crash when a link makes one name a file and a folder, and a refusal where the old run finished |
 | 1,680 | One defect: the same crash through `.gitignore` |
-| 1,680 on the final code | None. 547 installed exactly as before; 1,127 where the old run crashed now refuse first; 6 refuse by §4.2 item 4 |
+| 1,680 | None. 547 installed exactly as before; 1,127 where the old run crashed now refuse first; 6 refuse by §4.2 item 4 |
+| 1,520 on the final code | None. 498 installed exactly as before; 1,020 where the old run crashed now refuse first; 2 refuse by §4.2 item 4 |

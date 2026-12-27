@@ -232,3 +232,18 @@ the system really writes.
 | 6 | The handoff was still the old one | Rewritten |
 
 After it, random layouts were run against the old installer ([gates](gates.md)), which found and closed one more crash.
+
+### Last check (2026-12-27)
+
+A fourth agent checked `c141d8e` in its own clone: 1 blocker, 2 minor, 3 small. It ran 12,000 random layouts against the
+old installer and 7,600 with options and kept folders, and stopped and reran the installer in each. No uncommitted text
+was lost, nothing was written outside the project, and the kept folder gained only the kit's lists.
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | `windows` failed on `c141d8e`: a link to a file whose text ends in "/" was written through there | Fixed. Refused on Windows too |
+| 2 | "A stopped run is finished by running it again" is not true for a kit file that was being written at that moment | The statement is corrected; the old installer had the same window, and no text of the owner is involved |
+| 3 | The gate record left out failed workflow runs | Added, all of them |
+| 4 | A kit name linked to the temporary name lost the kit's text | Fixed. Refused |
+| 5 | Two more links into folders that the same run makes were refused | Fixed. As before |
+| 6 | One gate row named an old commit | Row added |

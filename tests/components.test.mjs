@@ -465,6 +465,10 @@ test('the name of the temporary file is not followed, and a file of the owner th
   refused(own,keep('docs/rules'),inTheWay(list,'docs/rules/registries/bounds.json'));
   fs.unlinkSync(path.join(own,list));
   if(noFileLinks(t))return;
+  const lost=project(t);
+  fs.mkdirSync(path.join(lost,'docs'));
+  fs.symlinkSync('../'+temporary,path.join(lost,'docs/INDEX.md'),'file');
+  refused(lost,[],inTheWay(temporary,'.gitignore'));
   fs.symlinkSync(law,path.join(own,temporary),'file');
   const text=sha(raw(own,law));
   refused(own,keep('docs/rules'),inTheWay(temporary,'.gitignore'));
@@ -487,6 +491,13 @@ test('two names that lead to one place lose no text, and a link may lead to a fo
   ok(install(two));
   assert.match(read(two,'docs/ignore'),/engineering_template\/$/m);
   assert.ok(has(two,'docs/eng/plan-lint.mjs'));
+  // The same through ".." and with "/" at the end of a folder's name.
+  const six=project(t);
+  fs.symlinkSync('docs/plans/../ignore',path.join(six,'.gitignore'),'file');
+  fs.mkdirSync(path.join(six,'scripts/dashboard'),{recursive:true});
+  fs.symlinkSync('../../docs/plans/',path.join(six,'scripts/dashboard/README.md'),'dir');
+  assert.match(lastLine(ok(install(six))),/ written-as-new=1 /);
+  assert.match(read(six,'docs/ignore'),/engineering_template\/$/m);
   const three=project(t);
   fs.mkdirSync(path.join(three,'.claude'));
   fs.symlinkSync(path.join('..','docs','settings'),path.join(three,'.claude/settings.json'),'file');

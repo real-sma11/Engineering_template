@@ -26,7 +26,8 @@
 //   --show <path>              prints one file exactly as it would be written, and writes nothing
 //
 // Everything is checked before the first write: a refused run changes nothing, and a stopped run is finished by running
-// the same command again.
+// the same command again. Only the one file it was writing when it stopped can be cut short; its whole text then comes as
+// ".new" (the added lists and .gitignore are never cut short).
 //
 // Record each run. A real run prints one line, last, exactly:
 //   installer-run: <UTC date and time, e.g. 2026-01-31T09:15:00Z> files-created=<n> written-as-new=<n> overwritten=<n>
@@ -350,10 +351,26 @@ const uncommitted = (files, repository = dstRoot) => {
 // What this run will write, decided before the first write: the real path of each file and its bytes, and each folder.
 const planned = { files: new Map(), folders: new Set() };
 
+// The real path of a folder that this run makes first, or null: name by name, so that ".." leaves a real folder.
+const made = (folder) => {
+  let p = path.parse(folder).root;
+  for (const name of folder.slice(p.length).split(path.sep === '\\' ? /[\\/]/ : '/')) {
+    if (name === '' || name === '.') continue;
+    p = path.join(p, name);
+    if (name === '..' || planned.folders.has(p)) continue;
+    try {
+      p = realpathSync.native(p);
+    } catch {
+      return null;
+    }
+  }
+  return planned.folders.has(p) ? p : null;
+};
+
 // The file or folder that a path of the project really names, every link followed the way the system follows it, also when
 // the last link leads to something that does not exist yet; null when the system could not follow it either. The checks
-// and the write both use this one answer.
-const follow = (rel) => {
+// and the write both use this one answer. `asFolder`: the path names a folder, so the text of a link to it may end in "/".
+const follow = (rel, asFolder = false) => {
   let p = at(rel);
   const missing = [];
   for (let links = 0; ; ) {
@@ -375,19 +392,18 @@ const follow = (rel) => {
     } catch {
       return null; // no link: a folder that cannot be read
     }
-    if (missing.length > 0 || path.sep === '\\') to = to.replace(path.sep === '\\' ? /[\\/]+$/ : /\/+$/, ''); // a folder's name may end so
+    if (missing.length > 0 || asFolder) to = to.replace(path.sep === '\\' ? /[\\/]+$/ : /\/+$/, '');
     const name = path.basename(to);
-    if (links > 40 || to.endsWith('/') || name === '.' || name === '..' || name === '') return null;
+    if (links > 40 || to.endsWith('/') || to.endsWith(path.sep) || name === '.' || name === '..' || name === '') return null;
     // Not path.resolve: it would take ".." out of the text before the link in front of it is followed.
     const folder = path.isAbsolute(to) ? path.dirname(to) : `${realpathSync.native(path.dirname(p))}${path.sep}${path.dirname(to)}`;
-    const coming = path.normalize(folder);
     try {
       const real = realpathSync.native(folder);
       if (!statSync(real).isDirectory()) return null;
       p = path.join(real, name);
     } catch {
-      // This run makes that folder first. Only ".." at the start is plain text: it leaves a real folder, not a link.
-      if (/[^.\\/][^]*[\\/]\.\.(?:[\\/]|$)/.test(to) || !planned.folders.has(coming)) return null;
+      const coming = made(folder);
+      if (coming === null) return null;
       p = path.join(coming, name);
     }
   }
@@ -413,7 +429,7 @@ const checkWay = (rel) => {
       // A broken link. As the file itself it is written through, unless something stands there that the system does not
       // reach that way (a text that ends in "/", for example). As a folder it must lead to one this run makes.
       if (last && present(landing(part))) cannotFollow(part);
-      if (!last && !planned.folders.has(follow(part))) refuse(`${part} is a link to something that does not exist. Remove the link, then run again.`);
+      if (!last && !planned.folders.has(follow(part, true))) refuse(`${part} is a link to something that does not exist. Remove the link, then run again.`);
       return;
     }
     if (found.isDirectory() === last) {
@@ -796,7 +812,7 @@ const main = () => {
   };
   // What a path holds when its turn comes: two names may lead to one file.
   const textAt = (rel) => planned.files.get(follow(rel)) ?? contentOf(rel);
-  const taken = (rel) => existsSync(at(rel)) || planned.files.has(follow(rel)) || planned.folders.has(follow(rel));
+  const taken = (rel) => existsSync(at(rel)) || planned.files.has(follow(rel)) || planned.folders.has(follow(rel, true));
 
   // First the lists the owner lacks. An added file is only ever created, never replaced.
   for (const a of kept?.adds ?? []) {
@@ -860,9 +876,9 @@ const main = () => {
     }
     // Only what a stopped run left there, the start of the same text, is written over.
     const temporary = full + TEMPORARY;
-    if (w.atomic && present(temporary)) {
-      const there = lstatSync(temporary);
-      if (!there.isFile() || there.nlink > 1 || there.size > w.bytes.length || !readFileSync(temporary).equals(w.bytes.subarray(0, there.size))) {
+    if (w.atomic && (planned.files.has(temporary) || present(temporary))) {
+      const there = lstatSync(temporary, { throwIfNoEntry: false });
+      if (!there?.isFile() || there.nlink > 1 || there.size > w.bytes.length || !readFileSync(temporary).equals(w.bytes.subarray(0, there.size))) {
         refuse(`${slashed(path.relative(root, temporary))} is in the way: the installer writes ${w.rel} under that name first. Move or delete it, then run again.`);
       }
     }
