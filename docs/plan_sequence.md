@@ -7,7 +7,7 @@ This queue tracks changes to the kit. Installed projects receive their own [queu
 | Plan | Requested | State |
 |---|---|---|
 | [001 · Local Codex support](plans/001_codex_support.md) | 14 December 2026 | IN PROGRESS. Windows preview implemented. Release qualification open. |
-| [004 · Hybrid qualification](plans/004_hybrid_qualification.md) | 17 December 2026 | PROPOSED. Depends on the separate [Plan 003 preview](https://github.com/real-sma11/Engineering_template/pull/3) and [owner decisions](gate-reports/plan-004/decisions.md). No pilot authorized. |
+| [004 · Hybrid qualification](plans/004_hybrid_qualification.md) | 17 December 2026 | PROPOSED. Depends on the separate [Plan 003 preview](https://github.com/real-sma11/Engineering_template/pull/3) and [owner decisions](gate-reports/plan-004/decisions.md). No pilot authorized. [Start here](gate-reports/plan-004/memory.md). |
 
 Use the same branch, `plan/001_codex_support`, for the build. The local build preserves the default Claude installation and adds an optional Codex setup. Keep the combined stage open pending independent and live verification.
 
