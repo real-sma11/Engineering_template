@@ -634,7 +634,8 @@
         "reason": "a regular expression over agent descriptions, not a path"
       },
       {"file": "scripts/eng/drift-check.mjs", "reason": "a program: it reads the rules folder from ENG_AUTHORITY_DIR"},
-      {"file": "dot-claude/hooks/session-start.mjs", "reason": "a program: it reads the rules folder from ENG_AUTHORITY_DIR"}
+      {"file": "dot-claude/hooks/session-start.mjs", "reason": "a program: it reads the rules folder from ENG_AUTHORITY_DIR"},
+      {"file": "dot-claude/hooks/guard-bash.mjs", "reason": "a program: it protects docs/authority and the folder in ENG_AUTHORITY_DIR"}
     ]
   }
 }
