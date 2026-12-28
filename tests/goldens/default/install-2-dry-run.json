@@ -140,6 +140,7 @@
     "  {{TODAY}}  x4 in 4 file(s)",
     "  {{TYPECHECK_CMD}}  x4 in 4 file(s)",
     "install: 84 created, 0 skipped-existing, 0 written-as-.new, 3 .gitignore line(s) to append (dry run: nothing was written)",
+    "install: would write the kit record docs/gate-reports/authority-setup/kit_record.json",
     ""
   ],
   "stderr": [

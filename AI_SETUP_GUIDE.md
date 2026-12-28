@@ -88,31 +88,64 @@ the rules and the format of the map. Follow the phases with these differences:
 
 ### Adding a part later
 
-A part is added as a numbered plan in its own worktree, like any other work:
+A part is added as a numbered plan in its own worktree, like any other work. `<kit>` is a fresh clone of the kit, made
+as step 1 of "Updating an older install" says; the folder from the setup is not needed and may be gone.
 
-1. `node engineering_template/install.mjs --list-components`. Where it says "older than this kit", update those files
-   first (below).
-2. `node engineering_template/install.mjs --only <part> --dry-run`, and read the list. A recorded kept folder is used
+1. `node <kit>/install.mjs --list-components`. Where it says "older than this kit", update the project first (below).
+2. `node <kit>/install.mjs --only <part> --dry-run`, and read the list. A recorded kept folder is used
    without naming it again. The installer refuses a part that is already recorded.
-3. The same command without `--dry-run`. Add its last line, exactly as printed, to the setup log's "Events".
+3. The same command without `--dry-run`. Add its last line, exactly as printed, to the setup log's "Events", and commit
+   `docs/gate-reports/authority-setup/kit_record.json` with the part.
 4. Run that part's phases from the table above, then `node scripts/eng/drift-check.mjs --strict`.
 
 Codex is added with `enable-codex.mjs` (`CODEX_SETUP.md`), never with `install.mjs`.
 
 ### Updating an older install
 
-A project set up from an earlier copy of the kit can lack text that a new part needs. `--list-components` names each
-file and the text it lacks. For each file:
+`install.mjs --update` brings a project to the kit's newest version and keeps the project's own changes. It works for
+every project this kit set up, also from before the kit recorded its version. It replaces a file the project never
+changed, and merges the kit's changes into one it did. Where the two disagree, the project's file stays as it is and the
+merged text goes beside it as `<file>.new`. It never deletes, never commits, and never writes a rules document.
 
-1. `node engineering_template/install.mjs --show <file>` prints the current text, with the owner's rules folder already
-   filled in when they keep one.
-2. Merge it into the installed file by hand, keeping every edit the project made. Never copy it over.
-3. Commit, and run `--list-components` again until the part reads `installed`.
-4. Where Codex is active and a merged file is a skill, run `node .codex/skills.mjs --apply` and commit the copies with
-   the originals.
+An update is a numbered plan on its own branch and worktree, like adding a part. Run it at the top of that worktree,
+with everything committed, the plan file too: with uncommitted changes it refuses.
 
-`--list-components` looks only for the text a new part needs. It does not notice other changes, such as a sharper rule
-or a new skill: compare a file with `--show <file>` to see those.
+1. **Get the kit.** `git clone <address>` into a scratch folder outside the project: this is `<kit>` below. The
+   address stands in the setup log's Decisions, or is what
+   `git -C <main checkout>/engineering_template remote get-url origin` prints when that folder has a `.git` of its own;
+   otherwise ask the owner. Do not use or pull the `engineering_template/` folder from the setup: its filled files make
+   git refuse. No `--depth`: the command needs the kit's history.
+2. **Look, then update.** `node <kit>/install.mjs --update --dry-run` prints what would happen and writes nothing. Read
+   it, then run `node <kit>/install.mjs --update`. If the run is stopped, or says "the update stopped at" a file, put
+   right what it names and run the same command again. If it refuses, nothing was written; the message says what to do.
+3. **Settle each `.new`,** `scripts/eng/drift-check.mjs.new` first. The list gives the reason beside each one. Choose the
+   text between the marks (`<<<<<<< this project`, `||||||| kit before`, `=======`, `>>>>>>> kit now`) and take the
+   marks out. A `.new` without marks has another reason, such as a key named twice: settle that one. Then move the
+   `.new` over the original.
+4. **Read `git diff`** of each replaced or merged file, look for text the project had removed on purpose (it comes back
+   when the kit moved it), and take it out again. Go through every other list the command printed:
+   - *to fill:* fill these tokens and `SETUP` blocks, as in phase 5.
+   - *deleted by the project*, *no longer in the kit:* nothing was done. Decide whether the project still needs the file.
+     A file in both may have a new name in the kit: look for it under *created*, and delete it if the project wants none.
+   - *the old version is a guess:* the project has no record of its version (or you named one with `--from`). More
+     removed text can come back then. Take over each line listed as still different, or note in the plan why not.
+   - *git status hides the change:* run the command printed there, or the file will be missing from your commit.
+5. **Rules documents and records** are only named, and each change only once, so deal with it in this plan. See what the
+   kit changed with `git -C <kit> diff <old commit> HEAD -- root/<file>`; the old commit is in the first lines of
+   the output. Rules document: send the owner a decision brief, and change nothing without a ruling. Record, such as
+   `docs/follow_ups.md`: take over a changed heading or rule and keep every entry.
+6. **Check.** First the kit's own copy, because the project's may be the old one:
+   `node <kit>/root/scripts/eng/drift-check.mjs --root . --strict`. Then `node scripts/eng/drift-check.mjs --strict`,
+   `node scripts/eng/plan-lint.mjs` and `node .claude/hooks/guard-bash.mjs --self-test`. The check `kit-files` fails
+   while a `.new` or a conflict mark is left. A kit script (`.mjs`) that the project changed gives only a warning: say in
+   the plan why it differs.
+7. **Commit** by file name, with `docs/gate-reports/authority-setup/kit_record.json`, the record of the version. Where
+   Codex is active, only `codex-integrity` still fails now. Run `node <kit>/enable-codex.mjs --upgrade --dry-run`, then
+   `--upgrade --apply`, commit that too, and check again. Both commits go into one pull request.
+8. Delete the clone. After the merge start a new session: `CLAUDE.md`, the skills and the hooks load only at its start.
+
+`--list-components` says "older than this kit" only when text that a new part needs is missing. It does not notice other
+changes; `--update --dry-run` shows them all.
 
 ---
 
@@ -418,7 +451,8 @@ For Codex retain the base install and Claude defaults. After filling and merging
    `--force`. Never use `--force` in a setup. Used later on purpose, it overwrites the chosen parts' files with the
    template again; it refuses when one of them has uncommitted changes, so the old text stays in git, and it never
    touches a kept rules folder. With chosen parts or a kept folder the line starts with `installer-components:`; record
-   it whole.
+   it whole. The run also writes `docs/gate-reports/authority-setup/kit_record.json`: which version of the kit the
+   project has. Commit it with the setup (phase 7) and never edit it; a later update and the drift check read it.
 3. **Merge every `.new` file** into its original, then delete the `.new`. The owner's content is never lost:
    - `CLAUDE.md.new`: the template's text becomes `CLAUDE.md`; the owner's previous instructions are kept under a
      final section "Project-specific instructions (kept from before setup)". Where an old instruction contradicts a
@@ -807,8 +841,9 @@ plan is PROPOSED with only owner-question markers left, each with a brief sent.
    main checkout, never inside a worktree: how Claude Code names the memory folder for a session opened in a worktree
    is not verified; it reads its memory's project state and the handoff named there).
 7. Offer to delete `engineering_template/`. With a yes: `rm -rf engineering_template` from the project root and
-   remove its line from `.git/info/exclude`. Suggest the owner keeps a copy elsewhere: another
-   project needs it, and so does adding a part to this one later.
+   remove its line from `.git/info/exclude`. A later update, or adding a part, does not
+   need this folder: it uses a fresh clone ("Updating an older install"). If the folder has a `.git` of its own, first
+   note its `git remote get-url origin` in the setup log's Decisions, so that the address is known then.
 
 **Ask the owner:** the live dashboard (step 5); the deletion; whether to start building plan 001 now.
 

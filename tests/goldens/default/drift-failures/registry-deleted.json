@@ -1,6 +1,7 @@
 {
   "exit": 1,
   "stdout": [
+    "PASS kit-files",
     "PASS plan-lint",
     "PASS authority-json",
     "FAIL invariants",
@@ -15,7 +16,7 @@
     "PASS db-rls-coverage",
     "FAIL index-paths",
     "    FAIL docs/INDEX.md names `authority/invariant_registry.json` but docs/authority/invariant_registry.json does not exist",
-    "drift-check: PASS 6 / WARN 1 / FAIL 2",
+    "drift-check: PASS 7 / WARN 1 / FAIL 2",
     ""
   ],
   "stderr": [

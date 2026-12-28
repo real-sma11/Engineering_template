@@ -123,6 +123,7 @@
     "  {{TYPECHECK_CMD}}  x3 in 1 file(s)",
     "placeholders under docs/templates/: 0 distinct (filled each time a template is used — leave them)",
     "install: 1 created, 81 skipped-existing, 0 written-as-.new, 2 overwritten, 0 .gitignore line(s) appended",
+    "install: wrote the kit record docs/gate-reports/authority-setup/kit_record.json",
     "install: record this exact line in docs/gate-reports/authority-setup/setup_log.md (it stops a second run):",
     "installer-run: <UTC> files-created=1 written-as-new=0 overwritten=2",
     ""
@@ -178,6 +179,7 @@
     "docs/epics/README.md",
     "docs/follow_ups.md",
     "docs/gate-reports/README.md",
+    "docs/gate-reports/authority-setup/kit_record.json",
     "docs/gate-reports/authority-setup/setup_log.md",
     "docs/handoff/README.md",
     "docs/implementation/README.md",
