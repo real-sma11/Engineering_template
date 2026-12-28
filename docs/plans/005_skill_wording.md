@@ -730,8 +730,8 @@ For each authority document say one of:
 - **Fits.** Name the section it rests on.
 - **Needs a ruling.** The feature breaks a law, a limit, an invariant or something the product "is not", or touches
   anything else in `change-control` §4 (that the owner wants the feature is settled by their asking; its place in the
-  order is ruled in §6). Quote the text and ask, with "do not build it" as a real option. Never bend the feature quietly
-  to fit, and never edit the document before the ruling.
+  order is ruled in §6). Quote the text with its document and section, and ask, with "do not build it" as a real option.
+  Never bend the feature quietly to fit, and never edit the document before the ruling.
 
 ## 5. The note
 
