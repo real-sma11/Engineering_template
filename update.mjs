@@ -147,15 +147,15 @@ export const update = (options, helpers) => {
   }
 
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'engineering-kit-update-'));
-  try {
-    run(tmp);
-  } finally {
+  // However the program ends: done, refused, failed or stopped with process.exit.
+  process.once('exit', () => {
     try {
       rmSync(tmp, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
     } catch (e) {
       console.error(`update: the temporary folder ${tmp} could not be removed (${e.code}); delete it.`);
     }
-  }
+  });
+  run();
 
   function run() {
     // The user's own git settings, such as a global ignore file, have no say in the temporary repositories.

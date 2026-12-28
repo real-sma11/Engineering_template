@@ -35,23 +35,26 @@ const place=(name)=>path.join(shelf??=project(keep,false),name);
 const identity=dir=>{git(dir,'config','user.name','Fixture');git(dir,'config','user.email','test@example.invalid');return dir};
 const clone=(from,to)=>{ok(run(path.dirname(to),'git',['clone','-q',from,to]));git(to,'checkout','-q','-B','main');return identity(to)};
 const inKit=['install.mjs','update.mjs','components.json','root','keep_authority'];
-// This kit, its present files committed.
+const older=['1606e6d','5dc1280','51f1b22','857ee4b'];
+// This kit with its present files as one commit after the last older version: few versions to compare, however many
+// commits a branch or a later main has.
 function now(){
   const dir=place('now');
   if(fs.existsSync(dir))return dir;
   place('');clone(kit,dir);
   fs.rmSync(path.join(dir,'root'),{recursive:true});
   for(const p of inKit)if(has(kit,p))fs.cpSync(path.join(kit,p),path.join(dir,p),{recursive:true});
-  if(git(dir,'status','--porcelain'))commit(dir,'the kit under test');
+  if(run(dir,'git',['cat-file','-e',older.at(-1)+'^{commit}']).status!==0){
+    fs.rmSync(dir,{recursive:true});
+    throw Error('Commit '+older.at(-1)+' is not in this clone of the kit. Run git fetch --unshallow, then run the tests again (tests/README.md)');
+  }
+  git(dir,'reset','-q','--soft',older.at(-1));commit(dir,'the kit under test');
   return dir;
 }
-const older=['1606e6d','5dc1280','51f1b22','857ee4b'];
 // This kit at an earlier commit.
 function version(id){
   const dir=place('v-'+id);
   if(fs.existsSync(dir))return dir;
-  if(run(now(),'git',['cat-file','-e',id+'^{commit}']).status!==0)
-    throw Error('Commit '+id+' is not in this clone of the kit. Run git fetch --unshallow, then run the tests again (tests/README.md)');
   clone(now(),dir);git(dir,'reset','-q','--hard',id);
   return dir;
 }
@@ -423,13 +426,15 @@ test('update: a stopped run is finished by the same command, and a repeat writes
   assert.equal(program.split('// after-write').length,2);
   const rename='renameSync(target + TEMPORARY, target);';
   assert.equal(program.split(rename).length,2);
+  const tmp=path.join(project(t,false),'tmp');fs.mkdirSync(tmp);
   for(let n=1;n<=total;n++)for(const inside of n===1||n===total?[false,true]:[false]){
     reset();
     // Stopped after the n-th write, or inside it: half a temporary file is left.
     write(stop,'install.mjs',inside
       ?program.replace(rename,'if((globalThis.writes=(globalThis.writes??0)+1)==='+n+'){writeFileSync(target + TEMPORARY, data.subarray(0, 3));process.exit(73);}'+rename)
       :program.replace('// after-write','if((globalThis.writes=(globalThis.writes??0)+1)==='+n+')process.exit(73);'));
-    assert.equal(update(r,stop).status,73);
+    assert.equal(run(r,process.execPath,[path.join(stop,'install.mjs'),'--update'],undefined,{TMPDIR:tmp,TEMP:tmp,TMP:tmp}).status,73);
+    assert.deepEqual(fs.readdirSync(tmp),[],'a stopped run leaves no temporary folder');
     const half=bytes(r);
     assert.equal(Object.keys(half).filter(p=>!p.endsWith('.tmp')&&half[p]!==at[p]).length,inside?n-1:n);
     assert.equal(half[recordFile]!==at[recordFile],!inside&&n===total,'the record comes last');
