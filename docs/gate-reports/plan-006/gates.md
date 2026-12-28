@@ -1,7 +1,7 @@
 # Plan 006 · Gate record
 
 [Plan](../../plans/006_update_command.md) · **Branch:** `plan/006_update_command`
-**Final code commit:** `03df197` (stage 2 ended at `4e7625f`). UPD-014 is open.
+**Final code commit:** `ed0f8a2` (stage 2 ended at `4e7625f`, UPD-013 at `03df197`). UPD-014 is open.
 
 The case counts are from one run of `node --test --test-reporter=tap tests/update.test.mjs` at `4e7625f` (Linux, Node 22): 27 passed, 0 failed. Each is the number the task's acceptance command counts.
 
@@ -25,12 +25,36 @@ The case counts are from one run of `node --test --test-reporter=tap tests/updat
 | Gate | Guard self-test | 663/663 |
 | Gate | `plan-lint` on this plan | 0 FAIL, 0 WARN |
 | Gate | `node tests/run.mjs` at the end of stage 1 (by its builder) | 136 passed, 0 skipped, 0 temporary folders left |
-| UPD-013 | `grep -cE '^\| B[0-9]+ .*(record\|update\|refuse\|older\|drift): ' docs/gate-reports/plan-006/breaks.md` | 48 |
+| UPD-013 | `grep -cE '^\| B[0-9]+ .*(record\|update\|refuse\|older\|drift): ' docs/gate-reports/plan-006/breaks.md` | 48 at `443c1a4`; 62 with the breaks of the pre-merge check |
 | Gate | `node tests/run.mjs` at `03df197` (Linux, Node 22) | 136 passed, 0 skipped, 0 temporary folders left |
 | Gate | Goldens `--check`; guard self-test; dashboard self-test with TMPDIR outside `/tmp`, at `03df197` | 19 match; 663/663; 155 passed, 0 failed |
 | Gate | `plan-lint` on the five plans of `ci.yml` | 0 FAIL, 0 WARN |
+| Gate | `node tests/run.mjs` at `ed0f8a2` (Linux, Node 22) | 136 passed, 0 skipped, 0 temporary folders left |
+| Gate | Goldens `--check`; guard self-test; `plan-lint` on the five plans of `ci.yml`, at `ed0f8a2` | 19 match; 663/663; 0 FAIL, 0 WARN |
+| Gate | `tests/update.test.mjs` at `443c1a4` and at `ed0f8a2`, side by side | 27 passed each, in 218 s and 225 s |
 
-Not run after UPD-013: Windows, macOS, Node 24 and any workflow run. Not run in stage 2: the whole `tests/run.mjs`, the dashboard self-test, Windows and any workflow run.
+Not run at `ed0f8a2`: Windows, macOS, Node 24, the dashboard self-test and any workflow run. Not run in stage 2: the whole `tests/run.mjs`, the dashboard self-test, Windows and any workflow run.
+
+## Workflow runs
+
+| Run | Commit | Result |
+|---|---|---|
+| 52375611262 | `443c1a4` | All four jobs passed: `quick`, `linux`, `windows`, `CI gate` |
+
+## Pre-merge check
+
+An agent that wrote none of the change checked `443c1a4` in its own clone. FAIL with 0 blockers, 0 majors and 4 minors.
+
+| # | Finding | Fixed at `ed0f8a2` |
+|---|---|---|
+| V1 | The setup guide looks for the kit's address in a folder that a worktree does not have, and does not name the setup log, where it stands | The guide names the setup log's Decisions first, then the folder in the main checkout |
+| V2 | "Add a part later" in the owner's guide uses the old setup folder, which may be too old for the commands | A fresh copy, `<kit>`, in both files; `components.test.mjs` holds the commands |
+| V3 | 14 behaviours of `update.mjs` that no case held | An assertion for each in nine existing cases; B49 to B62 in `breaks.md`. The 27 names stay |
+| V4 | A second check for a linked `.gitignore`, which the check of all planned files makes needless | Line removed. A project with a linked `.gitignore` still gets the same refusal, tried by hand |
+
+- What it ran: the whole `node tests/run.mjs` (136 passed, 0 skipped); 37 breaks of its own, of which 20 turned a case red; probes with CRLF, SHA-256, submodules and missing parts; updates of projects from older versions by the guide; random edits against random later kits.
+- The 17 breaks that no case noticed: 14 are V3 and one is V4. One is seen only where the kit is checked out with CRLF, as on Windows (the line endings of the record). One has no effect: a setup log that differs from the last commit is refused as uncommitted.
+- Verdict: FAIL at `443c1a4`, the four findings above. The re-check of the fixes is still owed.
 
 ## Findings of UPD-013
 
@@ -81,6 +105,12 @@ Rulings of the orchestrator after stage 1, and one addition. The plan's text was
 
 - **Finding 1 goes further than proposed.** A recorded path that the recorded commit does not have counts as a contradiction too. With a kept rules folder the check is not left out: it refuses when the digests are those of another version, and lets a changed map pass.
 - **The same mistake elsewhere (finding 5).** `drift-check.mjs` lists a kept rules folder with git, and `GIT_GLOB_PATHSPECS` or `GIT_ICASE_PATHSPECS` could make that fail ("git could not list"). It now leaves the four variables out as well. So `paths.json` has one new digest; no golden changed.
+
+### Fixes of the pre-merge check
+
+| § | Old wording | New wording |
+|---|---|---|
+| 4.9 | The address is the `origin` of the folder from the setup when that folder has a `.git` of its own, else ask the owner. | The address stands in the setup log's Decisions, or is the `origin` of the folder from the setup in the main checkout when that folder has a `.git` of its own; else ask the owner. |
 
 ## Repeated mistakes
 

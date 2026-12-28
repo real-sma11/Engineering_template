@@ -76,6 +76,28 @@ made again there, alone and in a clone of its own, and the named case failed.
 | U3 | the user's own git settings reach the temporary repositories | update: a kept rules folder stays byte for byte and merged text names it | the update runs with a user ignore file that holds `*.md` |
 | U4 | a file with an unsafe name in a kept folder is copied to the temporary repository | update: a kept rules folder stays byte for byte and merged text names it | not on Windows: a committed `docs/rules/a\b.txt` does not stop the update |
 
+## Breaks from the pre-merge check
+
+At `443c1a4` no case noticed these 14 (`gates.md`, "Pre-merge check", V3). Assertions were added to existing cases at `ed0f8a2`. Each
+break was made again there, alone and in a clone of its own, and the named case failed at the new assertion.
+
+| No. | Break | Case that fails now | What it asserts |
+|---|---|---|---|
+| B49 | the old text between the marks of a conflict counts as the project's | older: the parts of one line share one version, the older on a tie, and a guess is marked as one | no line is called "only in an earlier kit" |
+| B50 | a line of an older kit that is little more than a token matches any text | older: the parts of one line share one version, the older on a tie, and a guess is marked as one | the project's own list item is not called "only in an earlier kit" |
+| B51 | versions left out of the comparison are not named | refuse: versions: a kit older than the project names the nearest, and an old installer that refuses the map | the output names the version whose installer cannot run |
+| B52 | a kept folder whose map changed since is refused as a damaged record | update: a kept rules folder stays byte for byte and merged text names it | after the owner renames a document the recorded version still counts |
+| B53 | `--from` wins over the digests | older: a kit from a zip download and a squash-merged branch are found by their digests | the version is found by its digests, and `--from` "was not needed" |
+| B54 | a part that leaves the record is not named | older: the parts of one line share one version, the older on a tie, and a guess is marked as one | the output names `dashboard`, which the setup log no longer has |
+| B55 | a text committed with CRLF is written with LF | update: a merge that breaks a file, names a key twice or changes ci.yml on both sides, and text that cannot be merged, go to .new with the reason | a hook committed with CRLF, without any git setting, keeps it |
+| B56 | a token the project already had is listed under "to fill" | update: tokens to fill and .gitignore lines are listed and added | only the kit's new tokens stand there |
+| B57 | a byte order mark makes merged JSON invalid | update: a merge that breaks a file, names a key twice or changes ci.yml on both sides, and text that cannot be merged, go to .new with the reason | such a file is merged, not put beside |
+| B58 | a record that already has the kit's text is named as changed | update: rules documents and records are never changed, and are named, new ones too | only `docs/follow_ups.md` is named |
+| B59 | rules documents in a submodule refuse the update | refuse: links, a wrong folder and a project without a record | the dry run goes through |
+| B60 | a `.gitignore` line of a part the project lacks is added | update: tokens to fill and .gitignore lines are listed and added | the dashboard's new line stays out |
+| B61 | a `.gitignore` with mixed line endings is rewritten | update: tokens to fill and .gitignore lines are listed and added | its bytes stay, and the new line follows |
+| B62 | the temporary repository always has SHA-1 names | update: new, deleted, colliding and removed files, and a run that only writes the record | the project is a SHA-256 repository |
+
 ## Attack
 
 **Nothing lost.** 75 updates of real installations of the four older versions, with random edits in about 70% of the kit's
