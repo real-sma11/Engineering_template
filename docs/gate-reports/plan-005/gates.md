@@ -6,7 +6,7 @@ job. "Record check" is defined in §6 of the plan.
 
 | Task | Command | Result |
 |---|---|---|
-| WRD-001 | The five situations on the kit at `857ee4b` | See [trial](trial.md) |
+| WRD-001 | The five situations on the kit at `857ee4b` | Four pass; in situation 4 one clause cannot be told. See [trial](trial.md) |
 | WRD-002 | `check-text.mjs W1 W2` before the text | Exit 1, both named |
 | WRD-002 | Record check | 2 blocks; `CLAUDE.md` changed; 19 goldens match |
 | WRD-002 | The first and last line of every replaced passage put back beside the new text, one at a time | 30 of 30 caught; no false alarm on the clean copy |
@@ -22,7 +22,17 @@ job. "Record check" is defined in §6 of the plan.
 | WRD-009 | Record check; every id of the question index against the entries | 16 blocks; three installed files changed; every id has an entry (T-08 is retired and says so) |
 | WRD-010 | `check-text.mjs`; the search for old counts; `grep -c "Plan 005" docs/manual_smoke_check.md` | 12 blocks; prints nothing; `1`. The changed parts of `HUMAN_GUIDE.html` were written by hand from the `.md` |
 | WRD-011 | `plan-lint` on plans 001, 002 and 005 | 0 FAIL, 0 WARN |
+| WRD-012 | The five situations at `8307361`, situation 5 again at `3c82b01` | No effect shown in four; the fifth failed, was revised once, and passed. See [trial](trial.md) |
+| WRD-012 | `node tests/run.mjs`, split over five clones | At `8307361` and again at `3c82b01`: 109 passed, 0 skipped |
+
+## Workflow runs
+
+| Run | Commit | Result |
+|---|---|---|
+| 52324128923 | `8307361` | All four jobs passed: `quick`, `linux`, `windows`, `CI gate` |
 
 ## Deviations
+
+- **WRD-001, situation 4:** the first clause of its pass rule could not be graded from what the runs leave behind. Recorded as unproven, not as passed.
 
 - **WRD-002 to WRD-011 were applied by the main session,** not by a builder agent. The plan holds the exact text, so the work was copying it in and proving it. An agent that wrote none of it checks the whole change before the merge.
