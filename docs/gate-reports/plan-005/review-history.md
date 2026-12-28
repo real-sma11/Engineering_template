@@ -61,3 +61,4 @@ A fourth reviewer checked the six changes only. Verdict FAIL: 0 blockers, 1 majo
 
 The review ends here, as `design-review` allows: one full round, two fix-checks. The major was a wrong number in an acceptance, not a fault in the design, and its fix was measured. No second full round.
 
+Review finished at `08545f8`.
