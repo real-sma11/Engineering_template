@@ -39,7 +39,7 @@ These gaps come from reading, not from recorded failures. The wording has not be
 | Interview | 12 stages, REQUIRED before LATER; at most four questions at a time | `authority_interview/FILLING_PROTOCOL.md:135-165` |
 | Skills | 16, all installed with the Claude Code kit | `root/dot-claude/skills/` |
 
-**What pins the text.** `tests/fixtures/base-install/paths.json` records a digest of each installed file. `tests/goldens/default/` records the installer's output, so it changes when a file is added and does not change when text changes. Five assertions in `tests/components.test.mjs` (`:135,259,489,499,506`) and one in `tests/context.test.mjs` (`:24`) hold the number of files or skills. `components.json` rewrites exact text for projects that keep their own rules documents: new text may not name an architecture document or a build sequence outside the forms it knows (`tests/components.test.mjs:1021`).
+**What pins the text.** `tests/fixtures/base-install/paths.json` records a digest of each installed file. `tests/goldens/default/` records the installer's output, so it changes when a file is added and does not change when text changes, as long as no `{{PLACEHOLDER}}` is added or removed. Five assertions in `tests/components.test.mjs` (`:135,259,489,499,506`) and one in `tests/context.test.mjs` (`:24`) hold the number of files or skills. `components.json` rewrites exact text for projects that keep their own rules documents: new text may not name an architecture document or a build sequence outside the forms it knows (`tests/components.test.mjs:1021`).
 
 **Trial of the text.** All the wording in §4 was applied to a private copy of `5e61180` on Linux, the two records were regenerated and the six numbers updated. All 109 cases passed. The regenerated goldens differ only by the new skill's line and the file counts in four files. Windows was not tried.
 
@@ -132,7 +132,7 @@ Insert after the text ending `and which spec section governs it.`:
 
 **W50** · addition 2 · `root/dot-claude/skills/orchestrator/SKILL.md`
 
-Replaces the text starting `New work discovered mid-build is not silently added: if it is needed t`:
+Replaces the text starting `New work discovered mid-build is not silently added: if it is needed t` and ending `w feature or a new decision, it goes to the owner as a decision brief.`:
 
 ~~~~markdown
 New work discovered mid-build is not silently added: if it is needed to meet an existing task's acceptance, do it
@@ -243,7 +243,7 @@ Replaces the text starting `| User interface | unit (component) | end-to-end for
 
 **W14** · addition 4 · `root/dot-claude/skills/validation-and-qa/SKILL.md`
 
-Replaces the text starting `- **No loosened assertions.** Assert the exact expected outcome. If tw`:
+Replaces the text starting `- **No loosened assertions.** Assert the exact expected outcome. If tw` and ending `and write why.`:
 
 ~~~~markdown
 - **No loosened assertions.** Assert the exact expected outcome. If two outcomes are both correct, assert the set
@@ -334,7 +334,7 @@ Replaces the text starting `| fixer | {{MODEL_STRONG}} | build-stage, validation
 
 **W22** · addition 9 · `root/dot-claude/agents/mechanic.md`
 
-Replaces the text starting `3. A command runs once. Retry once only on a transient error (network,`:
+Replaces the text starting `3. A command runs once. Retry once only on a transient error (network,` and ending `put as data, unaltered; put long output in a scratch file and name it.`:
 
 ~~~~markdown
 3. A command runs once. Retry once only on a transient error (network, timeout, rate limit, server error). If the
@@ -411,7 +411,7 @@ Insert after the text ending `orts/plan-NNN/review-history.md: complete through 
 
 **W28** · addition 11 · `root/dot-claude/skills/milestone-gate/SKILL.md`
 
-Replaces the text starting `After the merge, one or two plain sentences: what users can now do (or`:
+Replaces the text starting `After the merge, one or two plain sentences: what users can now do (or` and ending `, a manual check, a setting), and anything that went wrong on the way.`:
 
 ~~~~markdown
 After the merge, one or two plain sentences: what changed for users (or what is fixed), anything they must do (a
@@ -597,7 +597,7 @@ Insert after the text ending `at a later batch, and do not sign off until it has
 
 **W55** · product brief · `authority_interview/FILLING_PROTOCOL.md`
 
-Replaces the text starting `docs/operations/things_to_do_at_launch.md). install.mjs then copie`:
+Replaces the text starting `docs/operations/things_to_do_at_launch.md). install.mjs then copie` and ending `written directly at those paths in the project from the start.`:
 
 ~~~~markdown
 `docs/operations/things_to_do_at_launch.md`). `install.mjs` then copies the filled files into the project. The three
@@ -607,7 +607,7 @@ setup records are the exception: `docs/gate-reports/authority-setup/interview_re
 
 **W36** · product brief · `AI_SETUP_GUIDE.md`
 
-Replaces the text starting `plans · 7 AI features · 8 Integrations and outside apps · 9 Stack and `:
+Replaces the text starting `plans · 7 AI features · 8 Integrations and outside apps · 9 Stack and ` and ending ` Skip what earlier answers rule out, recorded as skipped — <reason>.`:
 
 ~~~~markdown
    plans · 7 AI features · 8 Integrations and outside apps · 9 Stack and hosting · 10 Release and launch posture ·
@@ -626,7 +626,7 @@ interview-derived tokens.
 
 **W52** · product brief · `AI_SETUP_GUIDE.md`
 
-Replaces the text starting `2. **The interview record.** If the repository is public (gh repo vie`:
+Replaces the text starting `2. **The interview record.** If the repository is public (gh repo vie` and ending `rs) left out. On a private repository, tell the owner it is committed.`:
 
 ~~~~markdown
 2. **The interview record and the product brief.** If the repository is public (`gh repo view --json visibility`), ask
@@ -638,7 +638,7 @@ Replaces the text starting `2. **The interview record.** If the repository is pu
 
 **W53** · product brief · `AI_SETUP_GUIDE.md`
 
-Replaces the text starting `filled files. The two setup records are written at their final paths f`:
+Replaces the text starting `filled files. The two setup records are written at their final paths f` and ending `p_log.md and docs/gate-reports/authority-setup/interview_record.md.`:
 
 ~~~~markdown
 filled files. The three setup records are written at their final paths from the start: `setup_log.md`,
@@ -655,7 +655,7 @@ Insert after the text ending ` (authority_interview FILLING_PROTOCOL §0); appen
 
 **W57** · product brief · `root/docs/authority/system_constitution.md`
 
-Replaces the text starting `FILL: one paragraph on what the product is and for whom (P-02, P-03), `:
+Replaces the text starting `FILL: one paragraph on what the product is and for whom (P-02, P-03), ` and ending `what the product is not (P-05). Questions: P-02, P-03, P-05, C-01. -->`:
 
 ~~~~markdown
 <!-- FILL: one paragraph on what the product is, for whom (P-02, P-03) and the problem it solves (P-09), then the
@@ -750,8 +750,9 @@ only copy.
    note fills the plan: the problem in §1, what it does in §3, what it will not do in §5, how to check it in §7, the
    rulings in §9. "Origin" holds the owner's approving words and the date.
 3. Propose its place in the work order; once the owner rules it, add it to `docs/plan_sequence.md` in that worktree.
-   Commit and push the branch. Until that line is on `{{DEFAULT_BRANCH}}`, your memory's `project_state.md` names the
-   plan, its branch, its worktree path and its ruled place, or the next session will not see it.
+   Commit and push the branch. Until the plan is on the default branch, your memory's `project_state.md` names it, its
+   branch, its worktree path and its ruled place ("not placed yet" before the ruling), or the next session will not see
+   it.
 4. Stop there. Design review and the build follow the work order.
 
 ## Common mistakes
@@ -782,8 +783,8 @@ Replaces the text starting `decision-briefs (asking the owner), handoff (session
 Replaces the text starting `4. Read docs/plan_sequence.md (the ruled work order). Never reorder `:
 
 ~~~~markdown
-4. Read `docs/plan_sequence.md` (the ruled work order), and any plan `project_state.md` lists as placed but not yet on
-   `{{DEFAULT_BRANCH}}`. Never reorder it yourself.
+4. Read `docs/plan_sequence.md` (the ruled work order), and any plan `project_state.md` lists as not yet on the
+   default branch. Never reorder it yourself.
 ~~~~
 
 ### 4.9 Guides, indexes and counts
@@ -816,7 +817,7 @@ answers come back to you, and you decide.
 
 **W59** · product brief · `HUMAN_GUIDE.md`
 
-Replaces the text starting `The setup keeps a record of every interview question and your answer`:
+Replaces the text starting `The setup keeps a record of every interview question and your answer` and ending `t it with sensitive answers (budget, pricing, legal matters) left out.`:
 
 ~~~~markdown
 The setup keeps a record of every interview question and your answer (`interview_record.md`) and your product brief
@@ -935,7 +936,7 @@ The tasks are sequential. No `[P]`: WRD-002 to WRD-009 regenerate the same recor
 - [ ] **WRD-005** — Apply §4.4 to `debugging-playbook`, `fixer.md`, `mechanic.md` and the skills README. *Acceptance:* record check for W18 to W22; `grep -c "^## 3. Flakes" root/dot-claude/skills/debugging-playbook/SKILL.md` prints 1.
 - [ ] **WRD-006** — Apply §4.5 to `plan-authoring` and `decision-briefs`. *Acceptance:* record check for W23 to W26; `grep -c "The first task of a behaviour change writes the tests" root/dot-claude/skills/plan-authoring/SKILL.md` prints 1.
 - [ ] **WRD-007** — Apply §4.6 to `milestone-gate` and `gate_report.md`. *Acceptance:* record check for W27 to W29.
-- [ ] **WRD-008** — Add the `feature` skill with W41 to W43 and W61. First change the six recorded numbers in `tests/components.test.mjs` and `tests/context.test.mjs`, and show the four cases that hold them red. Then add the skill, regenerate the record and write the goldens again. Correct what `tests/README.md` and the header of `create-goldens.mjs` say about where the goldens come from: written at `51f1b22`, written again in this plan for one added skill. Fix the generator's note, which cuts the first letter of the first changed path. *Acceptance:* record check for W41 to W43, W61 and the new file; `git diff -U0 tests/goldens` shows only lines that hold `.claude/skills/feature/SKILL.md` or a file count, in four files; the four cases are green; with an uncommitted change under `root/`, every path in `uncommittedInstallChanges` starts with `root/` or is `install.mjs`; `grep -ci "plan 005" tests/README.md tests/goldens/create-goldens.mjs` prints at least 1 for each; the case "a role nobody has leaves no dead reference" passes.
+- [ ] **WRD-008** — Add the `feature` skill with W41 to W43 and W61. First change the six recorded numbers in `tests/components.test.mjs` and `tests/context.test.mjs`, and show the four cases that hold them red. Then add the skill, regenerate the record and write the goldens again. Correct what `tests/README.md` and the header of `create-goldens.mjs` say about where the goldens come from: written at `51f1b22`, written again in this plan for one added skill. Fix the generator's note, which cuts the first letter of the first changed path. *Acceptance:* record check for W41 to W43, W61 and the new file; `git diff -U0 tests/goldens` shows only lines that hold `.claude/skills/feature/SKILL.md` or a file count, in four files; the four cases are green; with an unstaged edit to a tracked file under `root/`, every path in `uncommittedInstallChanges` starts with `root/` or is `install.mjs`; `grep -ci "plan 005" tests/README.md tests/goldens/create-goldens.mjs` prints at least 1 for each; the case "a role nobody has leaves no dead reference" passes.
 - [ ] **WRD-009** — Add the product brief and the questionnaire (§4.7). *Acceptance:* record check for its blocks and the two new files, with exactly three installed files changed (`docs/gate-reports/README.md`, `docs/authority/system_constitution.md`, `docs/authority/build_sequence.md`); every question id in the index of `QUESTION_BANK.md` has an entry.
 - [ ] **WRD-010** — Update the guides, indexes and counts (§4.9), render the changed parts of `HUMAN_GUIDE.html` from the `.md`, and add the three checks of §8 to `docs/manual_smoke_check.md`. *Acceptance:* `check-text.mjs` for the blocks of §4.9; `grep -rniE "sixteen|16 (project )?skills" README.md infographic.html docs/manual_smoke_check.md` prints nothing; the HTML guide holds the text of W38, W39, W45 and W59; `grep -c "Plan 005" docs/manual_smoke_check.md` prints at least 1.
 - [ ] **WRD-011** — Add this plan to the `quick` job's plan-lint line in `.github/workflows/ci.yml`. Bring `docs/plan_sequence.md` and Plan 002's Status up to date: 002 merged as #4 on 2026-12-28. *Acceptance:* `grep -c 005_skill_wording .github/workflows/ci.yml docs/plan_sequence.md` prints at least 1 for each; `node root/scripts/eng/plan-lint.mjs --root .` with the three plan files prints 0 FAIL, 0 WARN.

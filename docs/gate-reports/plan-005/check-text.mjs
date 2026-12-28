@@ -10,7 +10,7 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8').replaceAll('\r\n','\n');
 const plan=read('docs/plans/005_skill_wording.md');
 const blocks=[...plan.matchAll(/^\*\*(W\d+|New file)\*\* · .*?`([^`]+)`$[^]*?^~~~~markdown\n([^]*?)\n~~~~$/gm)]
   .map(([all,id,file,text])=>({id:id==='New file'?file:id,file,text,whole:id==='New file',
-    old:all.match(/^Replaces the text starting `([^`]+)`:$/m)?.[1]}));
+    old:all.match(/^Replaces the text starting `([^`]+)`(?: and ending `([^`]+)`)?:$/m)?.slice(1).filter(Boolean)??[]}));
 const plain=s=>s.replaceAll('`','').replaceAll('<!-- ','');
 const wanted=process.argv.slice(2), known=new Set(blocks.map(b=>b.id));
 const unknown=wanted.filter(id=>!known.has(id));
@@ -19,7 +19,7 @@ let missing=0;
 for(const b of blocks.filter(b=>!wanted.length||wanted.includes(b.id))){
   const text=fs.existsSync(path.join(root,b.file))?read(b.file):'';
   const count=b.whole?Number(text.trimEnd()===b.text):text.split(b.text).length-1;
-  if(count===1&&b.old&&plain(text.replace(b.text,'')).includes(plain(b.old))){missing++;console.log(`${b.id}: the text it replaces is still in ${b.file}`)}
+  if(count===1&&b.old.some(o=>plain(text.replace(b.text,'')).includes(plain(o)))){missing++;console.log(`${b.id}: the text it replaces is still in ${b.file}`)}
   if(count!==1){missing++;console.log(`${b.id}: found ${count} times in ${b.file}`)}
 }
 console.log(missing?`${missing} missing`:`${wanted.length||blocks.length} blocks found`);

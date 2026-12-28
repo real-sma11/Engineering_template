@@ -47,3 +47,17 @@ A third reviewer checked every disposition against the text. Verdict FAIL: 0 blo
 | F6 | minor | Read literally, no feature request can be small | Fixed: wanting the feature is settled by asking for it |
 
 Because of the major, a second fix-check follows, on these six changes only.
+
+## Fix-check 2 (2026-12-28, on `6b028dd`)
+
+A fourth reviewer checked the six changes only. Verdict FAIL: 0 blockers, 1 major, 3 minors. F1 to F6 confirmed resolved, with these leftovers. The reviewer also ran all 109 cases on the applied text: all pass.
+
+| Id | Severity | Finding | Disposition |
+|---|---|---|---|
+| G1 | major | WRD-008's acceptance cannot pass: the new text adds two placeholders, so six goldens change, not four | Fixed: both passages say "the default branch"; four files change again, checked by writing them on a copy |
+| G2 | minor | `check-text.mjs` looks only for the first line of a replaced passage | Fixed: first and last words; 30 of 30 lines put back are caught, no false alarm |
+| G3 | minor | A plan that is not yet ruled a place is still missed by the next session | Fixed: "not placed yet" in the skill and in `orchestrator` §1 |
+| G4 | minor | WRD-008's check of the generator passes on a staged change with the fault still there | Fixed: an unstaged edit to a tracked file |
+
+The review ends here, as `design-review` allows: one full round, two fix-checks. The major was a wrong number in an acceptance, not a fault in the design, and its fix was measured. No second full round.
+
