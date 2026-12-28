@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// guard-bash.mjs — Claude Code PreToolUse hook for the Bash and PowerShell tools. A BACKSTOP, not a guarantee: it reads
-// the command text before it runs and stops the destructive git / gh / delete commands below. It cannot see what a
-// program started from a file it does not read, an alias or function from an earlier command, or a git hook does,
-// and it never replaces the rules in CLAUDE.md. This header is the full description of what it blocks and what it
-// does not.
+// guard-bash.mjs — Claude Code PreToolUse hook. A BACKSTOP, not a guarantee: it reads the text of a Bash or PowerShell
+// command before it runs and stops the destructive git / gh / delete commands below; and it lets no tool change the
+// guard's own files without the owner's yes. It cannot see what a program started from a file it does not read, an
+// alias or function from an earlier command, or a git hook does, and it never replaces the rules in CLAUDE.md. This
+// header is the full description of what it blocks and what it does not.
 //
 // Words are read the way the shell and git read them: Bash brace expansion is applied (`git push origin {main,x}`
 // pushes main) and so is $'…' quoting (`git $'stash'` is git stash; a NUL ends it), PowerShell ${name} is one variable,
@@ -175,7 +175,8 @@
 // help.autocorrect, core.hooksPath, …), environment variables set by an earlier command, gh commands other than those
 // in item 8, deletes of any folder that is not a worktree, does not hold one and is not a worktree's .git or
 // node_modules (rm -rf src inside a worktree passes), a non-recursive delete not fed by a lister, deletes by other
-// programs (robocopy /mir, a file manager), and every tool other than Bash and PowerShell. Paths: a Git Bash mount such
+// programs (robocopy /mir, a file manager), and what tools other than the shells do, except for the protected files
+// below. Paths: a Git Bash mount such
 // as /tmp/... is resolved with cygpath, and ~ / $HOME / $env:USERPROFILE as the home folder; a path the guard cannot
 // resolve (any other variable, a mount when cygpath is missing) makes the commands in items 6, 7 and 9
 // FAIL CLOSED (blocked); use `git -C <literal Windows or /<drive>/ path> ...` and literal delete targets instead.
@@ -183,6 +184,30 @@
 // that is not fed to a shell, a comment, echo / Write-Host output) is never blocked, with one exception: a string
 // literal in node / python / … code that starts with git, gh, rm or rimraf counts as a command even when the code only
 // prints it (python -c "print('git stash')" is blocked).
+//
+// THE GUARD'S OWN FILES, for every tool the settings send here (the shells, Edit, Write, NotebookEdit, MCP tools, and
+// commands a skill injects), in every copy of the project: .claude itself, .claude/hooks/, .claude/settings.json and
+// settings.local.json, also in the home folder; .codex/ at the top of a checkout, and .codex, config.toml and
+// hooks.json of the home folder.
+// A call that names one as its target is ASKED about in the default and accept-edits modes, and REFUSED (exit code 2)
+// where no question can be shown: in every other mode, for an injected command, and when a skill, agent or command file
+// holds a PermissionRequest hook, which would answer for the owner. A command names a target with a redirect, or with
+// any word unless it is one of the readers listed at READERS (cat, grep, git diff, node <script>, cp out of the folder,
+// …). Links, ~, letter case, cd, variables and loops set in the command, names passed on by a pipe, and a copied
+// folder that lands on a protected one are followed. An MCP tool that only reads is asked about too.
+// What stays open, because this stops an honest agent from changing these files unseen and is no sandbox:
+//   - programs: a script that writes the file (node fix.mjs, npm run, git apply, a merge, a pull, a branch switch, a
+//     program given to rg --pre or git grep -O), install.mjs --update included. It shows in git diff.
+//   - the folder above: rm -rf, cp -r x/. . , tar, unzip or rsync of a whole tree, a formatter run over it.
+//   - hidden names: a path put together at run time, a wildcard inside the folder's name, a cd to a computed folder, a
+//     third cd after a step that failed, a rare option that writes (less -o), an MCP tool that runs shell commands or
+//     takes a patch as text.
+//   - another client: claude --bare, --safe-mode or --settings; user settings in a folder that CLAUDE_CONFIG_DIR or
+//     CODEX_HOME names.
+//   - an answer for the owner: a PermissionRequest hook in the owner's own settings, a plugin, a folder added with
+//     --add-dir, a skill folder below another folder, or a file removed after it was loaded.
+//   - no hooks, no guard: a cloud thread of a claude.ai project, a session started in another folder, hooks switched
+//     off, settings that are not valid JSON, a built-in tool the settings do not name.
 //
 // How the command is read: it is split the way the shell splits it (Bash or PowerShell rules, chosen by the hook's
 // tool_name) on newline ; && || | & and parentheses. `cd` / `pushd` / Set-Location / Push-Location, git checkout /
@@ -197,16 +222,18 @@
 // branch and the worktree list come from the project root = CLAUDE_PROJECT_DIR, else the stdin "cwd", else
 // process.cwd(). Default branch: env var ENG_DEFAULT_BRANCH, else the project root's origin/HEAD, else "main".
 //
-// Usage: registered in .claude/settings.json (PreToolUse, matcher "Bash|PowerShell") in exec form:
+// Usage: registered in .claude/settings.json (PreToolUse and PreSkillShellCommand) in exec form:
 //          { "type": "command", "command": "node", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-bash.mjs"] }
 //        node .claude/hooks/guard-bash.mjs --self-test    runs the built-in cases (no git needed, under a second)
 // Exit codes: 0 = allowed, 2 = blocked (hook protocol), 1 = self-test failed. Also 2: a call that cannot be read (no
 //             JSON object, no tool name, a command or folder that is not a text or holds a NUL), commands nested deeper
 //             than five levels, and an error of the guard itself. Such a refusal concerns one call; it is no lock.
-// The decision is the exported pure function decide(command, ctx, { mode }); it does no I/O except through ctx.
+//             A question to the owner is exit code 0 and one JSON object on stdout.
+// The decision is the exported pure function decide(command, ctx, { mode }); it does no I/O except through ctx. The
+// protected files a call may change are the answer of ownFiles(tool, input, ctx).
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -3080,6 +3107,7 @@ export const realCtx = (cwd, projectRoot, { strict = false } = {}) => {
   const ctx = {
     defaultBranch: envBranch() || (git(projectRoot, ['symbolic-ref', '--short', '-q', 'refs/remotes/origin/HEAD']) || '').replace(/^origin\//, '') || 'main',
     cwd,
+    projectRoot,
     home: os.homedir(),
     caseInsensitive: process.platform === 'win32' || process.platform === 'darwin',
     resolve: (base, target) => {
@@ -3184,6 +3212,373 @@ export const realCtx = (cwd, projectRoot, { strict = false } = {}) => {
     },
   };
   return ctx;
+};
+
+// ---- the guard's own files and the authority docs ---------------------------------------------------------------
+
+const MAX_TEXT = 4096; // characters of one path, and of one value of a variable
+const MAX_LOOKUPS = 2000; // different paths looked up on disk per call; after that the text alone decides
+const MAX_VALUES = 16; // values one variable holds
+const SHELL_TOOLS = new Map([['Bash', 'bash'], ['PowerShell', 'powershell']]);
+const FILE_TOOLS = /^(Edit|Write|NotebookEdit)$/;
+const filePath = (input) => input?.file_path ?? input?.notebook_path;
+const slashed = (p) => p.replace(/\\/g, '/');
+const wordSet = (s) => new Set(s.split(' '));
+
+// Commands that only read. Any other command that names a protected path counts: a list of writers is never complete.
+const READERS = wordSet('cat head tail less more stat file wc grep egrep fgrep rg diff cmp comm sha256sum shasum md5sum cksum test [ [[ jq gh sort cut nl tac paste xxd od du column awk sed true get-content gc type get-filehash select-string sls test-path write-host select-object where-object sort-object measure-object format-table format-list convertfrom-json');
+// Readers that print names, which a pipe, $( ) or a variable may hand on
+const LISTERS = wordSet('ls dir find tree echo printf realpath readlink basename dirname get-childitem gci get-item gi resolve-path write-output');
+const GIT_READERS = wordSet('add commit push diff log show status blame grep ls-files ls-tree check-ignore check-attr cat-file rev-parse rev-list hash-object');
+const TEXT_WRITERS = wordSet('sed set-content sc add-content ac out-file new-item ni tee'); // their other words are text, not paths
+const COPIERS = /^(cp|copy|copy-item|mv|move|move-item|rsync|install|ln)$/;
+const NAME_TAKERS = /^(xargs|parallel|bash|sh|zsh|node|python3?|perl|remove-item|rm|ri|del|erase|rd|rmdir|move-item|mi|mv|rename-item|rni|ren|clear-content|clc|set-content|sc|iex|invoke-expression)$/;
+const VALUED_EXCLUSION = /^--(exclude|exclude-from|exclude-dir|ignore|ignore-pattern|ignore-path|ignore-file|i?glob)$|^-g$|^-exclude$/i;
+// The w command of a sed script and the file it writes: at the start, or after a line, an address or the flags of s
+const SED_WRITE = /(?:^|[;{\n]|[/#|,@!$\d][gpimIMe\d]{0,8})\s*[wW]\s*([^\s;}]+)/g;
+const headOf = (w) => path.win32.basename(w ?? '').toLowerCase().replace(/\.exe$/, '');
+
+// A path as the owner reads it: no control or direction characters, at most 120 of the others.
+const shown = (p) => p.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').slice(0, 120);
+const lawFolders = () => []; // GRD-005
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const attempt = (look, otherwise) => {
+  try {
+    return look();
+  } catch {
+    return otherwise;
+  }
+};
+const realOf = (p) => attempt(() => realpathSync.native(p), null);
+
+// The protected paths of one call: at() judges one path, inText() finds paths in a longer text. A hit is
+// { group: 'guard' | 'law', path: <as shown to the owner>, at: <where it is> }.
+const protectedPaths = (ctx) => {
+  const folders = lawFolders();
+  const home = slashed(ctx.home);
+  const FOLDER = new RegExp(['\\.(?:claude|codex)(?![\\w-])', ...folders.map((f) => `${escapeRe(f).replace(/\//g, '[\\\\/]+')}(?![\\w-])`)].join('|'), 'ig');
+  const LAW = folders.map((f) => new RegExp(`(^|/)${escapeRe(f)}(?=/|$)`, 'ig'));
+  const NAMED = new RegExp(['\\.claude', '\\.codex', ...folders.map(escapeRe)].join('|'), 'i');
+  // A path on another host is never looked up, unless the project itself lies there.
+  const near = [ctx.cwd, ctx.projectRoot].filter((d) => /^[\\/]{2}/.test(d ?? '')).map((d) => slashed(d).toLowerCase());
+  const remote = (p) => /^[\\/]{2}/.test(p) && !near.some((d) => slashed(p).toLowerCase().startsWith(d));
+  const known = new Map();
+  let lookups = 0;
+  const once = (key, otherwise, look) => (known.has(key) ? known : known.set(key, lookups++ < MAX_LOOKUPS ? look() : otherwise)).get(key);
+  const exists = (p) => !remote(p) && once(`e${p}`, true, () => existsSync(p));
+  const real = (p) => (remote(p) ? p : once(`r${p}`, p, () => realOf(p) ?? (path.dirname(p) === p ? p : path.join(real(path.dirname(p)), path.basename(p)))));
+  // The group of a path. sure: its start is not known, so the .git beside the folder is taken for granted.
+  const groupOf = (p, sure) => {
+    const u = slashed(p).replace(/\/+$/, '');
+    if (/(^|\/)\.claude(\/hooks(\/.*)?|\/settings(\.local)?\.json)?$/i.test(u)) return 'guard';
+    const c = /^(.*\/|)\.codex(\/.*)?$/i.exec(u);
+    if (c && (sure || exists(`${c[1]}.git`))) return 'guard';
+    if (c && /^(\/(config\.toml|hooks\.json))?$/i.test(c[2] ?? '') && [home, slashed(real(ctx.home))].some((h) => `${h}/`.toLowerCase() === c[1].toLowerCase())) return 'guard';
+    for (const re of LAW) for (const m of u.matchAll(re)) if (sure || exists(`${u.slice(0, m.index)}/.git`)) return 'law';
+    return null;
+  };
+  const hit = (group, p) => {
+    const u = slashed(p);
+    const m = group === 'guard' ? /\.(claude|codex)(\/(?!.*\.(claude|codex)(\/|$)).*)?$/i.exec(u) : LAW.map((re) => [...u.matchAll(re)].at(-1)).find(Boolean);
+    return [{ group, path: shown(m ? u.slice(m.index).replace(/^\//, '') : u), at: p }];
+  };
+  const tilde = (t) => t.replace(/^~(?=\/|$)/, () => home);
+
+  // One path, read from each folder it may be meant from. literal: it surely names a file, so a bare name counts too:
+  // 'target' of a redirect, or 'file' of a file tool, where $ and * are plain characters.
+  const at = (raw, dirs, literal) => {
+    let t = slashed(raw).replace(/^["']|["']$/g, '').replace(/::\$\w+$/, '').replace(/^\/\/[?.]\/(?=[a-z]:)/i, '').replace(/([^/:])\/{2,}/g, '$1/');
+    const wild = literal ? -1 : t.search(/[*?[]/);
+    if (wild >= 0) t = t.slice(0, t.lastIndexOf('/', wild) + 1) || '.';
+    if (!t || t.startsWith('-') || /^[a-z][\w+.-]+:\/\//i.test(t)) return [];
+    const named = NAMED.test(t);
+    if (/[$%`]/.test(t) && literal !== 'file') {
+      const g = named ? groupOf(t, true) : null; // made when it runs: what is written of it decides
+      return g && !(g === 'law' && /engineering_template\/root\//i.test(t)) ? hit(g, t) : [];
+    }
+    if (process.platform === 'win32' && !named && (remote(t) || /^\/(?!\/|[a-z](\/|$))/i.test(t))) return []; // /api/users: no cygpath for such a word
+    t = tilde(t);
+    if (remote(t) && process.platform === 'win32') dirs = groupOf(t) ? dirs : []; // the text decides
+    const bare = !literal && !/\/|^\.\.?$|\.\w+$/.test(t);
+    for (const d of isAbs(t) ? dirs.slice(0, 1) : dirs) {
+      const p = remote(t) && process.platform === 'win32' ? t : ctx.resolve(d, t);
+      if (bare && once(`g${d}`, null, () => groupOf(d) ?? groupOf(real(d))) && p !== null && !exists(p)) continue; // npm test inside docs/authority
+      const g = p === null ? groupOf(t, true) : groupOf(p);
+      if (g) return hit(g, p ?? t);
+      const r = p === null ? p : real(p);
+      if (r !== p && groupOf(r)) return hit(groupOf(r), r);
+    }
+    return [];
+  };
+
+  // From each folder name walk to both ends of its run of path characters, so the cost grows with the text only.
+  const inText = (text, dirs) => {
+    const [STOP, out, seen] = [/[\s'"`=,;:()<>|&]/, [], new Set()];
+    let end = 0;
+    for (const m of text.matchAll(FOLDER)) {
+      if (m.index < end) continue;
+      let [a, b] = [m.index, m.index + m[0].length];
+      while (a > 0 && m.index - a < MAX_TEXT && !STOP.test(text[a - 1])) a--;
+      while (b < text.length && b - m.index < MAX_TEXT && !STOP.test(text[b])) b++;
+      end = b;
+      const before = text.slice(Math.max(0, a - 5), a);
+      if (text.startsWith('//', a) && before.endsWith(':') && before !== 'file:') continue; // a web address
+      if (/^[\\/]/.test(text[a]) && /(^|\W)[A-Za-z]:$/.test(before)) a -= 2; // C:\…
+      const run = text.slice(a, b).replace(/[.!?]$/, '').replace(/^-+[A-Za-z](?=.)/, ''); // -odocs/authority/x
+      if (!seen.has(run)) out.push(...at(run, dirs));
+      if (seen.add(run).size > MAX_LOOKUPS || out.length > 50) break;
+    }
+    return out;
+  };
+  // A word of a command. whole: only the word itself can be a path.
+  const word = (t, dirs, whole = false) => {
+    const one = t.length <= MAX_TEXT && !/[\n\0]/.test(t) ? at(t.replace(/^--?[\w-]+[:=]|^\w+=/, ''), dirs) : [];
+    return one.length || whole ? one : inText(t, dirs);
+  };
+  return { at, inText, word, exists, tilde };
+};
+
+const operands = (args) => args.filter((x) => !x.startsWith('-'));
+// Code on the command line: python -c, node -e, bash -c, also in a cluster of short options
+const isInline = (h, x) => (/^py/.test(h) ? /^-[bBdEhiIOqsSuvVx]*c/ : h === 'node' ? /^-(e|p|pe)$|^--(eval|print)/ : /^-[a-zA-Z]*c[a-zA-Z]*$/).test(x);
+// Sources and target of a copy, in Bash and in PowerShell
+const copyWords = (args) => {
+  let [src, dest] = [[], null];
+  for (let i = 0; i < args.length; i++) {
+    if (/^(-t|--target-directory|-destination)$/i.test(args[i])) dest = args[++i] ?? '';
+    else if (/^-(literal)?path$/i.test(args[i])) src.push(args[++i] ?? '');
+    else if (args[i].startsWith('--target-directory=')) dest = args[i].slice(19);
+    else if (!args[i].startsWith('-')) src.push(args[i]);
+  }
+  return { dest: dest ?? (src.length > 1 ? src.pop() : '.'), src };
+};
+// The command that xargs runs
+const xargsCommand = (args) => args.slice(args.findIndex((x, i) => !/^-|^(\{\}|\d+|%)$/.test(x) && !/^-[dEa]$/.test(args[i - 1] ?? '')) >>> 0);
+const gitVerb = (args) => args.find((x, i) => !x.startsWith('-') && !GIT_GLOBAL_VALUED.has(args[i - 1]));
+const onlyReads = (h, args, targets) => {
+  if (h === 'git') return GIT_READERS.has(gitVerb(args)) && !args.some((x) => x.startsWith('--ou'));
+  if (h === 'gh') return !operands(args).slice(0, 3).some((x) => /^(download|clone)$/.test(x));
+  if (/^(node|python3?|py|bash|sh)$/.test(h)) return operands(args).length > 0 && !args.some((x) => isInline(h, x)) && !(args[0] === '-m' && args[1] === 'json.tool' && operands(args).length > 2);
+  if (/^(cp|copy|copy-item|rsync)$/.test(h)) return args.every((x) => /^(?!-)|^-([rRapfvzhn]+|recurse|force|path|literalpath|destination|t)$|^--target-directory/i.test(x)) && !targets(copyWords(args).dest);
+  const run = h === 'xargs' || h === 'parallel' ? xargsCommand(args) : h === 'find' ? args.slice(args.findIndex((x) => /^-(exec|execdir|ok|okdir)$/.test(x)) + 1 || args.length) : null;
+  if (run) return !(h === 'find' && args.some((x) => /^-(delete|fprint|fls)/.test(x))) && (!run.length || onlyReads(headOf(run[0]), run.slice(1), targets));
+  if (h === 'sed') return !args.some((x) => /^(-[a-z]*i|--i)/i.test(x));
+  if (h === 'awk') return !args.some((x, i) => !x.startsWith('-F') && args[i - 1] !== '-F' && /inplace|>|system\s*\(|\|/.test(x));
+  if (h === 'sort') return !args.some((x) => /^(-[a-z]*o|--o)/.test(x));
+  return READERS.has(h) || LISTERS.has(h);
+};
+const printsNames = (h, args) =>
+  LISTERS.has(h) || (/^([ef]?grep|rg)$/.test(h) && args.some((x) => /^-[a-z]*[lL]|^--files/.test(x))) || (h === 'git' && args.some((x) => /^(ls-files|ls-tree|--name-only|--name-status|--porcelain)/.test(x)));
+// What an exclusion names is left out: --exclude=x, --glob x, find -not -path x, find -path x -prune, git's :!x
+const included = (args) =>
+  args.filter((x, i) => !/^--(exclude|ignore|i?glob)[\w-]*=|^:(!|\(exclude\))/.test(x) && !VALUED_EXCLUSION.test(args[i - 1] ?? '') &&
+    !(/^-(i?path|i?name|wholename)$/.test(args[i - 1] ?? '') && (/^(-not|!)$/.test(args[i - 2] ?? '') || args[i + 1] === '-prune')));
+// A command without the words that stand before it: if, do, sudo, env, timeout 60, …
+const unwrapped = (w) => {
+  for (let i = 0; ; ) {
+    if (/^(if|then|else|elif|do|while|until|!|time|sudo|nohup|command|exec|env|\{)$/.test(w[i] ?? '')) i++;
+    else if (/^(export|local|declare|typeset|readonly)$/.test(w[i] ?? '')) for (i++; w[i]?.startsWith('-'); i++);
+    else if (w[i] === 'timeout') i = w.findIndex((x, k) => k > i && /^\d/.test(x)) + 1 || w.length;
+    else return w.slice(i);
+  }
+};
+
+// Adds what a command changes to hits; answers with the protected names it prints.
+const judgeShell = (command, first, P, ctx, cwd, hits) => {
+  const add = (list) => list.forEach((x) => hits.set(x.group + x.path, x));
+  const judge = (text, mode, from, vars, depth) => {
+    const ps = mode === 'powershell';
+    const key = (name) => (ps ? name.toLowerCase() : name);
+    const REF = ps ? /\$(?:\{(\w+)\}|(\w+))(?:\.(?:FullName|PSPath|ProviderPath|Path|Name)\b)?/gi : /\$(?:\{(\w+)(?:\[[@*\d]+\])?\}|(\w+))/g;
+    const expand = (x) => {
+      let all = [x];
+      for (const m of x.matchAll(REF)) {
+        const values = vars.get(key(m[1] ?? m[2]));
+        if (values) all = all.flatMap((y) => values.map((v) => (y.length + v.length > MAX_TEXT ? y : y.replace(m[0], () => v)))).slice(0, MAX_VALUES);
+      }
+      return all;
+    };
+    let dirs = [...from];
+    const start = dirs.at(-1);
+    // protected names first, so that a long list cannot push one out
+    const set = (name, values) => vars.set(key(name), values.length <= MAX_VALUES ? values : [...values.filter((v) => P.word(v, dirs).length), ...values].slice(0, MAX_VALUES));
+    const inner = (x, m = mode) => {
+      if (depth < 5) return judge(x, m, dirs, vars, depth + 1);
+      add(P.inText(x, dirs)); // decide refuses what is nested deeper
+      return [];
+    };
+    const items = tokenize(ps ? text.replace(/\$\((\$\w+(?:\.\w+)*)\)/g, '$1') : text, mode); // "$($f.FullName)" is $f.FullName
+    // done < <(ls x): the names a loop reads stand behind it
+    const late = ps ? [] : items.flatMap((it) => (it.t === 'seg' && it.words[0] === 'done' ? it.inner.flatMap((x) => inner(x)) : []));
+    // outer: the folders before each open ( . array: the words of F=( … ). fed: the names the pipe hands to this
+    // command. last: the names this command prints.
+    const outer = [];
+    let [array, fed, last] = [null, [], []];
+    for (const it of items) {
+      if (array) {
+        if (it.t === 'op') {
+          if (it.v === ')') set(array.name, array.values);
+          if (it.v === ')' || (it.v !== '(' && !array.open)) array = null;
+          else if (it.v === '(') array.open = true;
+        } else if (array.open) array.values.push(...it.words.filter((x) => !/^\$\(/.test(x)).flatMap(expand), ...it.inner.flatMap((x) => inner(x)).map((x) => x.at));
+        else array = null;
+        if (array || it.t === 'op') continue;
+      }
+      if (it.t === 'op') {
+        if (!ps && it.v === '(') outer.push(dirs);
+        else if (!ps && it.v === ')') dirs = outer.pop() ?? dirs;
+        fed = it.v === '|' ? last : /[(){}]/.test(it.v) ? fed : [];
+        if (it.v !== '|' && it.v !== ')') last = [];
+        continue;
+      }
+      const printed = it.inner.flatMap((x) => inner(x));
+      const names = printed.map((x) => x.at);
+      // $( ) was judged by itself; a method call keeps its arguments: [IO.File]::WriteAllText('x')
+      let k = 0;
+      const plain = it.inner.length > MAX_LOOKUPS ? it.words : it.words.map((x) => {
+        for (; k < it.inner.length; k++) {
+          const i = Math.max(x.indexOf(`$(${it.inner[k]})`), x.indexOf(`\`${it.inner[k]}\``));
+          if (i < 0) break;
+          if (!/(::|\.)\w+$/.test(x.slice(0, i))) x = `${x.slice(0, i)}$()${x.slice(i + it.inner[k].length + (x[i] === '$' ? 3 : 2))}`;
+        }
+        return x;
+      });
+      // redirects first: what is left is the command
+      let w = [];
+      const stdin = [...it.heredocs];
+      for (let i = 0; i < plain.length; i++) {
+        const out = /^(?:\d*|&|\*)(?:>{1,2}|<>)([|&]?)([\s\S]*)$/.exec(plain[i]);
+        if (out && !out[2].startsWith('(')) {
+          const to = out[2] || plain[++i] || '';
+          if (!(out[1] === '&' && /^(\d+|-)$/.test(to))) for (const x of expand(to)) add(x.length <= MAX_TEXT ? P.at(x, dirs, 'target') : []);
+        } else if (plain[i] === '<<<') stdin.push(...expand(plain[++i] ?? ''));
+        else if (/^\d*</.test(plain[i])) i += /^\d*<$/.test(plain[i]) ? 1 : 0;
+        else w.push(plain[i]);
+      }
+      w = unwrapped(w);
+      let m = ps ? null : /^(\w+)(\+?)=$/.exec(w.at(-1) ?? '');
+      if (m) array = { name: m[1], values: m[2] ? [...(vars.get(m[1]) ?? [])] : [], open: false };
+      if (ps && /^\$\w+$/.test(w[0] ?? '') && w[1] === 'in') w = ['for', w[0].slice(1), ...w.slice(1)];
+      // A loop, read or an assignment gives names to a variable; the command that uses it is judged.
+      if (w[0] === 'for' || /^(read|mapfile|readarray)$/.test(w[0] ?? '')) {
+        if (w[0] === 'for') set(w[1] ?? '', [...w.slice(3).flatMap(expand), ...names]);
+        else for (const x of operands(w.slice(1))) set(x, [...fed, ...printed, ...late].map((y) => y.at));
+        continue;
+      }
+      if (ps && /^\$\w+$/.test(w[0] ?? '') && w[1] === '=') {
+        // what Get-Content gives is text, not names
+        set(w[0].slice(1), READERS.has(headOf(w[2])) ? [] : [...names, ...w.slice(2).flatMap(expand).filter((x) => P.word(x, dirs).length)]);
+        if ((w = w.slice(2)).length < 2) continue;
+      }
+      let n = 0;
+      for (; (m = /^\$?(\w+)=([\s\S]*)$/.exec(w[n] ?? '')); n++) set(m[1], names.length ? names : expand(m[2]));
+      if (!(w = w.slice(n)).length) continue;
+      if (ps && /^(foreach-object|%|where-object|\?)$/i.test(w[0])) set('_', fed.map((x) => x.at));
+      if (ps && (m = /^(?:\$(\w+))?(?:\.\w+)+\$\(/.exec(w[0]))) add(m[1] ? (vars.get(key(m[1])) ?? []).flatMap((x) => P.word(x, dirs)) : last); // $f.Delete()
+      if (ps && /^(\.\w+)+$/.test(w[0])) continue; // (Get-Item x).FullName: the names go on
+      last = [];
+      const [h, args] = [headOf(w[0]), w.slice(1).flatMap(expand)];
+      if (/^(cd|chdir|pushd|set-location|push-location|sl)$/.test(h)) {
+        const to = operands(args).at(-1);
+        const go = (d) => ctx.resolve(d, P.tilde(slashed(to)));
+        if (to && !/[$`]/.test(to)) dirs = [...new Set([go(dirs[0]), go(start), dirs[0], start])].filter(Boolean);
+        continue;
+      }
+      const sh = /^(bash|sh|zsh|dash|ksh)$/.test(h);
+      // eval, bash -c and pwsh -Command: where their text begins
+      const code = h === 'eval' ? 0 : sh ? args.findIndex((x) => isInline(h, x)) + 1 : /^(pwsh|powershell)$/.test(h) ? args.findIndex((x) => /^[-/]c[a-z]*$/i.test(x)) + 1 : -1;
+      if (code > 0 || h === 'eval') {
+        last = inner(args.slice(code).join(' '), h === 'eval' ? mode : sh ? 'bash' : 'powershell');
+        continue;
+      }
+      if (sh && !operands(args).length && stdin.length) {
+        stdin.forEach((x) => inner(x, 'bash'));
+        continue;
+      }
+      // git -C docs rm authority/x
+      const here = h === 'git' && args.includes('-C') ? [ctx.resolve(dirs[0], P.tilde(slashed(args[args.indexOf('-C') + 1] ?? ''))) ?? dirs[0], ...dirs] : dirs;
+      const whole = TEXT_WRITERS.has(h);
+      const reads = onlyReads(h, args, (x) => P.word(x, dirs).length > 0);
+      const named = [...(/[[(]/.test(w[0]) ? [w[0]] : []), ...included(args)].flatMap((x) => P.word(x, here, whole));
+      if (h === 'sed') add(args.flatMap((x) => [...x.matchAll(SED_WRITE)].flatMap((y) => P.at(y[1], dirs, 'target'))));
+      if (printsNames(h, args) && !operands(args).length) named.push(...P.at('.', dirs));
+      if (!reads) {
+        add([...named, ...(whole && !/^(sed|tee)$/.test(h) ? [] : printed)]);
+        if (!whole) add(stdin.flatMap((x) => P.inText(x, dirs)));
+        if (NAME_TAKERS.test(h)) add(fed);
+      }
+      // cp -r ../kit/.claude . writes ./.claude
+      if (COPIERS.test(h)) {
+        const { dest, src } = copyWords(args);
+        for (const b of src.map((s) => path.posix.basename(slashed(s)))) if (b && !/^\.\.?$|[*$]/.test(b)) add(P.at(`${dest.replace(/[\\/]*$/, '/')}${b}`, dirs, 'target').filter((x) => P.exists(x.at)));
+      }
+      last = printsNames(h, args) ? named : h === 'cat' && stdin.length ? stdin.flatMap((x) => P.inText(x, dirs)) : ps && w.length === 1 && !fed.length ? expand(w[0]).flatMap((x) => P.word(x, dirs)) : fed;
+    }
+    return last;
+  };
+  const top = slashed(ctx.projectRoot ?? cwd);
+  judge(command, first, [cwd], new Map([['HOME', slashed(ctx.home)], ['PWD', slashed(cwd)], ['CLAUDE_PROJECT_DIR', top]].flatMap(([k, v]) => [[k, [v]], [k.toLowerCase(), [v]]])), 0);
+};
+
+// The guard's own files and the authority docs that a call may change: [{ group, path }], empty when there are none.
+// ctx is realCtx(cwd, project). It asks the disk for links and for the .git beside a folder, never git.
+export const ownFiles = (tool, input, ctx) => {
+  const [P, cwd, hits] = [protectedPaths(ctx), ctx.resolve(ctx.cwd, '.') ?? ctx.cwd, new Map()];
+  if (SHELL_TOOLS.has(tool)) judgeShell(input.command, SHELL_TOOLS.get(tool), P, ctx, cwd, hits);
+  else {
+    const top = ctx.projectRoot ?? cwd;
+    const texts = (v) => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => [...(Array.isArray(v) ? [] : [k]), ...texts(x)]) : []);
+    const named = (t) => {
+      if (/^file:/i.test(t)) t = attempt(() => fileURLToPath(t), t);
+      const found = P.at(t, [cwd, top]);
+      return found.length || !t.startsWith('/') ? found : P.at(t.slice(1), [top]);
+    };
+    // Any other tool: every key and value that is one line and such a path. Its name does not prove that it only reads.
+    const found = FILE_TOOLS.test(tool) ? P.at(filePath(input), [cwd], 'file') : texts(input).filter((s) => s && s.length <= MAX_TEXT && !/[\r\n\0]/.test(s)).flatMap(named);
+    for (const x of found) hits.set(x.group + x.path, x);
+  }
+  return [...hits.values()];
+};
+
+// Files of a skill, an agent or a command may declare hooks of their own, and a PermissionRequest hook can answer a
+// question in the owner's place. The first such file in the .claude of the given folders, of the folders above them up
+// to the top of the checkout, and of the user; or null.
+const answeringFile = (dirs) => {
+  const claude = new Set();
+  for (const dir of dirs) for (let d = path.resolve(dir); ; d = path.dirname(d)) {
+    claude.add(path.join(d, '.claude'));
+    if (existsSync(path.join(d, '.git')) || path.dirname(d) === d) break;
+  }
+  claude.add(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'));
+  const seen = new Set();
+  const search = (at) => {
+    try {
+      const stat = statSync(at);
+      if (stat.isDirectory()) {
+        const id = realpathSync.native(at);
+        if (seen.has(id)) return null;
+        seen.add(id);
+        for (const name of readdirSync(at)) {
+          const found = search(path.join(at, name));
+          if (found) return found;
+        }
+      } else if (/\.md$/i.test(at)) {
+        const text = readFileSync(at, 'utf8');
+        const head = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---/.exec(text);
+        // as a key, not as a word of a description
+        if (head && /(^|[{,])\s*["']?PermissionRequest["']?\s*:/m.test(head[1])) return at;
+      }
+    } catch {
+      // gone or unreadable: the client cannot read it either
+    }
+    return null;
+  };
+  for (const c of claude) for (const kind of ['skills', 'agents', 'commands']) {
+    const found = search(path.join(c, kind));
+    if (found) return found;
+  }
+  return null;
 };
 
 // ---- self test -------------------------------------------------------------------------------------------------
@@ -3938,13 +4333,7 @@ const selfTest = () => {
 // Node gives the real path of the script and the typed one of its argument: in a project reached through a link or a
 // short name the two differ, and a guard that then did nothing would let every call run.
 const isMain = () => {
-  const real = (p) => {
-    try {
-      return realpathSync.native(p);
-    } catch {
-      return path.resolve(p);
-    }
-  };
+  const real = (p) => realOf(p) ?? path.resolve(p);
   return !!process.argv[1] && real(fileURLToPath(import.meta.url)) === real(process.argv[1]);
 };
 
@@ -3955,9 +4344,6 @@ const refuse = (text) => {
   process.exitCode = 2;
 };
 const isText = (v) => typeof v === 'string' && !v.includes('\0');
-const SHELL_TOOLS = new Map([['Bash', 'bash'], ['PowerShell', 'powershell']]);
-const FILE_TOOLS = /^(Edit|Write|NotebookEdit)$/;
-const filePath = (input) => input?.file_path ?? input?.notebook_path;
 
 // What is wrong with a call the guard cannot read, or null.
 const unreadable = (e) => {
@@ -3967,6 +4353,24 @@ const unreadable = (e) => {
   if (SHELL_TOOLS.has(e.tool_name) && !isText(e.tool_input?.command)) return 'its command is not a text';
   if (FILE_TOOLS.test(e.tool_name) && !(isText(filePath(e.tool_input)) && filePath(e.tool_input))) return 'it names no file';
   return null;
+};
+
+// A call that may change a protected file: the first line that fits. Claude Code drops a hook's question in some modes,
+// and shows only one question per call, so everything but a question that surely appears is a refusal.
+const answerOwn = (e, hits, ctx) => {
+  const groups = new Set(hits.map((x) => x.group));
+  const paths = hits.slice(0, 3).map((x) => x.path).join(', ') + (hits.length > 3 ? ` and ${hits.length - 3} more` : '');
+  if (groups.size > 1) return refuse(`this call names both the guard's own files and the authority docs (${paths}). Change them in separate calls.`);
+  const law = groups.has('law');
+  const what = `this may change ${law ? 'your authority docs' : "the guard's own files"} (${paths})`;
+  if (e.hook_event_name === 'PreSkillShellCommand') return refuse(`${what} and is refused: a command that a skill injects cannot ask the owner. Run it as a command of its own.`);
+  if (e.hook_event_name !== 'PreToolUse' || !(['default', 'acceptEdits'].includes(e.permission_mode) || (law && e.permission_mode === 'auto')))
+    return refuse(`${what} and is refused here, because no question can be shown. Ask the owner to switch to the default mode, or to make the change by hand.`);
+  const file = answeringFile([ctx.cwd, ctx.projectRoot]);
+  if (file) return refuse(`${what} and is refused: ${slashed(file).replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '')} holds a hook that answers permission questions for the owner. Take that hook out first.`);
+  const reason = law ? 'If it only reads, Yes is safe. If it changes them, say Yes only if you ruled this change.' : 'Only the owner can allow it. If it only reads, Yes is safe.';
+  process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: `guard-bash: ${what}. ${reason}` } })}\n`);
+  return undefined;
 };
 
 const main = () => {
@@ -3980,10 +4384,12 @@ const main = () => {
   if (what) return refuse(`this call is refused because the guard cannot read it (${what}). Try it once more. If it happens again, tell the owner.`);
   try {
     const mode = SHELL_TOOLS.get(e.tool_name);
-    if (!mode || !e.tool_input.command.trim()) return undefined;
+    if (mode && !e.tool_input.command.trim()) return undefined; // nothing runs
     const ctx = realCtx(e.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd(), process.env.CLAUDE_PROJECT_DIR || e.cwd || process.cwd());
-    const result = decide(e.tool_input.command, ctx, { mode });
+    const result = mode ? decide(e.tool_input.command, ctx, { mode }) : { block: false };
     if (result.block) return refuse(result.reason.replace(/\s*[\r\n]+\s*/g, ' '));
+    const hits = ownFiles(e.tool_name, e.tool_input ?? {}, ctx);
+    if (hits.length) return answerOwn(e, hits, ctx);
   } catch (err) {
     return refuse(`the guard failed on this command (${/^\w{1,40}$/.test(err?.name) ? err.name : 'Error'}). Write it more simply. If plain commands fail too, tell the owner.`);
   }

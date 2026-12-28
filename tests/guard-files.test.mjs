@@ -19,7 +19,7 @@ function layout(t){
   for(const d of ['proj/.git','proj/src','proj/sub','proj/.codex','proj/.claude/hooks','proj/.claude/skills/a','proj/.claude/worktrees/x',
     'proj/docs/authority/registries','proj/docs/implementation','proj/docs/plans','proj/docs/rules/sub','proj/engineering_template/root/docs/authority',
     'wt/.claude/hooks','wt/docs/authority','kit/.git','kit/root/docs/authority','home/.codex/worktrees/ab12/proj/.codex','home/.codex/worktrees/ab12/proj/src',
-    'x/p/.git','x/p/.codex/worktrees/ab/proj/.codex','x/p/.codex/worktrees/ab/proj/src'])fs.mkdirSync(at(d),{recursive:true});
+    'x/p/.codex/worktrees/ab/proj/.codex','x/p/.codex/worktrees/ab/proj/src'])fs.mkdirSync(at(d),{recursive:true});
   // a worktree has a .git file instead of a folder
   for(const f of ['wt/.git','home/.codex/worktrees/ab12/proj/.git','x/p/.codex/worktrees/ab/proj/.git'])fs.writeFileSync(at(f),'gitdir: x');
   for(const f of ['.claude/settings.json','.claude/hooks/guard-bash.mjs','docs/authority/g.md','docs/authority/glossary.md','docs/authority/architecture.md'])fs.writeFileSync(at('proj',f),'{}');
