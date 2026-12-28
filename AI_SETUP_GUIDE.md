@@ -207,8 +207,8 @@ For Codex use Node 24 and the selected local client checks in CODEX_SETUP.md. No
    global setting).
 5. Models: you know your own model id. Ask the owner to type `/model` in the session and tell you which models are
    listed. Propose the strongest listed as `{{MODEL_STRONG}}` and a cheaper capable one as `{{MODEL_CHEAP}}`.
-   Some of the strongest models are not available to an organization with zero data retention; if the owner's has it,
-   propose the strongest one that is.
+   Ask whether the owner's organization has zero data retention: some of the strongest models are not available to it.
+   If it has, propose the strongest one that is.
 6. CI runner: explain GitHub-hosted (default, nothing to install) versus self-hosted (GLOBAL_SETUP §5) and record the
    choice.
 7. Fill the phase 1 lines of the checklist at the end of GLOBAL_SETUP into the setup log.
