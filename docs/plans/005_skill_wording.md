@@ -1,6 +1,6 @@
 # Plan 005: Sharpen the wording of nine skills, add a one-page product brief to the interview, and add a guided `/feature` step
 
-**Status:** IN PROGRESS
+**Status:** DONE (2026-12-28, pull request #5)
 **Created:** 2026-12-28
 **Risk class:** Class B — changes the rules text every installed project reads and adds one installed skill. No script, hook, guard, installer, registry or invariant changes.
 **Branch:** plan/005_skill_wording, new off `main` at `857ee4b` (Plan 002 merged as #4)
@@ -963,7 +963,7 @@ The tasks are sequential. No `[P]`: WRD-002 to WRD-009 regenerate the same recor
 - [x] **WRD-010** — Update the guides, indexes and counts (§4.9), render the changed parts of `HUMAN_GUIDE.html` from the `.md`, and add the three checks of §8 to `docs/manual_smoke_check.md`. *Acceptance:* `check-text.mjs` for the blocks of §4.9; `grep -rniE "sixteen|16 (project )?skills" README.md infographic.html docs/manual_smoke_check.md` prints nothing; the HTML guide holds the text of W38, W39, W45 and W59; `grep -c "Plan 005" docs/manual_smoke_check.md` prints at least 1. ✅ Done - 12 blocks found; no old counts left; three manual checks added
 - [x] **WRD-011** — Add this plan to the `quick` job's plan-lint line in `.github/workflows/ci.yml`. Bring `docs/plan_sequence.md` and Plan 002's Status up to date: 002 merged as #4 on 2026-12-28. *Acceptance:* `grep -c 005_skill_wording .github/workflows/ci.yml docs/plan_sequence.md` prints at least 1 for each; `node root/scripts/eng/plan-lint.mjs --root .` with the three plan files prints 0 FAIL, 0 WARN. ✅ Done - plan-lint on the three plans: 0 FAIL, 0 WARN
 - [x] **WRD-012** — Run the five situations once with the new wording, everything else the same, and grade them the same way. *Acceptance:* ten results in `trial.md`, plus one for each revision, and one line per situation: **kept** (failed, then passed), **kept, no effect shown** (passed both times), or **revised once and run again**. Text that still fails after its revision is removed; removing a whole feature goes to the owner. After any change, `node tests/run.mjs` passes again. ✅ Done - eleven results; four kept with no effect shown, one revised once and run again
-- [ ] **WRD-013** — Close-out: every §7 gate green at the final code commit, records written, the branch pushed and a draft pull request opened. *Acceptance:* the commands of §7 exit 0; the dispatched run at the final code commit shows `quick`, `linux`, `windows` and `CI gate` as success; a records-only commit then adds its id to `gates.md`, and `git diff --name-only <code commit>..HEAD` lists only files under `docs/`; `generated-from.json` holds `"uncommittedInstallChanges": []`; the draft pull request is open.
+- [x] **WRD-013** — Close-out: every §7 gate green at the final code commit, records written, the branch pushed and a draft pull request opened. *Acceptance:* the commands of §7 exit 0; the dispatched run at the final code commit shows `quick`, `linux`, `windows` and `CI gate` as success; a records-only commit then adds its id to `gates.md`, and `git diff --name-only <code commit>..HEAD` lists only files under `docs/`; `generated-from.json` holds `"uncommittedInstallChanges": []`; the draft pull request is open. ✅ Done - run 52328798496 at `04c9f6d`: all four jobs passed; draft pull request #5
 
 ## 7. Testing
 

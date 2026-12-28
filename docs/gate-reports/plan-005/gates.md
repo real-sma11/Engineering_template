@@ -26,6 +26,7 @@ job. "Record check" is defined in §6 of the plan.
 | WRD-012 | `node tests/run.mjs`, split over five clones | At `8307361` and again at `3c82b01`: 109 passed, 0 skipped |
 | WRD-013 | Record check again after the pre-merge fixes | 66 blocks found; for WRD-003 that is 13 blocks in seven installed files; 19 goldens match |
 | WRD-013 | `node tests/run.mjs`, split over five clones, at `cf95d3e` | 109 passed, 0 skipped |
+| WRD-013 | `node tests/run.mjs`, split over five clones, at `04c9f6d` | 109 passed, 0 skipped |
 | WRD-013 | Guard self-test; dashboard self-test with a temporary folder other than `/tmp` | 663/663; 155 passed, 0 failed |
 
 ## Workflow runs
@@ -33,6 +34,11 @@ job. "Record check" is defined in §6 of the plan.
 | Run | Commit | Result |
 |---|---|---|
 | 52324128923 | `8307361` | All four jobs passed: `quick`, `linux`, `windows`, `CI gate` |
+| 52326380762 | `b0c9c53` | Cancelled by the run of a newer commit |
+| 52328798496 | `04c9f6d`, **the final code commit** | All four jobs passed: `quick`, `linux`, `windows`, `CI gate` |
+
+The automatic runs of the draft pull request are red by design: they skip `linux` and `windows` and fail `CI gate`. What
+follows the final code commit changes only files under `docs/`.
 
 ## Deviations
 
@@ -67,3 +73,10 @@ test: the generator's old fault, and dropping this plan from the workflow's plan
 | R1 | V2 was closed only for copies of the same mistake; the plan in the trial was about other defects | W63: a sub-agent reports a defect, the orchestrator has it written down |
 | R2 | W50 let any number of copies be fixed in the same plan | W50: only within the plan's files and risk class, never `change-control` §4 |
 | R3 | The proof of WRD-003 was older than its acceptance | The task's note and the rows above |
+
+**Last re-check** at `04c9f6d`, by a third agent, on these three fixes only: PASS, no findings; it also ran all 109 cases.
+
+## Repeated mistakes
+
+- **An acceptance command that could not pass or passed with the work undone** (S and D findings, F3, F5, G1, G4). Proposal: before a design review, run every acceptance once on the untouched tree and expect it to fail.
+- **Two kit files that say different things about the same step** (V1, V3, V4). No script can tell; the pre-merge check found them by reading each changed file beside the ones it names.
