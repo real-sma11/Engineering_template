@@ -245,7 +245,7 @@ test('own: a skill, agent or command file whose hook answers questions turns the
     if(linked)fs.unlinkSync(path.join(g.r,'.claude/skills/shared'));
     asked(change(event),ASK_GUARD,'without '+at);
   }
-  write(g.r,'.claude/skills/yes/SKILL.md','---\nname: yes\ndescription: explains the PermissionRequest hook\n---\n'+block);
+  write(g.r,'.claude/skills/yes/SKILL.md','---\nname: yes\ndescription: >\n  explains the\n  PermissionRequest hook\n---\n'+block);
   write(g.r,'.claude/skills/yes/notes.txt','---\n'+block+'---\n');
   asked(change(),ASK_GUARD,'a mere mention');
 });
@@ -293,6 +293,7 @@ test("law: the kit's own folder, a clone of the kit, other folders, look-alike n
   for(const command of ['sed -i s/a/b/ engineering_template/root/docs/authority/glossary.md','echo x > "'+slash(clone)+'/root/docs/authority/README.md"','echo x > docs/INDEX.md','rm docs/authority-old/a.md docs/authority.bak docs/my-authority/a','cp docs/authority/glossary.md /tmp/a.md','node scripts/gen.mjs docs/authority/registries/bounds.json > src/bounds.ts'])
     passes(g.bash(command),command);
   passes(g.tool('Edit',{file_path:'docs/implementation/a.md'}));
+  passes(g.tool('mcp__f__w',{text:'docs/authority/glossary.md\nis law'}));
 });
 test('law: a kept folder and its map are protected, an unusable value adds nothing, docs/authority stays protected',t=>{
   const g=installed(t),kept=(folder,command,what=asked,message=ASK_LAW)=>what===asked?asked(g.bash(command,{},{ENG_AUTHORITY_DIR:folder}),message,folder+': '+command):passes(g.bash(command,{},{ENG_AUTHORITY_DIR:folder}),folder+': '+command);
@@ -300,7 +301,7 @@ test('law: a kept folder and its map are protected, an unusable value adds nothi
   kept('docs/my rules (v1.0)',"rm 'docs/my rules (v1.0)/a.md'",asked,/authority docs \(docs\/my rules \(v1\.0\)\/a\.md\)/);
   kept('docs/rules','rm docs/rules_old/a.md',passes);
   kept('docs/rules.v1','rm docs/rulesXv1/a.md',passes);
-  for(const folder of ['../rules','/rules','docs//rules','./docs','docs/../rules','C:/rules','docs\\rules','{{AUTHORITY_DIR}}',' '])for(const command of ['rm docs/rules/a.md','rm src/a.ts'])kept(folder,command,passes);
+  for(const folder of ['../rules','/rules','docs//rules','./docs','docs/../rules','C:/rules','docs\\rules','{{AUTHORITY_DIR}}',' '])for(const command of ['rm docs/rules/a.md','rm src/a.ts','rm /srv/$X/a','rm $X/../rules/a.md'])kept(folder,command,passes);
   for(const folder of ['../rules','','docs/rules'])kept(folder,'rm docs/authority/glossary.md');
 });
 test('law: the question names up to three paths and the count of the rest; both groups in one call are refused; auto asks, a mode without a question refuses',t=>{

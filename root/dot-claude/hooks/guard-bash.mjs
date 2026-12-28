@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // guard-bash.mjs — Claude Code PreToolUse hook. A BACKSTOP, not a guarantee: it reads the text of a Bash or PowerShell
 // command before it runs and stops the destructive git / gh / delete commands below; and it lets no tool change the
-// guard's own files without the owner's yes. It cannot see what a program started from a file it does not read, an
+// guard's own files or the authority docs without the owner's yes. It cannot see what a program started from a file it does not read, an
 // alias or function from an earlier command, or a git hook does, and it never replaces the rules in CLAUDE.md. This
 // header is the full description of what it blocks and what it does not.
 //
@@ -185,20 +185,25 @@
 // literal in node / python / … code that starts with git, gh, rm or rimraf counts as a command even when the code only
 // prints it (python -c "print('git stash')" is blocked).
 //
-// THE GUARD'S OWN FILES, for every tool the settings send here (the shells, Edit, Write, NotebookEdit, MCP tools, and
+// THE GUARD'S OWN FILES AND THE AUTHORITY DOCS, for every tool the settings send here (the shells, Edit, Write, NotebookEdit, MCP tools, and
 // commands a skill injects), in every copy of the project: .claude itself, .claude/hooks/, .claude/settings.json and
 // settings.local.json, also in the home folder; .codex/ at the top of a checkout, and .codex, config.toml and
-// hooks.json of the home folder.
+// hooks.json of the home folder. And the authority docs: everything in docs/authority/, and in the folder that
+// ENG_AUTHORITY_DIR names, at the top of a checkout (a .git stands beside it). So the kit's drafts in
+// engineering_template/root/docs/authority/ are free, and so is a clone of the kit.
 // A call that names one as its target is ASKED about in the default and accept-edits modes, and REFUSED (exit code 2)
-// where no question can be shown: in every other mode, for an injected command, and when a skill, agent or command file
-// holds a PermissionRequest hook, which would answer for the owner. A command names a target with a redirect, or with
+// where no question can be shown: in every other mode (for authority docs auto mode asks too), for an injected command,
+// for a call that names both groups, and when a skill, agent or command file holds a PermissionRequest hook, which would
+// answer for the owner. The guard cannot tell whether a change equals the owner's ruling. A command names a target with a redirect, or with
 // any word unless it is one of the readers listed at READERS (cat, grep, git diff, node <script>, cp out of the folder,
 // …). Links, ~, letter case, cd, variables and loops set in the command, names passed on by a pipe, and a copied
 // folder that lands on a protected one are followed. An MCP tool that only reads is asked about too.
 // What stays open, because this stops an honest agent from changing these files unseen and is no sandbox:
 //   - programs: a script that writes the file (node fix.mjs, npm run, git apply, a merge, a pull, a branch switch, a
 //     program given to rg --pre or git grep -O), install.mjs --update included. It shows in git diff.
-//   - the folder above: rm -rf, cp -r x/. . , tar, unzip or rsync of a whole tree, a formatter run over it.
+//   - the folder above: a rename or a formatter run over docs/ changes authority docs without a question (grep -rl Old
+//     docs | xargs sed -i …, sed -i … docs/**/*.md, prettier --write .), and so do rm -rf docs, cp -r x/. . , tar, unzip
+//     or rsync of a whole tree. It shows in git status.
 //   - hidden names: a path put together at run time, a wildcard inside the folder's name, a cd to a computed folder, a
 //     third cd after a step that failed, a rare option that writes (less -o), an MCP tool that runs shell commands or
 //     takes a patch as text.
@@ -3226,7 +3231,7 @@ const slashed = (p) => p.replace(/\\/g, '/');
 const wordSet = (s) => new Set(s.split(' '));
 
 // Commands that only read. Any other command that names a protected path counts: a list of writers is never complete.
-const READERS = wordSet('cat head tail less more stat file wc grep egrep fgrep rg diff cmp comm sha256sum shasum md5sum cksum test [ [[ jq gh sort cut nl tac paste xxd od du column awk sed true get-content gc type get-filehash select-string sls test-path write-host select-object where-object sort-object measure-object format-table format-list convertfrom-json');
+const READERS = wordSet('cat head tail less more stat file wc grep egrep fgrep rg diff cmp comm sha256sum shasum md5sum cksum test [ [[ jq gh sort cut nl tac paste xxd od du column awk sed true get-content gc type get-filehash select-string sls test-path write-host select-object select where-object where ? sort-object measure-object measure format-table ft format-list fl convertfrom-json');
 // Readers that print names, which a pipe, $( ) or a variable may hand on
 const LISTERS = wordSet('ls dir find tree echo printf realpath readlink basename dirname get-childitem gci get-item gi resolve-path write-output');
 const GIT_READERS = wordSet('add commit push diff log show status blame grep ls-files ls-tree check-ignore check-attr cat-file rev-parse rev-list hash-object');
@@ -3240,7 +3245,10 @@ const headOf = (w) => path.win32.basename(w ?? '').toLowerCase().replace(/\.exe$
 
 // A path as the owner reads it: no control or direction characters, at most 120 of the others.
 const shown = (p) => p.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').slice(0, 120);
-const lawFolders = () => []; // GRD-005
+// The folders of the authority docs: docs/authority, and the folder the owner keeps when the setting is a plain relative
+// path (the rule of session-start.mjs). They count only at the top of a checkout, where a .git stands beside them.
+const lawFolders = () =>
+  ['docs/authority', (process.env.ENG_AUTHORITY_DIR ?? '').trim()].filter((f) => !f.includes('{{') && f.split('/').every((n) => n && !/^(\.{1,2}|\.git)$/i.test(n) && !/[\\:\0-\x1f\x7f]|[. ]$/.test(n)));
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const attempt = (look, otherwise) => {
@@ -3412,9 +3420,9 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
     // done < <(ls x): the names a loop reads stand behind it
     const late = ps ? [] : items.flatMap((it) => (it.t === 'seg' && it.words[0] === 'done' ? it.inner.flatMap((x) => inner(x)) : []));
     // outer: the folders before each open ( . array: the words of F=( … ). fed: the names the pipe hands to this
-    // command. last: the names this command prints.
+    // command. last: the names this command prints. kept: the names that a PowerShell filter { … } lets through.
     const outer = [];
-    let [array, fed, last] = [null, [], []];
+    let [array, fed, last, kept] = [null, [], [], []];
     for (const it of items) {
       if (array) {
         if (it.t === 'op') {
@@ -3428,8 +3436,8 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
       if (it.t === 'op') {
         if (!ps && it.v === '(') outer.push(dirs);
         else if (!ps && it.v === ')') dirs = outer.pop() ?? dirs;
-        fed = it.v === '|' ? last : /[(){}]/.test(it.v) ? fed : [];
-        if (it.v !== '|' && it.v !== ')') last = [];
+        fed = it.v === '|' ? last : /[(){}]/.test(it.v) && !(ps && it.v === '{') ? fed : []; // in % { … } they are $_
+        if (it.v !== '|' && it.v !== ')') last = it.v === '}' ? kept : [];
         continue;
       }
       const printed = it.inner.flatMap((x) => inner(x));
@@ -3461,11 +3469,6 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
       if (m) array = { name: m[1], values: m[2] ? [...(vars.get(m[1]) ?? [])] : [], open: false };
       if (ps && /^\$\w+$/.test(w[0] ?? '') && w[1] === 'in') w = ['for', w[0].slice(1), ...w.slice(1)];
       // A loop, read or an assignment gives names to a variable; the command that uses it is judged.
-      if (w[0] === 'for' || /^(read|mapfile|readarray)$/.test(w[0] ?? '')) {
-        if (w[0] === 'for') set(w[1] ?? '', [...w.slice(3).flatMap(expand), ...names]);
-        else for (const x of operands(w.slice(1))) set(x, [...fed, ...printed, ...late].map((y) => y.at));
-        continue;
-      }
       if (ps && /^\$\w+$/.test(w[0] ?? '') && w[1] === '=') {
         // what Get-Content gives is text, not names
         set(w[0].slice(1), READERS.has(headOf(w[2])) ? [] : [...names, ...w.slice(2).flatMap(expand).filter((x) => P.word(x, dirs).length)]);
@@ -3473,8 +3476,16 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
       }
       let n = 0;
       for (; (m = /^\$?(\w+)=([\s\S]*)$/.exec(w[n] ?? '')); n++) set(m[1], names.length ? names : expand(m[2]));
-      if (!(w = w.slice(n)).length) continue;
-      if (ps && /^(foreach-object|%|where-object|\?)$/i.test(w[0])) set('_', fed.map((x) => x.at));
+      if (!(w = w.slice(n)).length || w[0] === 'done') continue;
+      if (w[0] === 'for' || /^(read|mapfile|readarray)$/.test(w[0] ?? '')) {
+        if (w[0] === 'for') set(w[1] ?? '', [...w.slice(3).flatMap(expand), ...names]);
+        else for (const x of operands(w.slice(1))) set(x, [...fed, ...printed, ...late].map((y) => y.at));
+        continue;
+      }
+      if (ps && /^(foreach-object|foreach|%|where-object|where|\?)$/i.test(w[0])) {
+        set('_', fed.map((x) => x.at));
+        kept = /^[w?]/i.test(w[0]) ? fed : [];
+      }
       if (ps && (m = /^(?:\$(\w+))?(?:\.\w+)+\$\(/.exec(w[0]))) add(m[1] ? (vars.get(key(m[1])) ?? []).flatMap((x) => P.word(x, dirs)) : last); // $f.Delete()
       if (ps && /^(\.\w+)+$/.test(w[0])) continue; // (Get-Item x).FullName: the names go on
       last = [];
@@ -3513,7 +3524,7 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
         const { dest, src } = copyWords(args);
         for (const b of src.map((s) => path.posix.basename(slashed(s)))) if (b && !/^\.\.?$|[*$]/.test(b)) add(P.at(`${dest.replace(/[\\/]*$/, '/')}${b}`, dirs, 'target').filter((x) => P.exists(x.at)));
       }
-      last = printsNames(h, args) ? named : h === 'cat' && stdin.length ? stdin.flatMap((x) => P.inText(x, dirs)) : ps && w.length === 1 && !fed.length ? expand(w[0]).flatMap((x) => P.word(x, dirs)) : fed;
+      last = printsNames(h, args) ? named : h === 'cat' && stdin.length ? stdin.flatMap((x) => P.inText(x, dirs)) : ps && w.length === 1 && !fed.length ? expand(w[0]).flatMap((x) => P.word(x, dirs, true)) : fed; // 'docs/a.md' | Remove-Item
     }
     return last;
   };
