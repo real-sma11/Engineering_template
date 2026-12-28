@@ -1,7 +1,7 @@
 # Plan 006 · Gate record
 
 [Plan](../../plans/006_update_command.md) · **Branch:** `plan/006_update_command`
-**Final code commit:** not yet; stage 2 ended at `4e7625f`. UPD-013 and UPD-014 are open.
+**Final code commit:** `03df197` (stage 2 ended at `4e7625f`). UPD-014 is open.
 
 The case counts are from one run of `node --test --test-reporter=tap tests/update.test.mjs` at `4e7625f` (Linux, Node 22): 27 passed, 0 failed. Each is the number the task's acceptance command counts.
 
@@ -25,8 +25,29 @@ The case counts are from one run of `node --test --test-reporter=tap tests/updat
 | Gate | Guard self-test | 663/663 |
 | Gate | `plan-lint` on this plan | 0 FAIL, 0 WARN |
 | Gate | `node tests/run.mjs` at the end of stage 1 (by its builder) | 136 passed, 0 skipped, 0 temporary folders left |
+| UPD-013 | `grep -cE '^\| B[0-9]+ .*(record\|update\|refuse\|older\|drift): ' docs/gate-reports/plan-006/breaks.md` | 48 |
+| Gate | `node tests/run.mjs` at `03df197` (Linux, Node 22) | 136 passed, 0 skipped, 0 temporary folders left |
+| Gate | Goldens `--check`; guard self-test; dashboard self-test with TMPDIR outside `/tmp`, at `03df197` | 19 match; 663/663; 155 passed, 0 failed |
+| Gate | `plan-lint` on the five plans of `ci.yml` | 0 FAIL, 0 WARN |
 
-Not run in stage 2: the whole `tests/run.mjs`, the dashboard self-test, Windows and any workflow run.
+Not run after UPD-013: Windows, macOS, Node 24 and any workflow run. Not run in stage 2: the whole `tests/run.mjs`, the dashboard self-test, Windows and any workflow run.
+
+## Findings of UPD-013
+
+Fixed at `2b2e8b0` and `03df197`. Each case fails when its fix alone is taken out (finding 9: when the break is made). No case was added: the 27 names stay.
+
+| No. | Finding | Case that holds the fix |
+|---|---|---|
+| 1 | A record whose commit does not fit its digests | `refuse: links`; with a kept folder `update: a kept` |
+| 2 | Mode of a `.new` | `update: line endings` |
+| 3 | A submodule that is not checked out | `refuse: links` |
+| 4 | The `FILL` comment listed as missing | `older: a deleted section`; the helper of both `older:` cases |
+| 5 | The `*_PATHSPECS` variables | `update: nothing is left`; for the drift check `update: a kept` |
+| 6 | Sparse checkout; a folder in place of a file | `refuse: uncommitted` |
+| 7 | A failed write; no temporary folder | `update: a stopped`; `update: nothing is left` |
+| 8 | Removed text that comes back; a deleted file that was renamed | `update: new, deleted` |
+| 9 | Breaks U1 to U4 | `update: a kept` (U1, U3, U4), `refuse: uncommitted` (U2) |
+| 10 | The example in the owner's guide | `the commands in the owner's guide are the ones that work` (`components.test.mjs`) |
 
 ## Deviations
 
@@ -42,7 +63,24 @@ Rulings of the orchestrator after stage 1, and one addition. The plan's text was
 
 - **One command for each mark.** `git update-index --no-skip-worktree --no-assume-unchanged -- <path>` was asked for. Tried: git then removes only assume-unchanged, and a skip-worktree file stays hidden. So the output prints one command for each mark.
 - **UPD-009 in two commits.** The recorded files follow the code in a commit of their own, because the record names the commit it was made from.
-- **UPD-012, place of the example.** "Get a newer version of the kit" stands in section 15 of `HUMAN_GUIDE.md` before the first `###` example, not as a `###` example. `components.test.mjs` pins the list of those examples and their commands, and that file was outside the stage's write set. So no test holds the two commands of this example.
+
+### Fixes of UPD-013
+
+| § | Old wording | New wording |
+|---|---|---|
+| 4.3 | 1. **The recorded commit**, when it is an ancestor of the kit's `HEAD`. | 1. **The recorded commit**, when it is an ancestor of the kit's `HEAD`. When a recorded digest is not that of this commit's text, the record is refused as damaged (§4.6). With a kept rules folder that text also follows the owner's present map, so there it is refused only when the digests are those of another candidate. |
+| 4.3 | `SETUP` blocks do not count. | `SETUP` and `FILL` blocks do not count, because the setup takes them out. |
+| 4.4 | N is gone, O was there \| Listed: "no longer in the kit". Never deleted; the AI decides. A rename shows as one of these and one new file | N is gone, O was there \| Listed: "no longer in the kit". Never deleted; the AI decides. A rename shows as one of these and one new file. If P is not there either, it is listed under "deleted by the project", with the hint that a created file may be its new name |
+| 4.4 | The file mode is the working file's; a new file is an ordinary one. | The file mode is the working file's, for a `.new` that of the file it will replace; a new file is an ordinary one. |
+| 4.4 | then what to do next. Each `.new` stands | then what to do next; after every replace or merge that includes taking out again what the project had removed on purpose and the kit moved. Each `.new` stands |
+| 4.5 | A path that is on disk but not in `HEAD` is refused here; it is never read as "the project deleted it". | A path that is on disk but not in `HEAD` is refused here; it is never read as "the project deleted it", unless `HEAD` has a folder there. |
+| 4.5 | So a run stopped anywhere is finished by the same command, | A write that fails (a full disk, a file held by another program) ends the run with exit 2 and `the update stopped at <path>: <reason>. Put that right, then run the same command again: it finishes the rest.` So a run stopped anywhere is finished by the same command, |
+| 4.6 | why: marked skip-worktree or assume-unchanged, or ignored by git | why: marked skip-worktree or assume-unchanged, in the last commit but not on disk (a sparse checkout, with the command that ends it), or ignored by git |
+| 4.9 | Where the version is a guess, also look for text the project had taken out on purpose and take it out again, and go through | Look there for text the project had taken out on purpose and take it out again. Where the version is a guess, go through |
+| 4.6 | Nothing on a record that contradicts itself, a submodule or an unusable temporary folder | Three rows more |
+
+- **Finding 1 goes further than proposed.** A recorded path that the recorded commit does not have counts as a contradiction too. With a kept rules folder the check is not left out: it refuses when the digests are those of another version, and lets a changed map pass.
+- **The same mistake elsewhere (finding 5).** `drift-check.mjs` lists a kept rules folder with git, and `GIT_GLOB_PATHSPECS` or `GIT_ICASE_PATHSPECS` could make that fail ("git could not list"). It now leaves the four variables out as well. So `paths.json` has one new digest; no golden changed.
 
 ## Repeated mistakes
 
