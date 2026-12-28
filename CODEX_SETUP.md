@@ -15,18 +15,20 @@ Code kit). It reads the record in the setup log and the installed files, and cha
 
 1. **`installed`.** This kit set the project up, at the current level. Commit any open changes, then follow "Phase 5 after
    all base merges and fills" below: `enable-codex.mjs --dry-run`, then `--apply`. `install.mjs` copies nothing.
-2. **`installed, but older than this kit`.** The state names each file and the text it lacks. For each one, print the
-   current text with `node engineering_template/install.mjs --show <file>`, merge it into the installed file and keep
-   the project's edits, commit, and list again until it reads `installed`. If Codex is already active and a merged file
-   is a skill, run `node .codex/skills.mjs --apply` and commit the copies with the originals. Then follow route 1. The
-   same merge brings in the dashboard's instructions before `install.mjs --only dashboard`.
+2. **`installed, but older than this kit`.** Update the project first: follow "Updating an older install" in
+   [AI_SETUP_GUIDE.md](AI_SETUP_GUIDE.md) ("Choosing parts"). In short, `node <kit>/install.mjs --update --dry-run`, then
+   without `--dry-run`, where `<kit>` is a fresh clone of the kit outside the project. It keeps the project's edits and
+   commits nothing. Settle each `.new` file, commit, and list again: it now reads `installed`. If Codex is already
+   active, run `node <kit>/enable-codex.mjs --upgrade --dry-run`, then `--upgrade --apply`, and commit. Otherwise
+   follow route 1 with the `enable-codex.mjs` of the same clone. The update also brings in the dashboard's
+   instructions, which `install.mjs --only dashboard` needs.
 3. **`not installed`, in a project with its own Claude setup.** First add the kit's Claude Code kit: follow phases 2 to 5
    of "I already have rules documents" in [AI_SETUP_GUIDE.md](AI_SETUP_GUIDE.md) ("Choosing parts"), with
    `node engineering_template/install.mjs --only claude,dashboard --keep-authority <folder>`; or, without rules
    documents, the interview and `--only authority,claude,dashboard`. Merge the `.new` files and keep the owner's
    instructions, fill the values, add the installer's last line to the setup log, and commit. Then follow route 1.
 
-For an **existing installation**, work from a clean numbered plan worktree. Do not rerun the base installer. Check the real installer event in `docs/gate-reports/authority-setup/setup_log.md`. If it is absent, recover the actual setup record. Do not invent it. Compare and manually merge current `root/dot-claude/hooks/guard-bash.mjs` and `root/scripts/eng/drift-check.mjs` into their installed counterparts, preserving project edits. Verify that the closeout guard, all roles, settings, sixteen filled skills and CLAUDE.md are present. Resolve all sidecars and run the original tests before enabling.
+For an **existing installation**, work from a clean numbered plan worktree. Do not rerun the base installer. Check the real installer event in `docs/gate-reports/authority-setup/setup_log.md`. If it is absent, recover the actual setup record. Do not invent it. An older guard or drift check is brought up to date by route 2. Verify that the closeout guard, all roles, settings, sixteen filled skills and CLAUDE.md are present. Resolve all sidecars and run the original tests before enabling.
 
 ## Phase 5 after all base merges and fills
 
@@ -90,7 +92,7 @@ Stop on any error. Verify the expected staged blobs, including any explicitly me
 ## Refresh, upgrade and remove
 
 - Edit only the filled originals in `.claude/skills`. Review `node .codex/skills.mjs --dry-run` before `--apply`. Then run `--check`, strict drift and stage the originals, copies and inventory together. Pin binary assets with `-text` in .gitattributes for both locations. Avoid custom filters. An independent edit to a copy or a missing managed file requires manual reconciliation.
-- For a new version stop clients, verify the old inventory and inspect `node engineering_template/enable-codex.mjs --upgrade --dry-run`. Use `--upgrade --apply` only after review. Preserve merged settings. An interruption leaves a private recovery journal in the current Git directory. Inspect it privately. Run `node engineering_template/enable-codex.mjs --recover --dry-run` to see what recovery would restore or remove, then `--recover --apply` from the same worktree. `node scripts/eng/drift-check.mjs --strict` fails while a journal is present. Any unexpected edit requires manual review. Never commit journals or trust records.
+- For a new version first update the Claude files (route 2 above) and use the same clone of the kit in place of `engineering_template` here. Stop clients, verify the old inventory and inspect `node engineering_template/enable-codex.mjs --upgrade --dry-run`. Use `--upgrade --apply` only after review. Preserve merged settings. An interruption leaves a private recovery journal in the current Git directory. Inspect it privately. Run `node engineering_template/enable-codex.mjs --recover --dry-run` to see what recovery would restore or remove, then `--recover --apply` from the same worktree. `node scripts/eng/drift-check.mjs --strict` fails while a journal is present. Any unexpected edit requires manual review. Never commit journals or trust records.
 - To return to the Claude-only layout review `--deactivate --dry-run`, then run `--deactivate --apply`. Check the completed deactivation event and run strict drift and all base gates. Recheck Claude startup if in use. Preserve the setup history and memory. A later activation starts with preview again. Keep a reviewed version of the source kit available for these operations.
 
 For operator acceptance see [the live test matrix](docs/manual_smoke_check.md). No external services or global skills are installed by the optional command.

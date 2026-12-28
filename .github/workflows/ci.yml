@@ -34,7 +34,7 @@ jobs:
       - name: Check the plan and shared guard
         shell: bash
         run: |
-          node root/scripts/eng/plan-lint.mjs --root . docs/plans/001_codex_support.md docs/plans/002_install_components.md docs/plans/005_skill_wording.md docs/plans/010_model_ids.md
+          node root/scripts/eng/plan-lint.mjs --root . docs/plans/001_codex_support.md docs/plans/002_install_components.md docs/plans/005_skill_wording.md docs/plans/006_update_command.md docs/plans/010_model_ids.md
           node root/dot-claude/hooks/guard-bash.mjs --self-test
   linux:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
