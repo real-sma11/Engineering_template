@@ -1,7 +1,7 @@
 ---
 name: planner
 description: Plan author — drafts a new docs/plans/NNN_*.md plan to the CLAUDE.md plan-file format, and writes each revision that folds in design-review findings. Use for plan authoring and plan revision only; reviews are the `design-reviewer` and `reviewer`, building is the `implementer` or `integrator`.
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: medium
 tools: Read, Grep, Glob, Bash, Write, Edit, Skill, WebFetch
 ---

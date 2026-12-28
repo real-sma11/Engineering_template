@@ -1,7 +1,7 @@
 ---
 name: project-map
 description: Draws and updates the project map — one self-contained HTML page at .project-map/index.html showing the project's main parts (done / in progress / not started / stuck, and what stuck parts wait on), milestones, how much is left before the next one, the next step the project's own records name, and what changed since the last map. Use in the background before a long autonomous stretch, after each milestone, and to answer "where are we?". Reads code, git history, issues and records; writes only inside .project-map/ (plus one .gitignore line). Informational only — it never makes, asks for or records decisions.
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: medium
 memory: user
 tools: Read, Grep, Glob, Bash, Write, Edit, AskUserQuestion

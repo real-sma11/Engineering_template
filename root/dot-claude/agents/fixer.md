@@ -1,7 +1,7 @@
 ---
 name: fixer
 description: Fixer and finisher — closes confirmed findings from a pre-merge verifier or other code review, and does a plan's close-out (records, ticks with proof, status). Use after a reviewer has produced findings on code, or when a plan's build is finished and the close-out records are due. Plan-text findings go to the `planner`.
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: medium
 disallowedTools: Agent
 ---
