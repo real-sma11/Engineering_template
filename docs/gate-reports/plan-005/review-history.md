@@ -32,3 +32,18 @@ Two reviewers side by side, each in its own clone, against the plan as drafted a
 | S10 | minor | The floor of 16 skills goes slack with 17 | Recorded in §2 and §8; raising it would refuse older installations, which the reviewer showed |
 
 No feature or security property was removed. The mechanism added is one small script that is a record of this plan, not part of the kit.
+
+## Fix-check 1 (2026-12-28, on `aeb2eaa`)
+
+A third reviewer checked every disposition against the text. Verdict FAIL: 0 blockers, 1 major, 5 minors, all from fixes of round 1. Confirmed resolved: the other findings.
+
+| Id | Severity | Finding | Disposition |
+|---|---|---|---|
+| F1 | major | A plan written by `/feature` stands only on its own branch, so the next session does not see it in the work order | Fixed: the skill commits, pushes and leaves a pointer in memory; `orchestrator` §1 reads it (W61) |
+| F2 | minor | `check-text.mjs` passes when a replacement was only added beside the old text | Fixed: it also looks for the old text; shown red by putting an old line back |
+| F3 | minor | WRD-013 asks for the run's id in the commit the run tests | Fixed: the final code commit, then a records-only commit |
+| F4 | minor | Rule 16 no longer says what does direct an agent | Fixed: this project's rules, skills and hooks, and the brief |
+| F5 | minor | Three repairs in WRD-008 have no acceptance | Fixed: two commands added |
+| F6 | minor | Read literally, no feature request can be small | Fixed: wanting the feature is settled by asking for it |
+
+Because of the major, a second fix-check follows, on these six changes only.
