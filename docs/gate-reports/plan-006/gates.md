@@ -1,7 +1,7 @@
 # Plan 006 · Gate record
 
 [Plan](../../plans/006_update_command.md) · **Branch:** `plan/006_update_command`
-**Final code commit:** `ed0f8a2` (stage 2 ended at `4e7625f`, UPD-013 at `03df197`). UPD-014 is open.
+**Final code commit:** `e3c62d4` (stage 2 ended at `4e7625f`, UPD-013 at `03df197`, the last change of `update.mjs` at `ed0f8a2`). After it only files under `docs/` change.
 
 The case counts are from one run of `node --test --test-reporter=tap tests/update.test.mjs` at `4e7625f` (Linux, Node 22): 27 passed, 0 failed. Each is the number the task's acceptance command counts.
 
@@ -33,7 +33,7 @@ The case counts are from one run of `node --test --test-reporter=tap tests/updat
 | Gate | Goldens `--check`; guard self-test; `plan-lint` on the five plans of `ci.yml`, at `ed0f8a2` | 19 match; 663/663; 0 FAIL, 0 WARN |
 | Gate | `tests/update.test.mjs` at `443c1a4` and at `ed0f8a2`, side by side | 27 passed each, in 218 s and 225 s |
 
-Not run at `ed0f8a2`: Windows, macOS, Node 24, the dashboard self-test and any workflow run. Not run in stage 2: the whole `tests/run.mjs`, the dashboard self-test, Windows and any workflow run.
+Not run at `ed0f8a2`: Windows, macOS, Node 24, the dashboard self-test and any workflow run. The workflow run at `e3c62d4` covers all of these except macOS. Not run in stage 2: the whole `tests/run.mjs`, the dashboard self-test, Windows and any workflow run.
 
 ## Workflow runs
 
@@ -54,7 +54,27 @@ An agent that wrote none of the change checked `443c1a4` in its own clone. FAIL 
 
 - What it ran: the whole `node tests/run.mjs` (136 passed, 0 skipped); 37 breaks of its own, of which 20 turned a case red; probes with CRLF, SHA-256, submodules and missing parts; updates of projects from older versions by the guide; random edits against random later kits.
 - The 17 breaks that no case noticed: 14 are V3 and one is V4. One is seen only where the kit is checked out with CRLF, as on Windows (the line endings of the record). One has no effect: a setup log that differs from the last commit is refused as uncommitted.
-- Verdict: FAIL at `443c1a4`, the four findings above. The re-check of the fixes is still owed.
+- Verdict: FAIL at `443c1a4`, the four findings above.
+- Narrow re-check of the four fixes by another agent: PASS at `6ce70e2` (code `ed0f8a2`), no findings; 27 and 68 cases passed, and four of the breaks B49 to B62 made again, each red.
+- The main session ran every test file itself at `6ce70e2`: 136 passed, 0 skipped; guard 663/663; `plan-lint` 0 FAIL, 0 WARN.
+- Then the workflow run at `6ce70e2` failed on Windows, in one case: "tokens to fill and .gitignore lines are listed and added". The case, not the command, was wrong. It turned automatic line endings off and appended an LF line to a file that Windows had checked out with CRLF, and a file with mixed line endings goes to `.new`, as the plan says. `e3c62d4` corrects the case and changes no other file.
+- Re-check of `e3c62d4` by a third agent: PASS, no findings. With `core.autocrlf=true` at system level the case fails at `6ce70e2` and passes at `e3c62d4`, the whole file passes (27), and three breaks of `update.mjs` still turn the case red. The main session ran every test file with the corrected case on Linux: 136 passed, 0 skipped.
+
+## Workflow runs
+
+| Run | Commit | Result |
+|---|---|---|
+| 52360005362 | `f38c5ee` | All four jobs passed: `quick`, `linux`, `windows`, `CI gate` |
+| 52363667464 | `65cf258` | All four jobs passed |
+| 52375611262 | `443c1a4` | All four jobs passed |
+| 52389171437 | `6ce70e2` | FAILED: `windows`, one case (see above), and so `CI gate`. `quick` and `linux` passed |
+| 52394188583 | `e3c62d4`, **the final code** | All four jobs passed |
+
+The automatic runs of a draft pull request are red by design.
+
+## Roles
+
+The builder role for work outside Class A runs on the cheaper model, which the session that built this plan is not offered. The plan is Class A, so nothing changed here: builders and fixers ran on the strong model at `medium`, the design lens at `high`, the other reviewers and the verifier at `medium`.
 
 ## Findings of UPD-013
 
@@ -114,4 +134,6 @@ Rulings of the orchestrator after stage 1, and one addition. The plan's text was
 
 ## Repeated mistakes
 
-None.
+- **A break that no case notices** (finding 9, V3): 18 behaviours were right and untested. Proposal: the builder makes one break per rule of the design before the hand-over, not only the plan's list.
+- **A test written on Linux that fails only on Windows** (V1): the last batch of cases was not run with Windows' line endings before the push. Proposal: run a changed test file once with `GIT_CONFIG_SYSTEM` naming a file that sets `core.autocrlf=true`; it shows the failure in seconds.
+- **A guide that names a folder the reader does not have** (F1 of the fix-check, V1): both times the setup folder. Proposal: the acceptance of a guide task is a walk by someone who has only the guide.
