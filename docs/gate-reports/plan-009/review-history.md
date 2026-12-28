@@ -15,7 +15,7 @@ Two reviewers side by side, each with its own probes, against the plan at `1613f
 | D-1-5 | major | The close-out leaves out the update with the default branch; "only records changed" is unclear across it | Fixed: §4.8 step 4; §4.3 compares trees along first parents; case and R29 |
 | D-1-6 | major | An old copy of the default branch refuses an honest close | Fixed: §4.1, the commit comes from GitHub, or `origin` before the local branch; detached checkout in the wiring case |
 | S-1-5 | major | Keys behind an escape are missed | Fixed: §4.9, tested on the match as proposed; also `\0`, `\xNN` and `\uNNNN`, and the search goes on right after a rejected match |
-| S-1-6 | major | Usual placeholders turn an old project red | Fixed another way: §4.9. The proposed rule would drop every OpenSSH private key (a row of `A`), and old Slack keys, which have no capital. So: eight equal characters instead of five, the whole key is looked at, and `slack` and `private-key` have their own rule. All listed placeholders pass; of 300,000 random keys none was lost |
+| S-1-6 | major | Usual placeholders turn an old project red | Fixed another way: §4.9. The proposed rule would drop every OpenSSH private key (a row of `A`), and old Slack keys, which have no capital. So: eight equal characters instead of five, the whole key is looked at, and `slack` and `private-key` have their own rule. Corrected by fix-check 1, F2: not all usual placeholders passed, and some random keys are lost now |
 | S-1-7 | major | Nobody is told to compare the owner's words of an allowed key | Fixed: §4.9, PRF-009 (`verifier_brief.md`, `milestone-gate` §4, the owner is told); §3's table; an entry that cannot be compared counts as new |
 | S-1-8 | minor | "Revoke it first" is harmful for a public web key | Fixed: §4.9, own advice for `google` and `private-key`, in section 6 and `HUMAN_GUIDE` too |
 | D-1-7, S-1-9 | minor | A task can vanish, or its box be written another way, after the PASS | Fixed: §4.2, every task id of the checked commit must be there; boxes behind `*`, `+` and numbers count, in §4.6 too |
@@ -36,3 +36,21 @@ Two reviewers side by side, each with its own probes, against the plan at `1613f
 **Simplified:** one line is read instead of a grammar for prose; the green run is the gate's own answer instead of a second judgement of each job; one way to ask GitHub. No feature and no security property was removed.
 
 A fix-check follows, on these changes only.
+
+## Fix-check 1 (2026-12-28)
+
+One reviewer, which wrote none of the plan, against `60adf4e`. Verdict FAIL: 0 blockers, 2 majors, 7 minors, all of them wording. It found the other dispositions of round 1 correct and complete. The planner fixed all nine and rejected none; the prototype carries the changes and passes 103 checks of its own (80 before).
+
+| Id | Severity | Finding | Disposition |
+|---|---|---|---|
+| F1 | major | A forgotten record ends in a refusal that names no way out, and costs two full runs, not one | Fixed: §4.3 rule 4, §4.4, second `ci:` case. Changed: before the merge the message says to go back to draft first, because since F3 a manual run no longer helps there |
+| F2 | major | Usual placeholders such as `YOUR_API_KEY_HERE` behind `sk-ant-` + `api03-` are still reported | Fixed: §4.9, four telling words; the five texts stand in the second `keys:` case. The claims in §2 and in S-1-6 are corrected: 14 of 300,000 random keys were lost. Changed: the words are looked for in the key itself, not in a path after it, since a real key before `/example/` would have been dropped |
+| F3 | minor | After "ready" a manual run is accepted in place of the ready run | Fixed: §4.3, "Before the merge"; first `ci:` case; R24. The recorded merges of pull requests 4 to 6 still find their run |
+| F4 | minor | The user's git settings change the file lists | Fixed: §4.1; a `plan:` case |
+| F5 | minor | A conflict settled by keeping one side whole is not seen in two cases | Fixed as a stated limit: §2, §3, §7 |
+| F6 | minor | A real key is dropped for what follows it, or missed behind a colour code | Fixed: §4.9; first `keys:` case. A colour code may have 20 digits and `;`, enough for the long form |
+| F7 | minor | A program that only names the header can be reported | Fixed: §4.9, the `private-key` row. A SHA-1 on the next line is still reported |
+| F8 | minor | A green run without a job `CI gate` gets advice that never helps | Fixed: §4.3 rule 3; R23 |
+| F9 | minor | Four gaps in the text | Fixed: §4.1 (`--base`), §4.3 (`--repo`), §4.2 (three messages say what to do), §2 (what the prototype leaves out) |
+
+The number of cases (14 and 9) and of rules (53) is unchanged. A second fix-check follows, because this one found majors.

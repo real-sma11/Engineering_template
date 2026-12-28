@@ -1,6 +1,6 @@
 # Plan 009: The close-out guard and the CI gate prove that a plan is closed, checked and tested at its final code, and the drift check finds leaked keys
 
-**Status:** PROPOSED — revised after design review round 1; fix-check is next
+**Status:** PROPOSED — revised after design review round 1 and its fix-check; a second fix-check, on the last changes only, is next
 **Created:** 2026-12-28
 **Risk class:** Class A — changes the scripts and the CI gate that decide whether a pull request may merge, in every installed project, and adds a security check to them. No product code; the kit has no registry or invariant of its own.
 **Branch:** plan/009_step_checks, new off `main` c41d3d1, with `main` 11ac5e0 merged in (built after Plans 006 and 007, on the `main` that holds them)
@@ -46,7 +46,7 @@ So this part extends the guard that already stands at this point, and builds not
 
 **A contradiction in the texts.** `milestone-gate` says "nothing is committed after" the final commit, and the verdict and the run must stand in a record. A commit cannot name its own run. Plan 005 solved it: a final *code* commit, then one commit with records only.
 
-**Prototype.** One script holds both parts as §4 describes them. It passes 80 checks of its own, in throwaway repositories, and was run on the kit's real history:
+**Prototype.** One script holds both parts as §4 describes them, except the allow list, `--only`, the WARNs and the CI step: those are not tried yet. It passes 103 checks of its own, in throwaway repositories, and was run on the kit's real history:
 
 | Head | Plan and record | Complete green run |
 |---|---|---|
@@ -58,9 +58,9 @@ So this part extends the guard that already stands at this point, and builds not
 | The same after a clean merge of a newer `main` | Passes; refused against an old copy of `main` | A new run is due |
 | Nine other commits | — | Right each time: 4 green, 3 red, 2 without a full run |
 
-The whole guard took 6 calls and 3 seconds. `git log --remerge-diff` lists nothing after a clean merge of `main` that touched the same file, and lists the file after a resolved conflict. It needs Git 2.36 (2022).
+The whole guard took 6 calls and 3 seconds. `git log --remerge-diff` lists nothing after a clean merge of `main` that touched the same file, and lists the file after a conflict resolved in its text. It needs Git 2.36 (2022).
 
-**Leaked keys, in the same prototype:** every sample of the nine kinds was found, also behind an escape such as `\n` or `%3D`. Fourteen placeholders and near misses were not. Of 300,000 random keys none was lost. The branches of Plans 006, 007 and 009 with their history gave no hit, in 0.3 seconds each. 47,000 files (2.8 GB) of an installed system took 20 seconds and gave ten hits, all private keys.
+**Leaked keys, in the same prototype:** every sample of the nine kinds was found, also behind an escape such as `\n` or `%3D`, and with a colour code before it or a ruled line after it. Twenty placeholders and near misses were not; `AKIA` followed by `1234567890ABCDEF` still is, and needs an entry in the allow list. Of 300,000 random keys 14 were lost, because they held one of the words of §4.9 by chance. The branches of Plans 006, 007, 009 and 010 with their history gave no hit, in 0.3 seconds each. 68,000 files (3.8 GB) of an installed system took 8 to 23 seconds and gave 14 hits, all private keys.
 
 ## 3. What This Plan Delivers
 
@@ -74,7 +74,7 @@ The whole guard took 6 calls and 3 seconds. `git log --remerge-diff` lists nothi
 | Check | Compared with | Proves | Does not prove |
 |---|---|---|---|
 | Complete green run | GitHub | These jobs ran and passed on this code | That the tests are good |
-| Nothing but records changed after the PASS | git | The verdict is not older than the code | That a verifier ran, or was someone else: an agent wrote the line |
+| Nothing but records changed after the PASS | git | The verdict is not older than the code | That a verifier ran, or was someone else: an agent wrote the line; that a conflict settled by keeping this branch's whole file (deleted on the other side, or binary) was re-checked |
 | Status, ticks, results | The plan file | The plan says it is finished, with every task the checker saw | That a result is true (the verifier repeats the commands), or that code on a branch with another name belongs to a plan, when the pull request does not touch that plan |
 | The CI step | GitHub ran it | The plan checks were not skipped | Anything more |
 | Leaked keys | The files and commits in git | No text in one of nine well-known formats is there, or it is listed as allowed (the script cannot tell by whom) | That there is no secret: passwords, connection strings and other formats are not seen |
@@ -85,20 +85,20 @@ An agent that writes a false line still gets through. The checks catch forgettin
 
 | Step | Output tokens | Cached input | Dollars |
 |---|---|---|---|
-| Design review, one round, a revision and a fix-check (4 agents) | 60,000 | 7 million | $4 to $7 |
+| Design review, one round, two revisions and two fix-checks (6 agents) | 80,000 | 10 million | $6 to $10 |
 | PRF-001 to PRF-005, guard, linter, CI step, tests (1 agent) | 70,000 | 11 million | $4 to $8 |
 | PRF-006 to PRF-010, leaked keys, texts, records (1 agent) | 55,000 | 9 million | $4 to $9 |
 | PRF-011 and PRF-012, breaks, independent check, fixes, close-out (2 agents) | 60,000 | 10 million | $4 to $8 |
 | Main session | 20,000 | 4 million | $2 to $3 |
-| **Total** (before the review $16 to $31) | | | **$18 to $35** |
+| **Total** (before the review $16 to $31) | | | **$20 to $38** |
 
 ## 4. Design Detail
 
 ### 4.1 Which plan, and which commits
 
-All reading is from git at the head commit of the pull request, never from the working folder. File lists are read with `-z` and `--full-tree`, and every `git log` and `git diff` has `--no-renames`: a code file moved into a records folder counts as changed code.
+All reading is from git at the head commit of the pull request, never from the working folder. File lists are read with `-z` and `--full-tree`, and every `git log` and `git diff` has `--no-renames --no-relative`, and `git log` `--no-show-signature`: a code file moved into a records folder counts as changed code, and the user's git settings do not change a list.
 
-- **The default branch.** `--may-ready-or-merge` takes its commit from GitHub. A name given with `--base` is read as `refs/remotes/origin/<name>` first, then `refs/heads/<name>`.
+- **The default branch.** `--may-ready-or-merge` takes its commit from GitHub. A name given with `--base` is read as `refs/remotes/origin/<name>` first, then `refs/heads/<name>`. Without `--base`: as `--may-push` does today (`ENG_DEFAULT_BRANCH`, `origin/HEAD`, `main`).
 - **A commit that is not here** is refused with `git fetch origin`, for a fork `git fetch origin pull/<N>/head`. A git error is never read as "the file does not exist".
 - **Records** are `docs/plans/`, `docs/gate-reports/plan-NNN/`, `docs/handoff/`, `docs/plan_sequence.md`, `docs/follow_ups.md`, `docs/manual_smoke_check.md` and `docs/operations/things_to_do_at_launch.md`. Everything else counts as code, `docs/authority/` and a kept rules folder included.
 - **Only records changed** since the merge base: no proof is needed.
@@ -132,10 +132,11 @@ The hash has 7 to 40 characters and is the commit the check read; `FAIL` has the
 | `lintText` of `plan-lint.mjs` gives a FAIL | its message |
 | No `gates.md` | `docs/gate-reports/plan-NNN/gates.md does not exist` |
 | The header has no such line, or two, or it is not filled in | ``<gates>: its header needs exactly one line **Last check:** PASS at `<hash of the final code commit>` `` |
-| It says FAIL | `<gates>: the last check is a FAIL` |
-| That commit is not in the history of the head | `<gates>: <hash> is not a commit of this branch` |
-| Code changed after it | `the PASS is for <hash>; changed since, without a check: <up to five paths>` |
+| It says FAIL | `<gates>: the last check is a FAIL: <check again>` |
+| That commit is not in the history of the head | `<gates>: <hash> is not a commit of this branch: <check again>` |
+| Code changed after it | `the PASS is for <hash>; changed since, without a check: <up to five paths>: <check again>` |
 
+- `<check again>` stands for `have the head checked, then write its hash in "Last check"`.
 - A box counts behind `-`, `*`, `+` or a number. Comments and fenced code are removed first, in both files.
 - "Changed after it" is `git log --remerge-diff --no-renames --name-only <hash>..<head> --not <default branch>`, without records. An older Git gives: `this check needs Git 2.36 or newer`.
 - A pass names what it used: the plan, the checked commit, the head.
@@ -145,25 +146,26 @@ The hash has 7 to 40 characters and is the commit the check read; `FAIL` has the
 
 Only in `--may-ready-or-merge`.
 
-**`gh api` only.** The whole mode, the two questions it asks today included, reads `repos/{owner}/{repo}` (`default_branch`), `pulls/<N>` (state, draft, head), `pulls?state=open`, `compare/<default>...<head>` (how far behind, and the default branch's commit), `actions/runs?head_sha=…` and each run's `jobs`; lists page by page. `gh auth status` goes. `codex/.codex/guard.mjs` reads the default branch in the same way.
+**`gh api` only.** The whole mode, the two questions it asks today included, reads `repos/{owner}/{repo}` (`default_branch`), `pulls/<N>` (state, draft, head), `pulls?state=open`, `compare/<default>...<head>` (how far behind, and the default branch's commit), `actions/runs?head_sha=…` and each run's `jobs`; lists page by page. `--repo owner/name` stands in the address in place of `{owner}/{repo}`. `gh auth status` goes. `codex/.codex/guard.mjs` reads the default branch in the same way.
 
 The runs of `.github/workflows/ci.yml` at a commit are read from the newest to the oldest. **The first that fits decides:**
 
 1. Not finished: refused, `run <id> is still going`. A draft's own run finishes in seconds.
 2. It ended in success and its job `CI gate` succeeded: **proof**. That job is red on a draft and when a needed job did not succeed; the drift check `ci-gate` holds every job to it.
-3. It failed, timed out or did not start, and a job other than `CI gate` failed, or there is no job at all: refused, `run <id> failed: <jobs>`.
-4. Otherwise (cancelled, or a draft's run with skipped jobs): the next run.
+3. It ended in success and has no job `CI gate`: refused, `run <id> has no job "CI gate": see the drift check ci-gate`.
+4. It failed, timed out or did not start, and a job other than `CI gate` failed, or there is no job at all: refused, `run <id> failed at <commit>: <jobs>. Fix it, then: gh workflow run ci.yml --ref <branch>`. Before the merge it says `Back to draft (gh pr ready --undo), fix it, then: …`, because a manual run does not count there.
+5. Otherwise (cancelled, or a draft's run with skipped jobs): the next run.
 
-None left: refused, `no complete green run of <commit>: gh workflow run ci.yml --ref <branch>, then watch it`.
+None left before "ready": refused, `no complete green run of <commit>: gh workflow run ci.yml --ref <branch>, then watch it`.
 
 - **Before "ready"** (the pull request is a draft): the head, or an earlier commit whose files differ from the head's only in records. The guard walks back along first parents, compares the two trees, and stops at the first that differs in code. So after a merge that brought code an older run no longer counts, though the PASS stays valid.
-- **Before the merge** (not a draft): the head only.
+- **Before the merge** (not a draft): the head only, and only runs of the event `pull_request`. None left: refused, `no green ready run of <commit> yet: wait for it; if it was cancelled, run it again (gh run rerun <id>)`.
 - **Nothing to ask for:** when `ci.yml` does not exist at the head, one line says that the CI run was not checked. When the default branch has no `ci.yml` that can be started by hand, the check before "ready" says so and passes; this is the setup's first pull request (`AI_SETUP_GUIDE.md`, phase 8 step 7). The check before the merge still applies.
 - `gh` missing, failing or lacking the right to read Actions: exit 2 with its message, never a pass.
 
 ### 4.4 The step in the CI gate
 
-Ruled 3a on 2026-12-28: GitHub blocks the merge too. The price of a forgotten record is one more commit and CI run.
+Ruled 3a on 2026-12-28: GitHub blocks the merge too. The price of a forgotten record is one more commit and two more full runs: one before "ready", because the red ready run is newer than the green one, and the ready run.
 
 A step "The plan of a ready pull request is closed" goes into `drift-check` in `root/dot-github/workflows/ci.yml` and into `quick` in the kit's own `ci.yml`, both with `fetch-depth: 0`. The step always runs, and its script asks for the event first:
 
@@ -230,11 +232,11 @@ An entry `leaked-keys` in `CHECKS` of `drift-check.mjs`, about 60 lines, without
 | `npm` | `npm_` and 36 | github.blog, "npm's new access token format" |
 | `openai` | `sk-proj- sk-svcacct- sk-admin-`; the old `sk-…T3BlbkFJ…` | Only `sk-admin-` is in OpenAI's reference; the others come from OpenRouter's list of formats |
 | `anthropic` | `sk-ant-` and 20 | platform.claude.com, "API keys" (`sk-ant-...`) |
-| `private-key` | `-----BEGIN … PRIVATE KEY-----` followed by key text; the header alone is not a key | RFC 7468 |
+| `private-key` | `-----BEGIN … PRIVATE KEY-----` followed within 200 characters, none of them `{`, `}` or `;`, by key text (40 characters of base64); the header alone is not a key | RFC 7468 |
 
-**What may stand before a key** (all kinds but `private-key`, where anything may): nothing, any character but a letter or digit, or the end of an escape: `\n`, `\r`, `\t`, `\0`, `\xNN`, `\uNNNN`, `%NN`. Test this on the match (in the expression it is 25 times slower); after a rejected match go on one character later.
+**What may stand before a key** (all kinds but `private-key`, where anything may): nothing, any character but a letter or digit, or the end of an escape: `\n`, `\r`, `\t`, `\0`, `\xNN`, `\uNNNN`, `%NN`, or a colour code (`[`, at most 20 digits and `;`, `m`), as in saved logs. Test this on the match (in the expression it is 25 times slower); after a rejected match go on one character later.
 
-**A placeholder is not a key.** A match is dropped when one character stands eight times in a row, or when its text after the fixed start lacks a capital or a small letter. Exceptions: `aws` has only capitals; some old `slack` keys have only small letters, so the rule in the table stands instead; `private-key` is dropped only when its first 40 characters are all the same, because every OpenSSH key holds a long row of `A`.
+**A placeholder is not a key.** A match is dropped in two cases. The first: the key itself (the match and the letters, digits, `_` and `-` that follow it) has one letter or digit eight times in a row, or contains `your`, `example`, `placeholder` or `abcdefghij` in any letter case. A path after the key, or a ruled line of `-` or `=`, does not count. The second: its text after the fixed start lacks a capital or a small letter. Exceptions: for `aws`, which has only capitals, and `slack`, where some old keys have only small letters, the second case does not apply, and for `slack` the rule in the table stands instead; `private-key` is dropped only when its first 40 characters are all the same, because every OpenSSH key holds a long row of `A`.
 
 Most lengths come from known keys; the vendors rarely publish them. Google's newer `AQ.` keys are undocumented and left out.
 
@@ -308,7 +310,7 @@ node -e 'for (const f of process.argv.slice(1)) { const t = require("fs").readFi
 **The rules of PRF-011:**
 
 - **Plan and record:** R1 Status · R2 open box · R3 the same behind `*` · R4 result · R5 no readable task · R6 linter FAIL · R7 one line "Last check" · R8 FAIL · R9 foreign commit · R10 code after the PASS · R11 code moved into records · R12 `docs/authority/` · R13 merge conflict · R14 task removed · R15 `origin` first · R16 branch number · R17 plan changed on another branch · R18 new PROPOSED plan · R19 plan removed · R20 missing commit · R21 §4.5 without a date · R22 §4.5 added after the PASS.
-- **Runs and step:** R23 `CI gate` job · R24 cancelled · R25 newer failed · R26 still going · R27 no jobs · R28 earlier commit before the merge · R29 code merged in after the run · R30 `gh` failing · R31 the step on a ready pull request.
+- **Runs and step:** R23 `CI gate` job, not green or not there · R24 cancelled, a manual run in its place before the merge · R25 newer failed · R26 still going · R27 no jobs · R28 earlier commit before the merge · R29 code merged in after the run · R30 `gh` failing · R31 the step on a ready pull request.
 - **Leaked keys:** R32 to R40 one pattern each · R41 text before a key · R42 placeholders · R43 their exception for private keys · R44 Slack's last part · R45 UTF-16 · R46 white space in the fingerprint · R47 earlier commits · R48 exact match of an entry · R49 its WARN · R50 git failing · R51 four characters printed · R52 files not there · R53 control characters.
 
 Checked at `1613fb8` on 2026-12-28: every command above that must fail does, with the counts in brackets.
@@ -325,12 +327,12 @@ Checked at `1613fb8` on 2026-12-28: every command above that must fail does, wit
   - "Last check": missing, twice, in a comment, FAIL, `FAIL (was PASS at …)`, an unknown commit, the template's own line not filled in, no record: refused; that line filled in passes
   - code after the PASS, `docs/authority/`, a code file moved into records: refused; records are not
   - a task removed after the PASS
-  - a clean merge keeps the PASS, a resolved conflict does not; `origin` before an older local branch; a commit that is not here
+  - a clean merge keeps the PASS, a conflict resolved in its text does not; the same answers with `diff.relative` and `log.showSignature` set; `origin` before an older local branch; a commit that is not here
   - the table of §4.1, row by row, on a branch `claude/…`; records only; no plan
   - the line of §4.5: accepted, without a date, added after the PASS; a file name and a Status with a line break and `::error::`
 - `ci:` (4)
-  - §4.3 on 13 recorded answers (`d68fe21`, `bc56ff4`, `0f9ebc4`, `5e61180`, `c141d8e`, `b0c9c53`, `cf95d3e`, `04c9f6d`, `d0ae348`, `af5d087`, `cb15709`, `4598040`, `879dc71`), and made-up ones: still going, no jobs, no `CI gate`, a job the gate lets skip, a red run newer than a green one
-  - an earlier commit before "ready": only records differ, also across a merge; the merge brought code; before the merge never
+  - §4.3 on 13 recorded answers (`d68fe21`, `bc56ff4`, `0f9ebc4`, `5e61180`, `c141d8e`, `b0c9c53`, `cf95d3e`, `04c9f6d`, `d0ae348`, `af5d087`, `cb15709`, `4598040`, `879dc71`), and made-up ones: still going, no jobs, no `CI gate`, a job the gate lets skip, a red run newer than a green one, a cancelled or missing ready run beside a green manual one
+  - an earlier commit before "ready": only records differ, also across a merge; the merge brought code; before the merge never; a red ready run of a forgotten record, one commit before the head, refused with its commit and the command, then accepted after a new full run
   - no workflow file, and one that cannot be started by hand
   - another ready pull request on the second page, a branch behind; `gh` missing or refused gives exit 2; the Codex guard passes the call on
 - `wiring:` (1) in both workflow files the step has no condition, the whole history and the five values of §4.4 from the environment; its script gives the right exit code for a draft, a ready pull request, an unreadable flag, a manual run and a push, in a detached checkout with only `origin/*`
@@ -338,8 +340,8 @@ Checked at `1613fb8` on 2026-12-28: every command above that must fail does, wit
 
 **The 9 cases of `tests/leaked-keys.test.mjs`** (all `keys:`, in throwaway repositories):
 
-- each kind is found and named by file, line, kind, four characters and fingerprint, and no output holds more; behind each escape, an underscore and a rejected match; an OpenSSH key; an old Slack key
-- near misses and placeholders pass, for each kind: a test key, a public key, a short prefix, AWS's example, a header without key text, `your-api-key-here`, rows of `x`
+- each kind is found and named by file, line, kind, four characters and fingerprint, and no output holds more; behind each escape, a colour code, an underscore and a rejected match; directly before a ruled line, or a path with `example` in it; an OpenSSH key; an old Slack key
+- near misses and placeholders pass, for each kind: a test key, a public key, a short prefix, AWS's example, a header without key text or in a line of code, `your-api-key-here`, rows of `x`; and by name `sk-ant-` + `api03-YOUR_API_KEY_HERE`, `sk-proj-` + `YourOpenAIApiKeyGoesHere`, `sk_live_` + `YourStripeSecretKeyHere`, `xoxb-` + `1234567890-your_bot_token_here`, `ghp_` + the alphabet in both cases
 - UTF-16, CRLF, a binary file, a link (where the system makes them), a tracked file that is gone
 - a key added and removed on the branch, or made in a merge, fails; one the default branch had does not
 - an entry allows one text in one file, gives a WARN until the default branch has it or when that cannot be read; a broken list fails
