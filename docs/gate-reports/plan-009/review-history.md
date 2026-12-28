@@ -67,3 +67,5 @@ Another reviewer checked only the third revision. Verdict FAIL: 0 blockers, 1 ma
 | G4 | minor | The case for `diff.relative` cannot fail from the top folder | Fixed: §7 |
 | G5 | minor | Plan 006 does not merge a `ci.yml` changed on both sides | Fixed: §4.7 |
 | G6 | minor | `--only` with a check that does not apply is undefined | Fixed: §4.9 |
+
+Review finished at `aedd3f8`.
