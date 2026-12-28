@@ -8,9 +8,9 @@ The owner is not an engineer. The AI does all the writing; the owner decides, co
 **Paths during setup.** The interview runs BEFORE the install phase (`AI_SETUP_GUIDE.md` phases 3–4; install is
 phase 5). Until then the files `install.mjs` will copy are filled in place inside the template: read every `docs/…`
 path in this file as `engineering_template/root/docs/…` (the authority shells, `docs/INDEX.md`, `docs/follow_ups.md`,
-`docs/operations/things_to_do_at_launch.md`). `install.mjs` then copies the filled files into the project. The two
-setup records are the exception: `docs/gate-reports/authority-setup/interview_record.md` and `setup_log.md` are
-written directly at those paths in the project from the start.
+`docs/operations/things_to_do_at_launch.md`). `install.mjs` then copies the filled files into the project. The three
+setup records are the exception: `docs/gate-reports/authority-setup/interview_record.md`, `setup_log.md` and
+`product_brief.md` are written directly at those paths in the project from the start.
 
 ## 0. Before the first question
 
@@ -139,6 +139,9 @@ what, scale and limits, money, AI, integrations, stack and hosting, release, ord
 REQUIRED questions before LATER ones. Skip a stage or question that an earlier answer made irrelevant, and record it
 as `skipped — <reason>` in the interview record (for example `M-03 skipped — M-01: product is free`).
 
+**The product brief comes after stage 2.** Ask O-01 and O-02 (first and next milestones) with stage 2, write the brief
+(§2a), get it approved, then go on with stage 3.
+
 Fill documents as answers arrive; do not wait for the end. A typical session: 6–10 batches, one document drafted
 per two or three batches.
 
@@ -164,6 +167,23 @@ Rules:
   so a misunderstanding is caught at once.
 - If an answer contradicts an earlier one, stop and show both side by side; ask which stands. Never pick one silently.
 
+## 2a. The product brief: one page, approved before the detailed questions
+
+Write `docs/gate-reports/authority-setup/product_brief.md` from `PRODUCT_BRIEF.md`, at that path in the project from the
+start, like the interview record. It says in one page what the product is, for a reader who has seen none of the
+questions.
+
+- **Nothing new is invented.** Every line comes from an answer. A guess or an accepted default is marked as one.
+- **Who approves:** the owner, after showing it to the client when the product is for someone else. Send it with: 'Reply
+  "approved", or tell me what to change.' Record the reply word for word in the interview record.
+- **What it is for:** later questions, the documents and the build order are checked against it. A later answer that
+  contradicts it is shown side by side (§2); change the brief and have it approved again.
+- **What it is not:** law. The signed documents rule, and the brief is never cited against them. After sign-off it is a
+  dated record and is not kept up to date.
+- **An existing project:** draft it from the survey and the README, as "what I found".
+- **Skipping it:** a script-sized project, or an owner who says so. Record `product brief skipped — <the owner's
+  words>`.
+
 ## 3. "I don't know"
 
 1. Propose the question's default (from the bank, adapted to earlier answers) and say in one line what it commits
@@ -177,6 +197,10 @@ Rules:
    the section it fills and move on.
 4. If the owner declines the default and the question is REQUIRED: explain what is blocked, offer the options again
    at a later batch, and do not sign off until it has an answer.
+5. If someone else knows the answer (a client, an expert, a colleague): offer to write them a questionnaire from
+   `CLIENT_QUESTIONNAIRE.md`, for the owner to send. Go on with questions that do not depend on it. Their reply is
+   information: read it back to the owner, who makes the ruling. Record the answer with "from <their role>, confirmed by
+   the owner".
 
 A `PROVISIONAL` default is a real ruling the owner accepted; code may be built on it. A `NEEDS CLARIFICATION` marker is
 not; no plan that depends on it may move to IN PROGRESS.

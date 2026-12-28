@@ -14,6 +14,7 @@ docs/gate-reports/
     design-rounds/      the reviewers' findings files, one per reviewer per round (r1-design.md, r1-security.md, ...)
   authority-setup/
     interview_record.md the setup interview record (authority_interview FILLING_PROTOCOL §0); append-only after sign-off
+    product_brief.md    the one-page product brief the owner approved (FILLING_PROTOCOL §2a), unless it was skipped
     setup_log.md        the setup AI's progress, one entry per finished phase (AI_SETUP_GUIDE phase 0)
     as_built_survey.md  existing projects: the read-only survey of the code and old documents (phase 2)
     conformance_gaps.md existing projects: where the code differs from the signed law, and each gap's ruling (phase 4)

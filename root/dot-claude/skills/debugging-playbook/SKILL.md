@@ -31,6 +31,15 @@ job skipped. Never trust the top-level green; verify the layer under it.
 
 Write the classification and its evidence in your notes before fixing anything.
 
+## 1a. The code is wrong: make it fail on command first
+
+1. **One command.** Before you explain the cause, find one command that fails with the exact symptom that was
+   reported, and run it. A test is best; a request, a script or a replayed input also counts. If you cannot build one,
+   say what you tried and what you need.
+2. **Shrink it.** Remove inputs and steps one at a time while it still fails. What is left becomes the regression test.
+3. **Three to five possible causes, ranked.** Each says what will change if it is right. Test one at a time.
+4. **Mark temporary logging** with one unique tag, and remove every line that has it before you finish.
+
 ## 2. Exact commands
 
 ```bash
@@ -97,8 +106,20 @@ runner before raising a budget, and raising a budget is a recorded decision, not
 
 Every defect found — in your area or not — is written into a plan file the same day: an existing plan that owns
 the area, a defects plan, or a new numbered plan (`PROPOSED`). Include the reproduction, the evidence and the
-user-visible effect. A defect mentioned only in the conversation is lost when the session ends. Defects that need a
-product decision also go to the owner as a decision brief.
+user-visible effect. A sub-agent reports the defect; the orchestrator has it written down. A defect mentioned only
+in the conversation is lost when the session ends. Defects that need a product decision also go to the owner as a
+decision brief.
+
+## 6a. Before a defect counts as fixed
+
+- **The cause is proven.** Changing only the cause turns the failure on and off.
+- **It is a cause, not the symptom in other words.** "The value was empty" needs one more question: what allowed it?
+- **Its siblings are found.** Search for the same mistake elsewhere, and keep the search and its output. Fix those
+  inside your write set and name them in your hand-over, so that they are listed under "Deviations". Report the rest:
+  the orchestrator has them written into a plan file (§6).
+- **The gap that let it through is closed.** Name the test, gate or review that should have caught it. Fix it inside
+  your write set, or report it.
+- **It came back?** Then the earlier cause was wrong. Start again at §1a; do not patch on top.
 
 ## 7. Before you "fix" something that looks unfinished
 

@@ -7,11 +7,12 @@ This queue tracks changes to the kit. Installed projects receive their own [queu
 | Plan | Requested | State |
 |---|---|---|
 | [001 · Local Codex support](plans/001_codex_support.md) | 14 December 2026 | IN PROGRESS. Windows preview implemented. Release qualification open. |
-| [002 · Install chosen components](plans/002_install_components.md) | 15 December 2026 | IN REVIEW on `install-components`. Built, tested and independently checked; waits for the owner to mark it ready and merge. [Handoff](gate-reports/plan-002/memory.md) · [gate record](gate-reports/plan-002/gates.md). |
+| [002 · Install chosen components](plans/002_install_components.md) | 15 December 2026 | DONE. Merged as #4 on 28 December 2026. [Handoff](gate-reports/plan-002/memory.md) · [gate record](gate-reports/plan-002/gates.md). |
 | 003 · Hybrid runtime | 16 December 2026 | PARKED by the owner. [Draft #3](https://github.com/real-sma11/Engineering_template/pull/3) closed without merging. Branch `plan/003_hybrid_runtime` kept. |
 | 004 · Hybrid qualification | 17 December 2026 | ON HOLD with 003. Proposal only, on `plan/004_hybrid_qualification`. |
+| [005 · Skill wording, the product brief and `/feature`](plans/005_skill_wording.md) | 28 December 2026 | DONE. Pull request #5, 28 December 2026. [Gate record](gate-reports/plan-005/gates.md) · [design review](gate-reports/plan-005/review-history.md) · [trial](gate-reports/plan-005/trial.md). |
 
-Plan 001 shipped as an optional preview in PR #2. Its live checks remain open. Numbers 003 and 004 are taken; do not reuse them.
+Plan 001 shipped as an optional preview in PR #2. Its live checks remain open. Numbers 003 and 004 are taken; do not reuse them. What comes after 005 is a draft roadmap the owner has not ruled: [roadmap](gate-reports/plan-002/memory.md).
 
 | For | Read |
 |---|---|

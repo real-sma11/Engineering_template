@@ -23,6 +23,7 @@ its protocol from scratch costs a lot and usually misses a lesson.
 |---|---|---|
 | `orchestrator` | You are the main session: starting up, picking the next plan, delegating, verifying stages, closing out, merging, keeping the owner informed | Doing a build task yourself (`build-stage`) |
 | `change-control` | Before any change: risk class, plan number, branch / draft PR / squash merge, required CI checks, what needs the owner's sign-off, follow-ups and manual checks | Writing the plan body (`plan-authoring`) |
+| `feature` | The owner wants something new in the product (`/feature`): guided questions, a check against the authority documents, a note they approve, a plan | A defect (`debugging-playbook`); a feature already in a plan |
 | `plan-authoring` | Writing or revising a plan file to the format: evidence, current state, design, tasks with checkable acceptance, markers, size limit, splitting | The rules for numbering and merging (`change-control`) |
 | `spec-extraction` | Turning an implementation spec into a plan's design and task list (the seven categories); full-file reading of governing documents | Writing the plan's other sections (`plan-authoring`) |
 | `design-review` | Running a design-review round on a plan: the two lenses, what a finding is, the fix pass, the fix-check, the round budget | Reviewing finished code (`pre-merge-verifier`) |
@@ -45,7 +46,7 @@ The agent files in `.claude/agents/` name the same skills; the model tiers match
 
 | Role (agent file) | Model tier | Always | Also, when |
 |---|---|---|---|
-| Orchestrator (main session) | {{MODEL_STRONG}} | `orchestrator`, `change-control` | `decision-briefs` (asking the owner), `handoff` (session end), `milestone-gate` (close-out), `drift-check`, `debugging-playbook` |
+| Orchestrator (main session) | {{MODEL_STRONG}} | `orchestrator`, `change-control` | `decision-briefs` (asking the owner), `feature` (the owner wants something new), `handoff` (session end), `milestone-gate` (close-out), `drift-check`, `debugging-playbook` |
 | `planner` | {{MODEL_STRONG}} | `change-control`, `plan-authoring` | `spec-extraction` (the plan builds from a spec) |
 | `design-reviewer` | {{MODEL_STRONG}} | `design-review`, `validation-and-qa`, `debugging-playbook` | `invariants` (the plan touches one) |
 | `reviewer` — design-review lens | {{MODEL_STRONG}} | `design-review`, `validation-and-qa`, `debugging-playbook` | `invariants` |
@@ -53,7 +54,7 @@ The agent files in `.claude/agents/` name the same skills; the model tiers match
 | `reviewer` — pre-merge verifier | {{MODEL_STRONG}} | `pre-merge-verifier`, `validation-and-qa`, `debugging-playbook` | domain skills the brief names |
 | `implementer` | {{MODEL_CHEAP}} | `build-stage`, `validation-and-qa` | the domain skills the brief names (`migration-authoring`, `invariants`, …) |
 | `integrator` | {{MODEL_STRONG}} | `build-stage`, `validation-and-qa`, `debugging-playbook` | `invariants` and `change-control` (Class A); domain skills the brief names |
-| `fixer` | {{MODEL_STRONG}} | `build-stage`, `validation-and-qa` | `milestone-gate` (close-out) |
+| `fixer` | {{MODEL_STRONG}} | `build-stage`, `validation-and-qa` | `debugging-playbook` (a defect in the code), `milestone-gate` (close-out) |
 | `mechanic` | {{MODEL_STRONG}} | the skill the brief names, if any | — |
 | `project-map` | {{MODEL_STRONG}} | none | — |
 

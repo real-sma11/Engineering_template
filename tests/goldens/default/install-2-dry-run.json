@@ -2,7 +2,7 @@
   "exit": 0,
   "stdout": [
     "install: DRY RUN into <ROOT>",
-    "would be created: 83",
+    "would be created: 84",
     "  CLAUDE.md",
     "  docs/INDEX.md",
     "  docs/authority/README.md",
@@ -50,6 +50,7 @@
     "  .claude/skills/decision-briefs/SKILL.md",
     "  .claude/skills/design-review/SKILL.md",
     "  .claude/skills/drift-check/SKILL.md",
+    "  .claude/skills/feature/SKILL.md",
     "  .claude/skills/handoff/SKILL.md",
     "  .claude/skills/invariants/SKILL.md",
     "  .claude/skills/migration-authoring/SKILL.md",
@@ -138,7 +139,7 @@
     "  {{TEST_CMD}}  x5 in 5 file(s)",
     "  {{TODAY}}  x4 in 4 file(s)",
     "  {{TYPECHECK_CMD}}  x4 in 4 file(s)",
-    "install: 83 created, 0 skipped-existing, 0 written-as-.new, 3 .gitignore line(s) to append (dry run: nothing was written)",
+    "install: 84 created, 0 skipped-existing, 0 written-as-.new, 3 .gitignore line(s) to append (dry run: nothing was written)",
     ""
   ],
   "stderr": [

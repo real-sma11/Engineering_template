@@ -34,8 +34,8 @@ The owner follows the same nine steps in `HUMAN_GUIDE.md` and `infographic.html`
 will copy is edited **in place** under `engineering_template/root/`: where `FILLING_PROTOCOL.md` or
 `QUESTION_BANK.md` says `docs/authority/…`, `docs/INDEX.md`, `docs/follow_ups.md` or
 `docs/operations/things_to_do_at_launch.md`, read `engineering_template/root/docs/…`. The installer then copies the
-filled files. The two setup records are written at their final paths from the start:
-`docs/gate-reports/authority-setup/setup_log.md` and `docs/gate-reports/authority-setup/interview_record.md`.
+filled files. The three setup records are written at their final paths from the start: `setup_log.md`,
+`interview_record.md` and `product_brief.md` in `docs/gate-reports/authority-setup/`.
 
 ---
 
@@ -110,6 +110,9 @@ file and the text it lacks. For each file:
 3. Commit, and run `--list-components` again until the part reads `installed`.
 4. Where Codex is active and a merged file is a skill, run `node .codex/skills.mjs --apply` and commit the copies with
    the originals.
+
+`--list-components` looks only for the text a new part needs. It does not notice other changes, such as a sharper rule
+or a new skill: compare a file with `--show <file>` to see those.
 
 ---
 
@@ -304,7 +307,8 @@ and its "Not read" section filled.
 2. Ask the stages in this order, REQUIRED before LATER within each: 0 Governance · 1 Product and users · 2 The product
    contract and non-negotiables · 3 Data and its sensitivity · 4 Who may do what · 5 Scale and limits · 6 Money and
    plans · 7 AI features · 8 Integrations and outside apps · 9 Stack and hosting · 10 Release and launch posture ·
-   11 Order of work. Skip what earlier answers rule out, recorded as `skipped — <reason>`.
+   11 Order of work. Skip what earlier answers rule out, recorded as `skipped — <reason>`. After stage 2, with O-01 and
+   O-02 asked early, write the one-page product brief and get it approved before stage 3 (protocol §2a).
 3. **Existing project:** follow protocol §0a. Confirm, don't ask: a question the survey or an existing document
    answers is shown as "what I found" with its source (`file:line` or document and section) for a yes or a
    correction, in the same batches of at most four. Facts about the code (architecture §3–§7, CI in §11) are drafted
@@ -338,7 +342,8 @@ and its "Not read" section filled.
 **Ask the owner:** the question bank, in batches of at most four, as the protocol's mini briefs.
 
 **Exit check:** in the interview record no REQUIRED row is `open`; every row is `answered`, `default-accepted`,
-`later` or `skipped — <reason>`; the Values table has the interview-derived tokens.
+`later` or `skipped — <reason>`; the product brief is approved or recorded as skipped; the Values table has the
+interview-derived tokens.
 
 ---
 
@@ -654,10 +659,11 @@ and merges it.
 
 1. `git status`. Only files you made may be changed. Create the branch: `git switch -c setup/engineering_model`.
    (Setup is the one time work happens in the main checkout; from plan 001 on, builders use worktrees.)
-2. **The interview record.** If the repository is public (`gh repo view --json visibility`), ask the owner before
-   committing `docs/gate-reports/authority-setup/interview_record.md`: (a) keep it out of the repository (add its path
-   as a line to `.gitignore`; it stays on this machine), or (b) commit it with sensitive answers (budget, pricing,
-   legal matters) left out. On a private repository, tell the owner it is committed.
+2. **The interview record and the product brief.** If the repository is public (`gh repo view --json visibility`), ask
+   the owner before committing `interview_record.md` and `product_brief.md` (both in
+   `docs/gate-reports/authority-setup/`): (a) keep them out of the repository (add both paths as lines to `.gitignore`;
+   they stay on this machine), or (b) commit them with sensitive answers (budget, pricing, legal matters, anything a
+   client told the owner) left out. On a private repository, tell the owner they are committed.
 3. Check the identity (`git config user.name`, `git config user.email`). Add only setup files, by path:
    `git add CLAUDE.md .claude/agents .claude/skills .claude/hooks .claude/settings.json .github scripts/eng .gitignore`
    plus each `docs/` file the installer created or you wrote (list them from `git status --porcelain`), the setup log

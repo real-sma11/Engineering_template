@@ -24,7 +24,8 @@ and the owner's instructions — not whole specs and not code beyond what verifi
    pointer) and every entry marked HARD.
 3. Read the handoff `project_state.md` names, whole (an absolute worktree path when it is not yet on
    `{{DEFAULT_BRANCH}}`). Do its "first thing to do" section before anything else.
-4. Read `docs/plan_sequence.md` (the ruled work order). Never reorder it yourself.
+4. Read `docs/plan_sequence.md` (the ruled work order), and any plan `project_state.md` lists as not yet on the
+   default branch. Never reorder it yourself.
 5. Check reality against the handoff: `git log --oneline -5 {{DEFAULT_BRANCH}}`, `gh pr list --state open`,
    `git worktree list`. Where they disagree, reality wins; note the difference in the resume log.
 6. Open (or create) the session resume log in the scratch directory: one line per event, newest last — what
@@ -84,9 +85,15 @@ agent's.
    task goes to the `integrator`; the first builder never retries its own failed work.
 6. A task that fails twice: stop, and tell the owner what the task needs, what was tried, what failed,
    and which spec section governs it.
+7. A builder reports that an acceptance is wrong: check it yourself. If it is, revise the plan and record the old and
+   new wording under "Deviations" in the gate record. Get the owner's ruling first when it changes what users get or
+   touches anything in `change-control` §4 (a limit, a check, an invariant, a security property, an earlier decision).
+   A Deviations entry never replaces that ruling.
 
-New work discovered mid-build is not silently added: if it is needed to meet an existing task's acceptance, do it
-in the same plan; if it is a new feature or a new decision, it goes to the owner as a decision brief.
+New work discovered mid-build is not silently added: if it is needed to meet an existing task's acceptance, or is the
+same mistake as a defect fixed here and lies within this plan's files and risk class, do it in the same plan and list it
+under "Deviations" in the gate record. Other copies and other defects go into a plan file (`debugging-playbook` §6). A
+new feature, a new decision or anything in `change-control` §4 goes to the owner as a decision brief.
 
 ## 5. Close-out and merge (in this order)
 

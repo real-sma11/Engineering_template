@@ -150,6 +150,13 @@ At the end the AI tells you what is done, what you still owe, and offers to dele
 
 Stages that do not apply are skipped (no money → stage 6 skipped; no AI features → stage 7 skipped).
 
+### The product brief
+
+After the first three stages the AI writes one page: the problem, who it is for, what the first version does, what it
+will not do, and how you will know it worked. If you are building for a client, this is the page to show them. Reply
+"approved" or say what to change; the detailed questions start after that. It guides the rest of the interview, but the
+documents you sign later are the law.
+
 ### How to answer
 
 Each question comes as a small brief with lettered options and a recommendation. Answer briefly, numbered by
@@ -162,6 +169,9 @@ The AI offers a sensible default and says what it commits you to and what changi
 accept, it is written as **provisional**: usable now, listed for you to revisit before launch. If you decline and the
 question can wait, it is written as an open question that blocks only the work that depends on it. A few questions
 are required; for those the AI asks again later.
+
+When someone else has the answer, such as your client, ask the AI for a questionnaire: one page you can send them. Their
+answers come back to you, and you decide.
 
 ### Read-back, sign-off, and why the documents become read-only
 
@@ -208,10 +218,11 @@ step, and the AI puts "turn on branch protection" on the launch list.
 
 ### What the setup records say about you
 
-The setup keeps a record of every interview question and your answer
-(`docs/gate-reports/authority-setup/interview_record.md`), and it is committed to the repository with the setup.
-On a **public** repository anyone can read it. Before committing it there, the AI asks you: keep the record out of
-the repository (only on your machine), or commit it with sensitive answers (budget, pricing, legal matters) left out.
+The setup keeps a record of every interview question and your answer (`interview_record.md`) and your product brief
+(`product_brief.md`), both in `docs/gate-reports/authority-setup/`. They are committed to the repository with the setup.
+On a **public** repository anyone can read them. Before committing them there, the AI asks you: keep both out of the
+repository (only on your machine), or commit them with sensitive answers (budget, pricing, legal matters, anything a
+client told you) left out.
 
 ### Secrets
 
@@ -240,6 +251,11 @@ for a secret's value and never writes one into a file.
    passes, it merges, and you get one or two plain sentences: what changed for users.
 
 **Answering briefs:** "1a; 2 yes" is enough. If you are unsure, ask the AI to explain an option further.
+
+**Asking for something new:** type `/feature` and say what you want in your own words, for example `/feature let clients
+download their report`. In Codex type `$feature` instead. The AI reads your rules and the code first, asks at most eight
+short questions, tells you when the idea conflicts with a rule you signed, and gives you a one-page note to approve. The
+plan is written from that note. Nothing is built until the plan's turn comes.
 
 **Where to look:**
 

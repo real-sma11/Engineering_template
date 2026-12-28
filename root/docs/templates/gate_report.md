@@ -49,6 +49,11 @@ Required checks ({{REQUIRED_CI_CHECKS}}): <all green at `<hash>`>.
 <Anything done differently from the plan, with the reason and who decided it (owner ruling and date, or the
 orchestrator). A task left open, a test skipped, a bound measured on a different host. "None." if none.>
 
+## Repeated mistakes
+
+<Any mistake that happened twice in this plan, and the cheapest check or rule that would catch it, as a proposal.
+"None." if none.>
+
 ## Review history
 
 See `review-history.md` in this folder.

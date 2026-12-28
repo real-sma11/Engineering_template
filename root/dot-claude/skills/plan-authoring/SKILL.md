@@ -26,6 +26,8 @@ proven. Start from `docs/templates/plan.md`. Check the result with `node scripts
    one.
 5. Any design that depends on an outside system's behaviour (a hosting API, a CLI, git) gets a small probe in the
    scratch directory first. Record the probe and its output as evidence.
+6. Search for everything that uses what will change (callers, jobs, screens, stored data, tests) and for code that
+   already does part of the work. Put both searches in §2 of the plan.
 
 ## 2. The format
 
@@ -48,7 +50,9 @@ Body sections, numbered and titled exactly:
 1. **Why This Plan Exists** — the problem with evidence (paths, output, counts). Facts, not intentions.
 2. **Root Cause (confirmed)** for a fix, or **Confirmed Current State (verified YYYY-MM-DD at <sha>)** — what the
    code does today, with file:line for every claim.
-3. **What This Plan Delivers** — the result in a few sentences, in terms of what users or developers can now do.
+3. **What This Plan Delivers** — the result in a few sentences, in terms of what users or developers can now do. A plan
+   that changes a screen says what the user sees in each state: loading, empty, failed, some data missing, done, not
+   allowed.
 4. **Design Detail** — data shapes, algorithms, migrations, code shape, error codes, limits (cited from the
    registries, never invented).
 5. **Non-Goals**, or **Decision Required** with options and a recommendation when the plan waits on the owner.
@@ -75,6 +79,11 @@ Status is one of `PROPOSED`, `IN PROGRESS`, `DONE (YYYY-MM-DD)`, `SUPERSEDED`, `
   commit for the stated reason. Implementation tasks follow. The last task is the close-out, worded: "Close-out: every §7 gate
   green at the final commit, records written, the branch pushed and a draft pull request opened". Ready and merge
   are the orchestrator's steps after it.
+- **Changing behaviour that exists:** list each existing test whose expected result changes, old and new.
+- **Work that must not change behaviour** (a refactor, a move, an upgrade) has no failing test to start from. Its first
+  task shows tests of today's behaviour passing, and failing when that behaviour is broken by hand.
+- **Two sides of one interface** are built in parallel only after an earlier task has committed the shared type or
+  schema. One test passes real output from one side to the other.
 - **Checkable acceptance.** A command result, a count, a file that exists with given content, a gate that is
   green. Never "works", "looks right" or "reviewed".
 - Dependency order, top to bottom. A task that needs another names it (`depends: ABC-002`).

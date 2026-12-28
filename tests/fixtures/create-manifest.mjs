@@ -13,7 +13,7 @@ import path from 'node:path';
 import {kit,fixture} from '../helpers.mjs';
 
 const out=path.join(kit,'tests/fixtures/base-install');
-const gitOut=(...args)=>execFileSync('git',['-C',kit,...args],{encoding:'utf8'}).trim();
+const gitOut=(...args)=>execFileSync('git',['-C',kit,...args],{encoding:'utf8'}).trimEnd();
 const tasks=[];
 const r=fixture({after:fn=>tasks.push(fn)},false);
 try{

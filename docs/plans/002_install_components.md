@@ -1,6 +1,6 @@
 # Plan 002: Install chosen parts of the kit, keep a project's existing rules documents in a folder the owner chooses, and add a part later
 
-**Status:** IN PROGRESS
+**Status:** DONE (2026-12-28, merged as #4)
 **Created:** 2026-12-15
 **Risk class:** Class A — changes the installer, the drift check and the session-start hook that every installed project runs, and how the rules documents (the kit's law) can be set up. No product code; the kit has no registry or invariant of its own.
 **Branch:** `install-components`, new off `main` at `51f1b22` (plan 001 merged as #2; the dashboard as #1, `5dc1280`)

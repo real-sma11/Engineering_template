@@ -31,6 +31,9 @@ with the repository tried the obvious breaks and failed — nothing more, and yo
 
 1. Load `pre-merge-verifier`, `validation-and-qa`, and any domain skill the brief names.
 2. Read the plan whole: §3 (what it promises), §4, §6 (every acceptance), §7, §9.
+   Compare it with the commit that finished design review (the brief names it). Apart from ticks, Done notes, Status
+   and dated rulings, a changed word in §3 to §7 needs an entry under "Deviations" in the gate record, and the owner's
+   ruling as well when it touches `change-control` §4. Without them it is a finding.
 3. Read the full diff: `git diff origin/{{DEFAULT_BRANCH}}...<head-sha>`. List every changed file and, for each,
    what could go wrong.
 4. Start the findings file with `PROGRESS: <time> started`. Write each finding as soon as you have it.
@@ -41,7 +44,8 @@ with the repository tried the obvious breaks and failed — nothing more, and yo
    `{{INTEGRATION_TEST_CMD}}` when data access or migrations changed. Uncached. Record counts.
 2. Run every acceptance command in §6. A ticked task whose command fails is a blocker.
 3. Run the changed test files alone, and the tests found by searching for each changed function or route.
-4. Check no test was skipped, disabled, loosened (`expect` of several acceptable outcomes) or deleted to get green.
+4. Check no test was skipped, disabled, loosened (`expect` of several acceptable outcomes) or deleted to get green, and
+   that no lint rule, type-check setting or compiler option was loosened.
 
 ## 4. Mutation by hand (prove the tests bite)
 
@@ -61,16 +65,31 @@ Record each mutation, the test that caught it, or that none did.
 | Any write path | Bypass: another route, a batch path, a retry, a background job that reaches the same data without the check |
 | Permissions / isolation | Another user's or tenant's id; a lower role; a removed member; a case or encoding variant of an id; a missing header |
 | Input handling | Empty, maximal, one over the limit, wrong type, duplicates, unicode, injection-shaped strings |
+| What a caller may set and see | Extra fields in the request (role, owner, price, status); a reply that carries a secret or another person's details; a row access rule that lets someone change a column they should only read |
+| Optional filters | Send them empty: an empty list of ids must not read, change or delete every row |
+| Background jobs, schedules | The database change rolls back after the job was sent; the job runs twice, or two runs overlap; the last retry fails and nobody is told |
+| Data from outside (a service's message, an upload, a link) | A message with no signature or a wrong one; the same message twice or out of order; a file that is not what it says; a link that leads to an internal address |
+| Calls to an outside service | It acted (charged, sent) but its answer never came: the retry must not act twice |
+| A check or a limit | Take away what it needs (a missing rule, a missing field, an error inside it): it must refuse or say "could not check", never pass, unless a ruling says otherwise |
+| Personal data | Look for it in logs, error messages, web addresses and text sent to outside services |
+| A screen | In a real browser, at a phone and a desktop width: follow each changed control to its end; force the loading, empty, failed and not-allowed states; do the whole task with the keyboard alone. With no browser, list each of these under "Not checked" |
 | Concurrency | Two requests at once; a retry after a timeout; a crash between two writes; ordering assumptions |
 | Migrations | Fresh install vs upgrade; existing rows that violate a new constraint; the setup script mirrors the end state and runs twice (`PASS db-setup-mirror`, the test database rebuilt from it); row-level security on every new table when required (`PASS db-rls-coverage`); rollback note |
 | Configuration | A missing or invalid value; a default that differs between environments; a new value not declared in a registry source |
-| Error handling | Each new error code triggered; a dependency down; a partial failure leaving half-written state |
+| Error handling | Each new error code triggered; a dependency down; a partial failure leaving half-written state; an error that is caught and dropped, or turned into an empty result |
 | Determinism (if the product has it) | Clock, randomness, iteration order, floating point, caches on a path that must be reproducible |
 | Registries / generated files | Edited JSON without regenerating; a hardcoded copy of a registry value |
 | Tests / tooling only | The new test can fail; it runs in CI (collected, not filtered out: the CI run's count went up); a new lane is a job under the `CI gate` (`PASS ci-gate`); it does not read real git history |
 | Completeness tests | A test that lists everything of a kind (routes, roles, errors) includes the new one |
 
 Also: search for earlier plans and rulings in the same area — does the change quietly reverse one?
+
+Two more passes over the diff:
+
+- **Unrequested behaviour.** List anything the change does that no task, ruling or "Deviations" entry covers. Each
+  item is a finding.
+- **Needless complexity.** Logic that repeats what the project already has, a setting or a layer nothing uses yet, one
+  small change spread over many files. Name the lines and the simpler form. Taste is not a finding.
 
 ## 6. Verdict
 
@@ -91,6 +110,8 @@ Not checked
 ```
 
 - FAIL if there is any finding of any severity. Every finding gets fixed.
+- **A PASS with no findings is a valid result** when the attacks and mutations are listed. Never invent a finding to
+  show work.
 - **"Not checked" is mandatory** and honest: environments you lack, suites you did not run, behaviour only a human
   on a real device can see. Those go to `docs/manual_smoke_check.md`, never quietly assumed.
 

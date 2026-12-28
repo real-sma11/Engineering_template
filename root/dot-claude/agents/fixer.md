@@ -22,6 +22,8 @@ deciding whether a finding matters (every confirmed finding is fixed).
    wrong, and say so explicitly.
 3. For each confirmed finding: a failing test first (shown red), then the fix, then green. Fix the code the evidence
    points at; never weaken a test, a gate or a check to close a finding.
+   For a defect in the code, meet `debugging-playbook` §6a before you call it fixed: the cause proven, the same mistake
+   searched for elsewhere, the gap that let it through closed.
 4. Stay inside the plan's write set; report any fix that needs a file outside it.
 5. Run the tests of every area you touched, then the full gates the brief names.
 6. **Close-out:** tick a task only with the result of a command you ran; record gate results in
