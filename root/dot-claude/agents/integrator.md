@@ -1,7 +1,7 @@
 ---
 name: integrator
 description: Strongest-tier builder — Class A plans, security and other core work, cross-package or unclear-scope tasks, retries after a failed attempt or failed review, merge-conflict resolution, loose ends between task groups, and gate / judge scripts. Use whenever the work needs judgement across write sets; the `implementer` is for a single well-scoped, non-core task group.
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: medium
 disallowedTools: Agent
 ---
