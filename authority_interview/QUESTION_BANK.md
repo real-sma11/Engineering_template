@@ -137,6 +137,22 @@ Good: Named tools or habits, and whether import matters at launch.
 Default: No import at launch.
 Fills: ARCH §1, §12.
 
+### P-09 · REQUIRED — The problem
+Ask: What goes wrong for these people today, and how do you know? (Something you saw, something they told you, or a
+guess: say which.)
+Why: Without it nobody can tell whether a feature helps. A guess is fine when it is written down as one.
+Good: Two or three sentences about a typical day, and where it comes from. No names or details that identify a real
+person or client.
+Default: The AI drafts it from P-02 and P-04, marked as a guess.
+Fills: the product brief; CONST §1.
+
+### P-10 · REQUIRED — How you will know it worked
+Ask: A few months after people start using it, what would tell you it was worth building?
+Why: Decides what comes first, and what may be left out.
+Good: One or two things you could count or see ("half of them come back each week", "invoices go out the same day").
+Default: The AI proposes one from P-09.
+Fills: the product brief; SEQ §2.
+
 ---
 
 ## Stage 2 — The product contract and non-negotiables
@@ -744,7 +760,8 @@ Fills: SEQ §5; `CLAUDE.md`.
 
 | Document / section | Questions |
 |---|---|
-| CONST §1 Purpose and product contract | C-01, P-02, P-03, P-05 |
+| Product brief (`PRODUCT_BRIEF.md`) | C-01, O-01, O-02, P-01 ... P-06, P-09, P-10 |
+| CONST §1 Purpose and product contract | C-01, P-02, P-03, P-05, P-09 |
 | CONST §2 Definitions | D-01, P-07, R-02 |
 | CONST §3 The laws | C-01, C-02, C-03, C-04, C-07, C-08, R-04 |
 | CONST §4 Data ownership and lifecycle | A-05, C-03, C-09, D-02, D-03, D-04, D-05, D-06, M-04, R-07 |
@@ -767,7 +784,7 @@ Fills: SEQ §5; `CLAUDE.md`.
 | ARCH §10 Observability | S-09, T-09 |
 | ARCH §11 Deployment and release | D-10, L-01, L-02, L-03, T-02, T-10 |
 | ARCH §12 Deliberately deferred | D-08, I-06, L-04, O-05, P-05, P-08, T-10 |
-| SEQ §2 Milestones in order | D-08, L-01, L-04, O-01, O-02, O-05, P-04, P-06, S-01 (and repository facts) |
+| SEQ §2 Milestones in order | D-08, L-01, L-04, O-01, O-02, O-05, P-04, P-06, P-10, S-01 (and repository facts) |
 | SEQ §3 Gates | C-07, O-01, O-03 |
 | SEQ §4 Dependencies | O-02 |
 | SEQ §5 Parallel work | O-07 |

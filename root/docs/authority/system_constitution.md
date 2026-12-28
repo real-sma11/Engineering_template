@@ -16,8 +16,8 @@ Delete this comment at sign-off. -->
 
 ## 1. Purpose and product contract
 
-<!-- FILL: one paragraph on what the product is and for whom (P-02, P-03), then the product contract as one
-sentence, then what the product is not (P-05). Questions: P-02, P-03, P-05, C-01. -->
+<!-- FILL: one paragraph on what the product is, for whom (P-02, P-03) and the problem it solves (P-09), then the
+product contract as one sentence, then what the product is not (P-05). Questions: P-02, P-03, P-05, P-09, C-01. -->
 
 **{{PROJECT_NAME}}** — {{PROJECT_ONE_LINE}}
 

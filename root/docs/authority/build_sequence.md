@@ -27,7 +27,8 @@ individual plans within a milestone.
 check, CI gates green with real commands and a first real test, the database setup script if there is a database).
 Milestone 1 is the smallest showable product (O-01). Then the order from O-02, the launch milestone (L-01, L-04),
 and post-launch milestones (O-05). For each: goal in one line, the capabilities, the Class A areas it touches ({{CLASS_A_AREAS}}), the invariants it must move from `planned` to
-`active`, and the implementation specs it needs. Questions: O-01, O-02, O-05, L-01, L-04, S-01, P-04, P-06, D-08;
+`active`, and the implementation specs it needs. What would show that the product worked (P-10) goes with the milestone
+that can show it. Questions: O-01, O-02, O-05, L-01, L-04, S-01, P-04, P-06, P-10, D-08;
 repository facts (what already exists). -->
 
 | # | Milestone | Delivers | Class A areas touched | Invariants made active | Specs needed |
