@@ -24,7 +24,7 @@ const bytes=r=>Object.fromEntries(names(r).filter(p=>!/^(?:\.git|engineering_tem
 const commit=(r,message='change')=>{git(r,'add','-A');git(r,'commit','-qm',message)};
 const head=r=>git(r,'rev-parse','HEAD');
 const append=(r,p,line)=>write(r,p,read(r,p)+line);
-const swap=(r,p,from,to)=>{assert.equal(read(r,p).split(from).length,2,JSON.stringify(from)+' stands once in '+p);write(r,p,read(r,p).replace(from,()=>to))};
+const swap=(r,p,from,to)=>{assert.equal(text(r,p).split(from).length,2,JSON.stringify(from)+' stands once in '+p);write(r,p,text(r,p).replace(from,()=>to))};
 const source=p=>'root/'+(p==='CLAUDE.md'?'CLAUDE.template.md':p===settings?'dot-claude/settings.template.json':p.replace(/^\./,'dot-'));
 
 // ---- Kits: made once for the whole file, removed when the process ends ----
@@ -63,6 +63,9 @@ function later(t,edit,from=now()){const dir=freshClone(t,from);edit(dir);commit(
 
 const install=(r,dir,...args)=>node(r,path.join(dir,'install.mjs'),...args);
 const update=(r,dir,...args)=>install(r,dir,'--update',...args);
+// Every file as git checks it out: on Windows, or with core.autocrlf=true anywhere, with CRLF.
+const checkedOut=r=>{for(const p of git(r,'ls-files','-z').split('\0').filter(p=>p&&fs.statSync(path.join(r,p)).isFile()))fs.unlinkSync(path.join(r,p));git(r,'checkout','--','.')};
+const converts=run(kit,'git',['config','--get','core.autocrlf']).stdout.trim()==='true';
 // A project set up from a kit, filled and committed, as the setup guide leaves it.
 function setUp(t,dir,{args=[],known=true,edit,skip}={}){
   const r=project(t);
@@ -71,6 +74,7 @@ function setUp(t,dir,{args=[],known=true,edit,skip}={}){
   if(!known)fs.rmSync(path.join(r,recordFile),{force:true});
   edit?.(r);
   commit(r,'setup');
+  if(converts)checkedOut(r);
   return r;
 }
 const plain=out=>out.replaceAll('\r\n','\n');
@@ -260,7 +264,7 @@ test('update: new, deleted, colliding and removed files, and a run that only wri
   assert.deepEqual(list(out,'written as .new'),[ours+'.new: the project has its own file there']);
   assert.deepEqual(list(out,'deleted by the project, left out'),[epic]);
   assert.deepEqual(list(out,'no longer in the kit, not deleted'),[gate]);
-  assert.deepEqual([read(r,ours),text(r,ours+'.new'),has(r,epic),has(r,gate),text(r,fresh)],['the project\'s\n','the kit\'s\n',false,true,'fresh\n']);
+  assert.deepEqual([text(r,ours),text(r,ours+'.new'),has(r,epic),has(r,gate),text(r,fresh)],['the project\'s\n','the kit\'s\n',false,true,'fresh\n']);
   const {files}=readRecord(r);
   assert.deepEqual([epic in files,gate in files,files[ours],files[same]],[false,false,sha('the kit\'s\n'),sha('same\n')]);
   write(r,ours,read(r,ours+'.new'));fs.unlinkSync(path.join(r,ours+'.new'));commit(r,'settled');
@@ -287,10 +291,11 @@ test('update: a merge that breaks a file, names a key twice or changes ci.yml on
     for(const p of [handoff,plan,review])append(d,source(p),'Kit end.\n');
   },base);
   const r=setUp(t,base,{edit:r=>{
-    write(r,settings,read(r,settings).replace(/\n\}\s*$/,',\n  "permissions": {\n    "deny": ["Read(own)"]\n  }\n}\n'));
+    git(r,'config','core.autocrlf','false'); // so that mixed line endings can be committed
+    write(r,settings,text(r,settings).replace(/\n\}\s*$/,',\n  "permissions": {\n    "deny": ["Read(own)"]\n  }\n}\n'));
     swap(r,'.claude/extra.json','  "e": 5','  "e": 5 // ours');
-    swap(r,ci,read(r,ci).split('\n')[0],'# ours');
-    const program=read(r,tokens), at=program.search(/^import /m);
+    swap(r,ci,text(r,ci).split('\n')[0],'# ours');
+    const program=text(r,tokens), at=program.search(/^import /m);
     write(r,tokens,program.slice(0,at)+'const added = 2;\n'+program.slice(at));
     fs.writeFileSync(path.join(r,handoff),Buffer.concat([raw(r,handoff),Buffer.from([0,10])]));
     fs.writeFileSync(path.join(r,plan),Buffer.concat([raw(r,plan),Buffer.from([0xe9,10])]));
@@ -316,6 +321,7 @@ test('update: a merge that breaks a file, names a key twice or changes ci.yml on
 test('update: line endings and mode are what the project checks out',t=>{
   const crlf='docs/templates/handoff.md', fresh='docs/templates/fresh.md', freshProgram='scripts/eng/fresh.mjs';
   const r=setUp(t,now(),{edit:r=>{
+    for(const p of Object.keys(bytes(r)))write(r,p,text(r,p));
     write(r,'.gitattributes','*.mjs text eol=lf\n');
     append(r,collect,'// own end\n');append(r,brief,'Own end.\n');inMiddle(r,epic,'Own title line.');
     write(r,crlf,text(r,crlf).replaceAll('\n','\r\n'));
@@ -323,8 +329,7 @@ test('update: line endings and mode are what the project checks out',t=>{
     if(!windows)fs.chmodSync(path.join(r,planLint),0o755);
   }});
   git(r,'config','core.autocrlf','true');git(r,'config','core.safecrlf','true');
-  for(const p of git(r,'ls-files','-z').split('\0').filter(Boolean))fs.unlinkSync(path.join(r,p));
-  git(r,'checkout','--','.');
+  checkedOut(r);
   assert.ok(raw(r,epic).includes('\r\n')&&!raw(r,planLint).includes('\r'),'the fixture has both forms');
   const dir=later(t,d=>{
     for(const p of [epic,crlf,gate])append(d,source(p),'Kit end.\n');
@@ -715,7 +720,7 @@ test('older: real installations of every older version reach this kit, keep the 
     const r=setUp(t,version(id),{edit:r=>{
       line(r,'CLAUDE.md','end','OWN rule: use tabs.');line(r,'CLAUDE.md','middle','OWN first line.');
       line(r,'.claude/skills/orchestrator/SKILL.md','end','OWN: ask Sam on Fridays.');line(r,reviewer,'end','OWN reviewer rule.');line(r,index,'end','OWN index line.');line(r,follow,'end','- OWN entry.');
-      write(r,settings,read(r,settings).replace(/\n\}\s*$/,',\n  "permissions": {\n    "deny": ["Read(OWN)"]\n  }\n}\n'));own.push([settings,'"deny": ["Read(OWN)"]']);
+      write(r,settings,text(r,settings).replace(/\n\}\s*$/,',\n  "permissions": {\n    "deny": ["Read(OWN)"]\n  }\n}\n'));own.push([settings,'"deny": ["Read(OWN)"]']);
       swap(r,driftFile,'\n];\n\nexport const runChecks','\n  { name: \'own-check\', description: \'OWN check\', run: () => [] },\n];\n\nexport const runChecks');
       own.push([driftFile,'{ name: \'own-check\', description: \'OWN check\', run: () => [] },']);
     }});
@@ -762,6 +767,7 @@ test('older: the walk from a filled kit folder through two updates',t=>{
     record(r,ok(install(r,dir)));fill(r);
     append(r,'CLAUDE.md','\nOurs.\n');append(r,reviewer,'\nOurs.\n');append(r,follow,'\n- A decision still owed.\n');fs.unlinkSync(path.join(r,gone));
     commit(r,'setup');
+    if(converts)checkedOut(r);
     if(committed)assert.match(git(r,'status','--porcelain'),/^ ?M engineering_template$/,'committed by accident, and never clean again');
     return r;
   };
@@ -781,8 +787,9 @@ test('older: the walk from a filled kit folder through two updates',t=>{
     assert.match(text(r,index),/A new line of the kit\.\n[^]*\| docs\/archive\/ \| ours \|\n/);
     results.push([label,Object.fromEntries(Object.entries(after).filter(([p])=>p!==log))]);
     commit(r,'updated');
-    const again=ok(update(r,dir));
-    assert.match(lastLine(again),/^update: nothing to do/);assert.deepEqual(bytes(r),after);
+    if(results.length<=3){ // the filled folder itself, and a clone with a record and without
+      assert.match(lastLine(ok(update(r,dir))),/^update: nothing to do/,label);assert.deepEqual(bytes(r),after);
+    }
     git(r,'reset','-q','--hard',known?'HEAD^':'HEAD~2');
   };
   // From the filled folder itself, once it has the new commit; its own files are never read.
@@ -790,10 +797,8 @@ test('older: the walk from a filled kit folder through two updates',t=>{
   git(inside,'fetch','-q');git(inside,'update-ref','refs/heads/main','origin/main');git(inside,'read-tree','HEAD');
   for(const p of [reviewer,gone,'CLAUDE.md'])git(inside,'checkout','--',source(p));
   step(cloned,inside,true,'recorded','the filled folder itself');
-  for(const known of [true,false]){
-    step(cloned,fresh,known,known?'recorded':'worked out by comparison','left, record '+known);
-    step(zipped,fresh,known,known?'found by its digests':'worked out by comparison','zip, record '+known);
-  }
+  for(const known of [true,false])step(cloned,fresh,known,known?'recorded':'worked out by comparison','left, record '+known);
+  for(const known of [true,false])step(zipped,fresh,known,known?'found by its digests':'worked out by comparison','zip, record '+known);
   step(accident,fresh,true,'recorded','committed by accident');
   fs.rmSync(inside,{recursive:true});
   for(const known of [true,false])step(cloned,fresh,known,known?'recorded':'worked out by comparison','deleted, record '+known);

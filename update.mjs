@@ -24,7 +24,7 @@ import path from 'node:path';
 
 // ---- Text and lines ----
 
-const TOKEN = /\{\{(?!PLACEHOLDER\}\})[A-Z][A-Z0-9_]*\}\}/g;
+const TOKEN = /\{\{[A-Z][A-Z0-9_]*\}\}/g; // the literal {{PLACEHOLDER}} is the convention's name, and nothing to fill
 const SETUP_BLOCK = /<!--\s*SETUP:[\s\S]*?-->/g;
 const LISTED = 20; // lines printed for one file that still differs
 
@@ -309,7 +309,7 @@ export const update = (options, helpers) => {
       if (rel.startsWith('docs/templates/') || original.endsWith('.mjs') || rel === '.gitignore' || rel === KIT_RECORD) return;
       const before = (mine(original) ?? '').toString();
       const after = withoutBefore(text.toString());
-      const fresh = [...after.matchAll(TOKEN), ...(original === 'CLAUDE.md' ? after.matchAll(SETUP_BLOCK) : [])].map((m) => m[0]).filter((x) => !before.includes(x));
+      const fresh = [...after.matchAll(TOKEN), ...(original === 'CLAUDE.md' ? after.matchAll(SETUP_BLOCK) : [])].map((m) => m[0]).filter((x) => x !== '{{PLACEHOLDER}}' && !before.includes(x));
       for (const x of new Set(fresh)) did.fill.push(`${x.split('\n')[0]} in ${rel}`);
     };
     const beside = (rel, text, reason) => {
