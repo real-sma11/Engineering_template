@@ -87,8 +87,9 @@ const VALUES = {
   '--skip': 'needs a list of parts, for example --skip dashboard.',
   '--keep-authority': 'needs the folder that holds your rules documents.',
   '--show': 'needs a path.',
+  '--from': 'needs a commit of the kit.',
 };
-const FLAGS = new Set(['--dry-run', '--force', '--help', '-h', '--list-components']);
+const FLAGS = new Set(['--dry-run', '--force', '--help', '-h', '--list-components', '--update']);
 const parseArguments = (args) => {
   const o = {};
   for (let i = 0; i < args.length; i++) {
@@ -104,6 +105,8 @@ const parseArguments = (args) => {
   }
   const others = (...allowed) => Object.keys(o).some((k) => !allowed.includes(k));
   if (!o['--help'] && !o['-h']) {
+    if (o['--update'] && others('--update', '--from', '--dry-run')) refuse(`--update takes no other option than --from and --dry-run. ${USAGE}`);
+    if ('--from' in o && !o['--update']) refuse(`--from works only with --update. ${USAGE}`);
     if (o['--list-components'] && others('--list-components')) refuse(`--list-components takes no other option. ${USAGE}`);
     if ('--show' in o && others('--show', '--keep-authority')) refuse(`--show takes no other option than --keep-authority. ${USAGE}`);
     if ('--only' in o && '--skip' in o) refuse(`--only and --skip cannot be combined. ${USAGE}`);
@@ -184,12 +187,13 @@ const readProject = (rel) => {
 
 // { installed: Map(id -> the line that records it), kept: the kept folder or null }. A line without part names comes
 // from a run that installed everything the kit had then. Prose that only mentions the words is not a record.
-const readRecord = (parts) => {
+// `read` gives the text of a path of the project, or null: today's file, or for --update that of the last commit.
+const readRecord = (parts, read = readProject) => {
   const record = { installed: new Map(), kept: null };
   const add = (id, line) => {
     if (!record.installed.has(id)) record.installed.set(id, line);
   };
-  for (const raw of (readProject(SETUP_LOG) ?? '').split(/\r?\n/)) {
+  for (const raw of (read(SETUP_LOG) ?? '').split(/\r?\n/)) {
     const line = raw.trim();
     if (raw.includes('installer-components:')) {
       const m = RECORD_LINE.exec(raw);
@@ -208,7 +212,7 @@ const readRecord = (parts) => {
     } else if (raw.includes('installer-run:')) {
       add('authority', line);
       add('claude', line);
-      if (existsSync(path.join(dstRoot, 'scripts', 'dashboard', 'collect.mjs'))) add('dashboard', line);
+      if (read('scripts/dashboard/collect.mjs') !== null) add('dashboard', line);
     }
   }
   return record;
@@ -330,8 +334,8 @@ const cleanEnv = (extra = {}) => {
 // Git in the project, without any override from the environment. git() returns stdout, or null when git fails.
 const runGit = (args, dir = dstRoot, { env, input } = {}) =>
   spawnSync('git', ['-C', dir, ...args], { env: cleanEnv(env), input, maxBuffer: 1 << 28, windowsHide: true });
-const git = (args, dir) => {
-  const res = runGit(['--literal-pathspecs', ...args], dir);
+const git = (args, dir, more) => {
+  const res = runGit(['--literal-pathspecs', ...args], dir, more);
   return res.status === 0 ? res.stdout : null;
 };
 const gitIgnores = (rel) => {
@@ -819,7 +823,7 @@ const writeOne = (rel, data, { atomic = false, inPlace = false } = {}) => {
 
 // ---- The run ----
 
-const main = () => {
+const main = async () => {
   const o = parseArguments(process.argv.slice(2));
   if (o['--help'] || o['-h']) {
     console.log(USAGE);
@@ -829,6 +833,14 @@ const main = () => {
   const force = Boolean(o['--force']);
   if (!existsSync(srcRoot) || !statSync(srcRoot).isDirectory()) {
     refuse(`"${srcRoot}" is missing. Run this from the project root as: node engineering_template/install.mjs`);
+  }
+  if (o['--update']) {
+    const { update } = await import('./update.mjs');
+    update(o, {
+      here, dstRoot, kitData, refuse, git, runGit, cleanEnv, uncommitted, checkWay, safeRel, safeName, foldLines, digest, writeOne, contentOf, present, at, key, insideOf, slashed, walk,
+      readRecord, codexActive, partOf, filledInKit, kitState, parseRecord, recordText, KIT_RECORD, KIT_SOURCES, SETUP_LOG, TEMPORARY,
+    });
+    return;
   }
   const kit = kitData();
   const parts = kit.components;
@@ -1045,7 +1057,7 @@ const main = () => {
 };
 
 try {
-  main();
+  await main();
 } catch (e) {
   if (!(e instanceof Refusal)) throw e;
   console.error(`install: ${e.message}`);
