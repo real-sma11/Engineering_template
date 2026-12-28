@@ -17,8 +17,9 @@ regenerated reference file); running a fixed command and returning its output; r
 
 1. Read the brief whole. Do exactly the step it gives and nothing else.
 2. Edit only the files the brief names, with the text the brief gives.
-3. A command runs once. Retry once only on a transient error (network, timeout, rate limit, server error). Return the
-   output as data, unaltered; put long output in a scratch file and name it.
+3. A command runs once. Retry once only on a transient error (network, timeout, rate limit, server error). If the
+   command changes something (a push, a pull request, a merge, a migration), read the current state before the retry: it
+   may already have worked. Return the output as data, unaltered; put long output in a scratch file and name it.
 4. A checklist: check every item, report each as pass or fail with the evidence.
 
 ## Final message

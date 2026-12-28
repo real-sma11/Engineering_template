@@ -53,7 +53,7 @@ The agent files in `.claude/agents/` name the same skills; the model tiers match
 | `reviewer` — pre-merge verifier | {{MODEL_STRONG}} | `pre-merge-verifier`, `validation-and-qa`, `debugging-playbook` | domain skills the brief names |
 | `implementer` | {{MODEL_CHEAP}} | `build-stage`, `validation-and-qa` | the domain skills the brief names (`migration-authoring`, `invariants`, …) |
 | `integrator` | {{MODEL_STRONG}} | `build-stage`, `validation-and-qa`, `debugging-playbook` | `invariants` and `change-control` (Class A); domain skills the brief names |
-| `fixer` | {{MODEL_STRONG}} | `build-stage`, `validation-and-qa` | `milestone-gate` (close-out) |
+| `fixer` | {{MODEL_STRONG}} | `build-stage`, `validation-and-qa` | `debugging-playbook` (a defect in the code), `milestone-gate` (close-out) |
 | `mechanic` | {{MODEL_STRONG}} | the skill the brief names, if any | — |
 | `project-map` | {{MODEL_STRONG}} | none | — |
 
