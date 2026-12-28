@@ -5,6 +5,7 @@
 //   node tests/fixtures/create-manifest.mjs
 //   git diff -- tests/fixtures/base-install/
 // and review that the diff lists exactly the installed files you meant to change, then commit it with the change.
+// The kit record is left out: it names the kit's commit, and install.test.mjs checks it apart.
 // Never regenerate to silence an unexplained difference. See tests/README.md.
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
@@ -19,7 +20,7 @@ const r=fixture({after:fn=>tasks.push(fn)},false);
 try{
   const data={};
   for(const p of fs.readdirSync(r,{recursive:true}).map(p=>p.replaceAll('\\','/')).sort()){
-    if(p.startsWith('.git/')||!fs.statSync(path.join(r,p)).isFile())continue;
+    if(p.startsWith('.git/')||p==='docs/gate-reports/authority-setup/kit_record.json'||!fs.statSync(path.join(r,p)).isFile())continue;
     data[p]=createHash('sha256').update(fs.readFileSync(path.join(r,p),'utf8').replaceAll('\r\n','\n')).digest('hex');
   }
   const changed=gitOut('status','--porcelain','--','root','install.mjs');

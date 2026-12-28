@@ -19,6 +19,12 @@ test('default installation preserves the recorded file set and digests',t=>{
   const r=fixture(t,false);
   const original=JSON.parse(read(kit,fixtureDir+'paths.json')), actual=snapshot(r);
   assert.deepEqual(actual,snapshot(fixture(t,false)));
+  // The kit record names the kit's commit, so it is checked apart: every recorded file but .gitignore, by this kit's digest.
+  const kitRecord='docs/gate-reports/authority-setup/kit_record.json', {parts,files}=JSON.parse(read(r,kitRecord));
+  delete actual[kitRecord];
+  assert.deepEqual(Object.keys(parts),['authority','claude','dashboard']);
+  assert.deepEqual(Object.keys(files),Object.keys(original).filter(p=>p!=='.gitignore').sort());
+  for(const [p,d] of Object.entries(files))if(d!==null)assert.equal(d,original[p],p);
   assert.deepEqual(Object.keys(actual),Object.keys(original),'The default install added or removed files. '+regenerate);
   for(const p of Object.keys(original))assert.equal(actual[p],original[p],'Installed '+p+' differs from the recorded digest. '+regenerate);
   for(const unrelated of [false,true]){

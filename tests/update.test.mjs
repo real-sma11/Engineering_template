@@ -147,11 +147,11 @@ test('record: a kit folder filled as the setup guide says gives the same record 
   const dir=freshClone(t), r=project(t), fresh=project(t);
   fillKit(dir);
   write(dir,'.git/info/exclude','*.swp\n');
-  write(dir,'root/docs/.DS_Store','finder');write(dir,'root/dot-claude/x.swp','swap');write(dir,'root/scripts/notes/a.txt','a');
+  write(dir,'root/docs/plans/.DS_Store','finder');write(dir,'root/dot-claude/x.swp','swap');write(dir,'root/scripts/eng/a.txt','a');
   ok(install(r,dir));ok(install(fresh,now()));
   needRecord(r);
   assert.deepEqual(readRecord(r),readRecord(fresh));
-  assert.ok(has(r,'docs/.DS_Store')&&has(r,'.claude/x.swp'),'strays are installed as before');
+  assert.ok(has(r,'docs/plans/.DS_Store')&&has(r,'scripts/eng/a.txt')&&has(r,'.claude/x.swp'),'strays are installed as before');
   assert.match(read(r,law),/The owner decided this/);
 });
 test('record: a kit without its own history, or with another kit file changed, is recorded as null',t=>{
@@ -738,7 +738,7 @@ test('older: a kit from a zip download and a squash-merged branch are found by t
   const next=later(t,d=>append(d,source(brief),'Version b.\n'),later(t,d=>append(d,'root/'+law,'\nx\n'),a));
   const zip=path.join(project(t,false),'zip');
   fs.cpSync(a,zip,{recursive:true,filter:p=>path.basename(p)!=='.git'});
-  write(zip,'root/docs/.DS_Store','finder');fillKit(zip);
+  write(zip,'root/docs/plans/.DS_Store','finder');fillKit(zip);
   const own=r=>{append(r,'CLAUDE.md','\nOurs.\n');append(r,brief,'Ours.\n')};
   const r=setUp(t,zip,{edit:own});
   needRecord(r);
@@ -758,7 +758,7 @@ test('older: the walk from a filled kit folder through two updates',t=>{
     const r=project(t), dir=path.join(r,'engineering_template');
     if(zip)fs.cpSync(origin,dir,{recursive:true,filter:p=>path.basename(p)!=='.git'});else clone(origin,dir);
     if(committed)git(r,'-c','advice.addEmbeddedRepo=false','add','-A');
-    fillKit(dir);write(dir,'root/docs/.DS_Store','finder');
+    fillKit(dir);write(dir,'root/docs/plans/.DS_Store','finder');
     record(r,ok(install(r,dir)));fill(r);
     append(r,'CLAUDE.md','\nOurs.\n');append(r,reviewer,'\nOurs.\n');append(r,follow,'\n- A decision still owed.\n');fs.unlinkSync(path.join(r,gone));
     commit(r,'setup');

@@ -45,6 +45,7 @@ function digest(b){
   if(b.includes(0))return sha(b);
   return sha(Buffer.from(b.toString('latin1').replaceAll('\r\n','\n'),'latin1'));
 }
+const recordFile='docs/gate-reports/authority-setup/kit_record.json';
 const mapFile='authority_map.json';
 const readMap=(r,folder='docs/rules')=>JSON.parse(read(r,folder+'/'+mapFile));
 const writeMap=(r,map,folder='docs/rules')=>write(r,folder+'/'+mapFile,JSON.stringify(map,null,2)+'\n');
@@ -103,9 +104,9 @@ function kitCopy(t,edit){
 }
 const legacy='installer-run: 2026-01-31T09:15:00Z files-created=84 written-as-new=0 overwritten=0';
 const components=(ids,folder)=>'installer-components: '+ids+(folder?' authority=kept:'+folder:'')+' '+legacy;
-const usage='Usage: node engineering_template/install.mjs [--list-components] [--only a,b | --skip a,b] [--keep-authority <folder>] [--show <path>] [--dry-run] [--force]';
+const usage='Usage: node engineering_template/install.mjs [--list-components] [--only a,b | --skip a,b] [--keep-authority <folder>] [--show <path>] [--dry-run] [--force] [--update [--from <commit>]]';
 const recordedMessage=(line,ids)=>'refused. '+log+' records that the installer already ran:\n  '+line+'\n'+
-  'The part(s) '+ids+' are already installed. To add another part: --list-components, then --only <part>. To bring one file up to date: --show <path>, then merge it by hand. Only if you really mean to overwrite the installed files with the template again: add --force.';
+  'The part(s) '+ids+' are already installed. To add another part: --list-components, then --only <part>. To bring the project up to this kit: --update. Only if you really mean to overwrite the installed files with the template again: add --force.';
 const dashboardMissing="the Claude Code kit's dashboard instructions are missing: update CLAUDE.md and .claude/skills/orchestrator/SKILL.md first (install.mjs --show <file>).";
 // The state line of each part in --list-components, by id.
 function states(r){
@@ -134,6 +135,14 @@ test('every file of the kit belongs to exactly one part and the default parts ar
   const recorded=Object.keys(JSON.parse(read(kit,'tests/fixtures/base-install/paths.json')));
   assert.equal(recorded.length,85);
   assert.deepEqual([...partFiles('authority','claude','dashboard'),'.gitignore'].sort(),[...recorded].sort());
+  // Each installed path is in one class of an update: a rules document (all of the part "authority"), a record or a kit file.
+  const {records,filledInKit}=data(), law=partFiles('authority');
+  assert.deepEqual(records,['docs/follow_ups.md','docs/manual_smoke_check.md','docs/plan_sequence.md','docs/operations/things_to_do_at_launch.md']);
+  assert.deepEqual(filledInKit,['docs/INDEX.md']);
+  assert.ok(law.length===10&&law.every(p=>p.startsWith('docs/authority/')));
+  assert.equal(recorded.filter(p=>p.startsWith('docs/authority/')).length,10,'no other part installs a rules document');
+  for(const p of [...records,...filledInKit])assert.ok(partFiles('claude').includes(p),p+' is installed, and is no rules document');
+  assert.equal(recorded.filter(p=>p!=='.gitignore'&&!law.includes(p)&&!records.includes(p)).length,70,'the files an update merges');
   const lines=read(kit,'root/gitignore.append.txt').split(/\r?\n/).filter(Boolean).sort();
   assert.deepEqual([...new Set(list.flatMap(c=>c.gitignore))].sort(),lines,'every .gitignore line has a part');
   for(const c of list)for(const m of c.currentMarkers)if(c.id==='codex'||c.id==='dashboard'){
@@ -207,7 +216,7 @@ test('a part that lacks what it needs is refused and names what to add',t=>{
   ok(install(r,'--only','claude,dashboard'));
   const empty=project(t);
   ok(install(empty,'--only','authority,claude,dashboard'));
-  assert.deepEqual(Object.keys(bytes(empty)),[...partFiles('authority','claude','dashboard'),'.gitignore'].sort());
+  assert.deepEqual(Object.keys(bytes(empty)),[...partFiles('authority','claude','dashboard'),'.gitignore',recordFile].sort());
 });
 test('each selection writes exactly its own files and lists them per part',t=>{
   const claudeLines=['.claude/settings.local.json','.project-map/','engineering_template/'];
@@ -219,7 +228,7 @@ test('each selection writes exactly its own files and lists them per part',t=>{
     const r=project(t);
     write(r,'scripts/dashboard/mine.txt','mine');write(r,'docs/authority/mine.txt','mine');
     const out=ok(install(r,...args)).replaceAll('\r\n','\n');
-    assert.deepEqual(Object.keys(bytes(r)),[...partFiles(...ids),...(lines.length?['.gitignore']:[]),'docs/authority/mine.txt','scripts/dashboard/mine.txt'].sort(),args.join(' '));
+    assert.deepEqual(Object.keys(bytes(r)),[...partFiles(...ids),...(lines.length?['.gitignore']:[]),recordFile,'docs/authority/mine.txt','scripts/dashboard/mine.txt'].sort(),args.join(' '));
     if(lines.length)assert.deepEqual(read(r,'.gitignore').trim().split('\n').sort(),[...lines].sort());
     const created=out.slice(out.indexOf('created: '),out.indexOf('skipped ('));
     assert.deepEqual([...created.matchAll(/^  \[(\w+)\] (\d+)$/gm)].map(m=>[m[1],Number(m[2])]),ids.map(id=>[id,partFiles(id).length]),'the list is grouped per part');
@@ -232,7 +241,7 @@ test('each selection writes exactly its own files and lists them per part',t=>{
   ok(install(r,'--only','dashboard'));
   const after=bytes(r);
   assert.equal(read(r,'.gitignore'),'dist\n.project-map/\n');
-  for(const p of Object.keys(before))if(p!=='.gitignore')assert.equal(after[p],before[p],p);
+  for(const p of Object.keys(before))if(p!=='.gitignore'&&p!==recordFile)assert.equal(after[p],before[p],p);
   assert.deepEqual(Object.keys(after).filter(p=>!(p in before)),partFiles('dashboard'));
 });
 test('leaving out the dashboard keeps its instructions, which apply only when it is on',t=>{
@@ -329,7 +338,7 @@ test('a kept folder on record is reused without naming it again',t=>{
   assert.match(lastLine(out),/^installer-components: dashboard authority=kept:docs\/rules installer-run: /);
   const after=bytes(r);
   assert.deepEqual(Object.keys(after).filter(p=>!(p in before)),partFiles('dashboard'));
-  for(const p of Object.keys(before))assert.equal(after[p],before[p],p);
+  for(const p of Object.keys(before))if(p!==recordFile)assert.equal(after[p],before[p],p);
   assert.equal(has(r,'docs/authority'),false);
 });
 test('the list of parts shows what each holds, needs and what an older install lacks',t=>{

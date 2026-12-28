@@ -90,6 +90,13 @@
       "phases": ["1", "5", "6", "7"]
     }
   ],
+  "records": [
+    "docs/follow_ups.md",
+    "docs/manual_smoke_check.md",
+    "docs/plan_sequence.md",
+    "docs/operations/things_to_do_at_launch.md"
+  ],
+  "filledInKit": ["docs/INDEX.md"],
   "keepAuthority": {
     "roles": {
       "constitution": {
