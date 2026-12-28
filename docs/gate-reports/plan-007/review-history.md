@@ -66,3 +66,5 @@ Another reviewer checked only the third revision. Verdict PASS: 0 blockers, 0 ma
 | G5 | minor | The update guide of Plan 006 is missing from GRD-011 | Fixed: GRD-011 |
 
 The main session put in the reviewer's own words.
+
+Review finished at `9cbb960`.
