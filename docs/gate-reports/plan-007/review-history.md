@@ -52,3 +52,17 @@ One reviewer read the revision at `f5bf143` and its dispositions, with lists of 
 | F7 | minor | Named limits are incomplete; an array passes | Fixed: §4.7; §4.2 rule 5, with a fixture row. All 46 writes are caught |
 
 **Prototype after the changes:** 521 calls (the 513 before, with unchanged results, and 8 new): 242 changes caught, 243 left alone, 3 needless, 33 named limits. None of the 663 guard cases is caught.
+
+## Fix-check 2 (2026-12-28, on `b4d758c`)
+
+Another reviewer checked only the third revision. Verdict PASS: 0 blockers, 0 majors, 5 minors.
+
+| Id | Severity | Finding | Disposition |
+|---|---|---|---|
+| G1 | minor | The limit of four folders loses the folder a command really runs in, after `( )` and `cd -` | Fixed: §4.2 rule 6, §4.7, three rows more in the fixture |
+| G2 | minor | No case holds that limit | Fixed: §7, and a break in GRD-013 |
+| G3 | minor | A write elsewhere after leaving a protected folder still asks | Named in §4.8 |
+| G4 | minor | GRD-013 does not say which questions are needless | Fixed: GRD-013 |
+| G5 | minor | The update guide of Plan 006 is missing from GRD-011 | Fixed: GRD-011 |
+
+The main session put in the reviewer's own words.
