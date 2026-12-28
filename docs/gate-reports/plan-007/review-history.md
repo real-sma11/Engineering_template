@@ -36,3 +36,19 @@ Two reviewers side by side, each in its own clone, against the plan at `757f833`
 **Found while fixing:** a loop over `docs/authority/*.md` with `sed -i` would have passed once a `for` list no longer counts; variables now carry the names (§4.2 rule 5). A copy to a folder outside the project (`cp -r .claude /tmp/x`) would have been asked about by the rule for copied trees; the target must exist.
 
 **Simplified:** the first line of a table decides every answer; one search serves the text of commands, heredocs and programs; pipes count only when names are passed on; one task fewer. The check itself grew from about 110 to about 220 lines, because fewer needless questions need more knowledge of ordinary commands. No feature, ruling or security property was removed.
+
+## Fix-check 1 (2026-12-28)
+
+One reviewer read the revision at `f5bf143` and its dispositions, with lists of its own (48 ordinary commands, 46 writes) written before the first run. FAIL: 0 blockers, 2 majors, 5 minors. No finding was rejected. The planner's prototype was changed for each and run again.
+
+| Id | Severity | Finding | Disposition |
+|---|---|---|---|
+| F1 | major | The `PermissionRequest` check misses a skill above `cwd` and a space after `---`, and refuses files that only mention the word | Fixed: §4.3, the walk upward, the space, the word only as a key; three rows in §7, a break in GRD-013. Tried in the client: a space, a session started in a subfolder, and the same without a checkout all held; a mere mention still asked |
+| F2 | major | Codex refuses a commit, pull request or plan text in a heredoc that names a protected path | Fixed: §4.6, a heredoc is read by the Bash parser alone; §2.4 corrected; rows in the `codex:` case, a break in GRD-013. **One addition to the proposed wording:** a PowerShell text block (`@'` … `'@`) that quotes a heredoc and holds an apostrophe hid its own write to an authority doc from the Bash parser. A line ending in `@'` or `@"` keeps both parsers |
+| F3 | minor | Needless questions depend on who writes the list | Fixed: §4.2 (`awk -F`), §3 item 5 and §4.8 name what is still asked about, GRD-013 sets 20 of 60. On the reviewer's list 9 of 48 remain, in Codex 9 instead of 13 |
+| F4 | minor | GRD-001 counts one failing case too many | Fixed: §7, "left alone" is a fixture case, so 20 fail |
+| F5 | minor | The break of the Codex matcher cannot turn red | Fixed: §7, the `codex:` case tests the matcher |
+| F6 | minor | The time test sits too near the measured time | Fixed: §4.2, 4 folders; §7, 30 s. Slowest shape now about 2 s. **Which four:** keeping the first four would have lost the third `cd` (`(cd a; …); (cd b; …); (cd docs/authority; sed -i …)`), so the start and the folder reached so far are kept, each with and without the new step. What this gives up is named in §4.7 |
+| F7 | minor | Named limits are incomplete; an array passes | Fixed: §4.7; §4.2 rule 5, with a fixture row. All 46 writes are caught |
+
+**Prototype after the changes:** 521 calls (the 513 before, with unchanged results, and 8 new): 242 changes caught, 243 left alone, 3 needless, 33 named limits. None of the 663 guard cases is caught.
