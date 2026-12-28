@@ -6,7 +6,7 @@
 
 For a new Codex project follow [AI setup](AI_SETUP_GUIDE.md) from phase 0. Record the chosen client and repository in the setup log. For Codex-only setup use Node 24, Git, GitHub CLI and a local Codex client. Check `codex --version` and `codex login status`, then check the account's model picker and actual role routing. The fixture targets native CLI 0.177.4. Check the Desktop build independently. Claude login and its model picker are only needed when using Claude. A live CLI session requires operator-approved trust. A working ChatGPT conversation alone is insufficient evidence.
 
-Keep the original interview, identity checks, setup approvals, signed documents and one-install rule. Preserve the existing Claude IDs in its files. For a fresh Codex-only install use the shipped Claude defaults (`claude-opus-5-5` and `claude-sonnet-5-5`) to fill its model fields. Never put GPT IDs in them. The eight optional TOML files use `gpt-6.3-astra`. Select that model with high effort for the parent and verify that exact ID on the account. Do not silently choose another model. Sol remains disabled until an independent paired trial passes.
+Keep the original interview, identity checks, setup approvals, signed documents and one-install rule. Preserve the existing Claude IDs in its files. For a fresh Codex-only install use the shipped Claude defaults (`claude-opus-5-6` and `claude-sonnet-5-6`) to fill its model fields. Never put GPT IDs in them. The eight optional TOML files use `gpt-6.3-astra`. Select that model with high effort for the parent and verify that exact ID on the account. Do not silently choose another model. Sol remains disabled until an independent paired trial passes.
 
 ## Which route fits an existing project
 
