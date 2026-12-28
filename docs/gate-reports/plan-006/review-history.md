@@ -70,3 +70,5 @@ Another reviewer checked the second revision and walked setup, first update and 
 | G7 | minor | Three places where two builders would build different things | Fixed: §4.3, §4.4, §4.7 |
 
 The main session put in the reviewer's own words. The marker of §4.7 (a changed kit program: warn or block) was settled as "warn" by the main session: both reviewers of round 1 found that it is no owner's question, and the owner is told.
+
+Review finished at `3effcb6`.
