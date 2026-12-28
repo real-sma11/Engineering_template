@@ -1,0 +1,12 @@
+{
+  "_instructions": [
+    "Added empty by the engineering kit because the project's own rules documents had no such list. It changes only by an owner ruling: bump registry_version, and add an approvals entry to authority_map.json with the owner's words and the new digests.",
+    "Every refusal or failure the product reports has exactly one code here. Code imports the generated error objects and never writes a status number or message inline.",
+    "An entry: code (UPPER_SNAKE, names the cause), http_status, retriable, category (input, auth, permission, limit, conflict, dependency, internal), user_message (plain words, reveals nothing internal), description (the precise condition), source_refs."
+  ],
+  "registry_version": "1.0",
+  "status": "signed_off",
+  "approved_by": "{{APPROVED_BY}}",
+  "approved_on": "{{APPROVED_ON}}",
+  "codes": []
+}

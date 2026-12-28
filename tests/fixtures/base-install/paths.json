@@ -8,7 +8,7 @@
   ".claude/agents/project-map.md": "7197b0fd8b34185b1af57a9391256525ca07f2510c1fd8cdb2cacbf01e3dc333",
   ".claude/agents/reviewer.md": "1940d492ec6f2903fc58f61d94decfc6323997df7a950276cc7cc8b314935877",
   ".claude/hooks/guard-bash.mjs": "c56be57f48cff8450c3bf45db82d2a9f7e02b2d4c3553c1855cfae90d9277bfd",
-  ".claude/hooks/session-start.mjs": "1d2558297e6557af6a7cc73cc109d6d97e8f2d7b82904fea5dd9e13b15229801",
+  ".claude/hooks/session-start.mjs": "0f8c8c763beb353adf0b3b14d8045a7eee3777ab28780958b22d242a3f3dac24",
   ".claude/settings.json": "702cd3403b58f3ff8cd230fc7df0a04028605d82fbd207a45e23c94aeed4729f",
   ".claude/skills/README.md": "efab8ed5299f7acd3cc4df6b35ee44829f7dbb32622239833d98e910262bce32",
   ".claude/skills/build-stage/SKILL.md": "bb91c5f63cb37a7b631e32cbb2b41fb510b64974390dfb35682222cd7b94bb91",
@@ -16,7 +16,7 @@
   ".claude/skills/debugging-playbook/SKILL.md": "e892ae4deb5d21a91390113bce24753a554207e51f17790c0849975ff495e5e7",
   ".claude/skills/decision-briefs/SKILL.md": "a11237508f0d114453ba9ae089471f154c30265fbb1dea32bf70f8d541c944aa",
   ".claude/skills/design-review/SKILL.md": "57206777456eb1712f24980b30205383f82a4adc769874297f2837bd5870631c",
-  ".claude/skills/drift-check/SKILL.md": "487866207e92f1e7a068bd1fe9b94f70535ec0e413474f1eca3928ed9f9bc639",
+  ".claude/skills/drift-check/SKILL.md": "3c1989667d0c1bfcaed2979f637c7516bf9247ee285e788209824f0c463105da",
   ".claude/skills/handoff/SKILL.md": "4fbf038b01da5570974e574d5ab05542612201a576f6fe8a0a36ff0532c45353",
   ".claude/skills/invariants/SKILL.md": "a7118d96485dc0dcf6994baeae63aed65147f6c0e0bf8c52fa25afab378aee4b",
   ".claude/skills/migration-authoring/SKILL.md": "b507009f628d0d923cd8a6ea275b2f7c67b5cd4677fdb9cfb344f4119ccc249e",
@@ -80,7 +80,7 @@
   "scripts/dashboard/tokens.mjs": "8721aa062122d1a4bd36876453768bcfa8d6b7c1b939afe207a02384ff0c165d",
   "scripts/dashboard/wrap-publish.mjs": "30aaac26fcd4c328f6ced72430a6c853840890122ff2bba3f9bf17e35942b534",
   "scripts/eng/closeout-guard.mjs": "971c71d4de3948b09e0b685479a1b64ad0859c236cd82565450094f4c2be8c3d",
-  "scripts/eng/drift-check.mjs": "009e02b11c82a8a28603460cce952742329de56931f9eaf998a7d66bd13b03c7",
+  "scripts/eng/drift-check.mjs": "24123f7fe89eae27b8cc22db3947a30a42ca00553a21a9403dddcd57f0a3f4ee",
   "scripts/eng/next-plan-number.mjs": "946603e9629fd83d1b95767a57ec0c9c072fa4a3c7bbb9e9f03e95976adafa37",
   "scripts/eng/plan-lint.mjs": "bf921eff94ab6c3c5268079e6f709aa97186ac45d8ed4101410b2dbb42170fbe"
 }

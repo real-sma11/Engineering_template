@@ -8,6 +8,24 @@ For a new Codex project follow [AI setup](AI_SETUP_GUIDE.md) from phase 0. Recor
 
 Keep the original interview, identity checks, setup approvals, signed documents and one-install rule. Preserve the existing Claude IDs in its files. For a fresh Codex-only install use the shipped Claude defaults (`claude-opus-5-5` and `claude-sonnet-5-5`) to fill its model fields. Never put GPT IDs in them. The eight optional TOML files use `gpt-6.3-astra`. Select that model with high effort for the parent and verify that exact ID on the account. Do not silently choose another model. Sol remains disabled until an independent paired trial passes.
 
+## Which route fits an existing project
+
+Run `node engineering_template/install.mjs --list-components` in the project and read the state of `claude` (the Claude
+Code kit). It reads the record in the setup log and the installed files, and changes nothing.
+
+1. **`installed`.** This kit set the project up, at the current level. Commit any open changes, then follow "Phase 5 after
+   all base merges and fills" below: `enable-codex.mjs --dry-run`, then `--apply`. `install.mjs` copies nothing.
+2. **`installed, but older than this kit`.** The state names each file and the text it lacks. For each one, print the
+   current text with `node engineering_template/install.mjs --show <file>`, merge it into the installed file and keep
+   the project's edits, commit, and list again until it reads `installed`. If Codex is already active and a merged file
+   is a skill, run `node .codex/skills.mjs --apply` and commit the copies with the originals. Then follow route 1. The
+   same merge brings in the dashboard's instructions before `install.mjs --only dashboard`.
+3. **`not installed`, in a project with its own Claude setup.** First add the kit's Claude Code kit: follow phases 2 to 5
+   of "I already have rules documents" in [AI_SETUP_GUIDE.md](AI_SETUP_GUIDE.md) ("Choosing parts"), with
+   `node engineering_template/install.mjs --only claude,dashboard --keep-authority <folder>`; or, without rules
+   documents, the interview and `--only authority,claude,dashboard`. Merge the `.new` files and keep the owner's
+   instructions, fill the values, add the installer's last line to the setup log, and commit. Then follow route 1.
+
 For an **existing installation**, work from a clean numbered plan worktree. Do not rerun the base installer. Check the real installer event in `docs/gate-reports/authority-setup/setup_log.md`. If it is absent, recover the actual setup record. Do not invent it. Compare and manually merge current `root/dot-claude/hooks/guard-bash.mjs` and `root/scripts/eng/drift-check.mjs` into their installed counterparts, preserving project edits. Verify that the closeout guard, all roles, settings, sixteen filled skills and CLAUDE.md are present. Resolve all sidecars and run the original tests before enabling.
 
 ## Phase 5 after all base merges and fills

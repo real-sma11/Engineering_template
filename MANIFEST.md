@@ -18,6 +18,25 @@ Every file in `engineering_template/`, where it ends up, and what it is for. `in
 project (renaming `dot-claude/` → `.claude/`, `dot-github/` → `.github/`, `CLAUDE.template.md` → `CLAUDE.md`,
 `*.template.json` → `*.json`). Everything else stays in the template or is copied by the setup AI as noted.
 
+## Parts
+
+The kit is four parts, described in `components.json`: every file under `root/` belongs to exactly one of them.
+`install.mjs` installs the first three unless told otherwise (`--only`, `--skip`), and `--list-components` shows what a
+project has.
+
+| Part | Id | Files | Needs |
+|---|---|---|---|
+| Rules documents | `authority` | `root/docs/authority/` (10 files) | Nothing |
+| Claude Code kit | `claude` | Everything else under `root/`, `gitignore.append.txt` included | Rules documents: the kit's, or the owner's own (`--keep-authority <folder>`) |
+| Live dashboard | `dashboard` | `root/scripts/dashboard/` (20 files) | Claude Code kit |
+| Codex | `codex` | `codex/`, added with `enable-codex.mjs` | Claude Code kit at the current level |
+
+| Template path | Installed path | Purpose |
+|---|---|---|
+| `components.json` | stays in the template | The parts, what each needs and writes, and how the text files name the owner's own rules documents. Read by `install.mjs` and the tests |
+| `keep_authority/invariant_registry.json`, `keep_authority/registries/*.json` | `<kept folder>/` under the same names, only with `--keep-authority` and only the ones the owner lacks | Empty, signed-off lists that the kit's rules read |
+| `keep_authority/invariant_registry.md` | `<kept folder>/invariant_registry.md`, under the same condition | How to read and change the invariant registry |
+
 ## Top level
 
 | Template path | Installed path | Purpose |
@@ -33,7 +52,7 @@ project (renaming `dot-claude/` → `.claude/`, `dot-github/` → `.github/`, `C
 | `infographic.html` | stays in the template | One-page picture of the roles, the nine setup steps, the authority stack and the loop. `README.md` carries the same text: change both together |
 | `grok_implement.md` | stays in the template | Reference only, not used by setup: a comparison of what would have to change for the installed kit to run under Grok instead of Claude Code. Nothing in it has been applied to the kit |
 | `grok_implement.html` | stays in the template | A readable copy of `grok_implement.md` for a browser. The `.md` is the source |
-| `install.mjs` | stays in the template | Copies `root/` into the project; never overwrites (writes `<name>.new` instead); appends missing `.gitignore` lines; prints an `installer-run:` line for the setup log and refuses a second run once that line is there (unless `--force`) |
+| `install.mjs` | stays in the template | Copies `root/` into the project; never overwrites (writes `<name>.new` instead); appends missing `.gitignore` lines; prints an `installer-run:` line for the setup log and refuses a second run of the same parts once that line is there (unless `--force`, which refuses to overwrite a file with uncommitted changes). `--list-components` shows the parts and what a project has; `--only` / `--skip` choose parts; `--keep-authority <folder>` keeps the owner's rules documents; `--show <path>` prints one file as it would be written |
 
 ## `authority_interview/`
 

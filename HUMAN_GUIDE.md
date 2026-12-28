@@ -367,13 +367,15 @@ sections added), **merge** it (its content is carried in and rewritten to fit, u
 **archive** it (nothing is carried; it is no longer the rules). Either way the kit's document is what you read back
 and sign, every claim carried over is checked against the code, and the original is kept in `docs/archive/`.
 Nothing is deleted. If two documents disagree, or a document disagrees with
-the code, you decide which is right.
+the code, you decide which is right. To keep your documents exactly as they are, with no kit
+documents beside them, see section 15.
 
 **What if my code does not follow the rules I sign?** After you sign, the AI lists every place where the code differs
 from the signed rules. For each one you choose: fix the code (it becomes one of the first plans) or change the rule.
 Neither wins by default.
 
-**Can I skip the interview?** Not entirely. The documents it produces are what lets the AI work alone safely. You
+**Can I skip the interview?** Yes, if you already have written rules documents and want to keep them exactly as they
+are: section 15 shows how. Otherwise not entirely. The documents it produces are what lets the AI work alone safely. You
 can keep it short: answer the required questions, and say "I don't know" to the rest to accept sensible provisional
 defaults.
 
@@ -386,5 +388,47 @@ removes the parts of the kit that do not apply. The law, the plans, the separate
 
 **Can I stop halfway through setup?** Yes. Progress is saved after every step; use the resume prompt.
 
-**Where is `engineering_template/` after setup?** The AI offers to delete it; nothing in the project depends on it.
-Keep a copy elsewhere to start another project.
+**Where is `engineering_template/` after setup?** The AI offers to delete it; nothing that is installed depends on it.
+Adding a part later needs the folder back, because its installer does that. Keep a copy elsewhere for that and to start
+another project.
+
+---
+
+## 15. Installing only some parts
+
+The kit is four parts: the **rules documents** (the authority documents from the interview), the **Claude Code kit**
+(instructions, agents, checks, plans and records), the **live dashboard**, and **Codex**. A normal setup installs the
+first three. You can leave parts out, keep what you already have, and add a part later. The AI runs the commands below;
+you only answer its questions.
+
+### I already have rules documents
+
+1. Put your documents in one folder inside the project that holds nothing else, for example `docs/rules`. The folder
+   name may use letters, digits, `.`, `_` and `-`, and no spaces.
+2. Paste the start prompt from `START_PROMPT.md` with the line "My rules documents are in the folder: …" filled in. There
+   is no interview; the AI confirms a few facts such as the project's name.
+3. The AI sends you **one approval message**: what each document is, which one wins when two disagree, and the empty
+   lists the kit adds to the folder. Your yes is the sign-off, and the AI records it word for word.
+4. The AI previews the installation with `node engineering_template/install.mjs --keep-authority docs/rules --dry-run`,
+   then installs with `node engineering_template/install.mjs --keep-authority docs/rules`. Your documents are not
+   changed, moved or rewritten.
+5. From then on they are read-only for every AI. A change needs your decision, and the checks fail if a document
+   differs from what you approved.
+
+### I already have rules documents and Claude, and only need Codex
+
+1. The AI looks at what you have with `node engineering_template/install.mjs --list-components`.
+2. If the Claude Code kit reads "not installed", your Claude setup did not come from this kit. Follow the first example,
+   then come back: your own instructions are merged in and kept.
+3. If it reads "older than this kit", the AI first merges the few files it names, keeps your changes, and commits.
+4. Close Claude Code and Codex. The preview is `node engineering_template/enable-codex.mjs --dry-run`, and the
+   installation is `node engineering_template/enable-codex.mjs --apply`. `CODEX_SETUP.md` has the checks around it.
+
+### Add a part later
+
+1. If the `engineering_template/` folder is gone, put your copy of it back first. The AI runs
+   `node engineering_template/install.mjs --list-components` and brings older files up to date first, as
+   above.
+2. For the dashboard it previews `node engineering_template/install.mjs --only dashboard --dry-run`, then runs
+   `node engineering_template/install.mjs --only dashboard`. Files of the other parts are not touched.
+3. It adds the last line the installer prints to the setup log, and runs the steps that part needs.

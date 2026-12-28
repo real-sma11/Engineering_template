@@ -58,10 +58,79 @@ When phase 2 produced `docs/gate-reports/authority-setup/as_built_survey.md` (`E
   for the owner to rule on before sign-off.
 - **Contradictions are rulings.** Two documents that disagree, or a document that disagrees with the code, go to the
   owner as a ruling (the survey's §9). The AI never picks a side.
+- **An owner who wants to keep every document as it is** follows §0b instead of this section.
 - **Files already at the kit's paths.** A project that already has `docs/authority/<name>` gets `<name>.new` (the
   signed shell) from the installer (phase 5). Whatever the choice, phase 5 moves the original to `docs/archive/` and
   renames the `.new` into place — never the reverse, and no `git mv` onto a kit path. The owner's text is kept in the
   archive and, under (a) or (b), in the signed document.
+
+## 0b. Kept documents: the owner already has the rules
+
+For "I already have rules documents" (`AI_SETUP_GUIDE.md`, "Choosing parts"). Nothing is carried, merged, moved or
+archived, and §1 to §7 do not run. The documents stay byte for byte where they are; a map beside them says what each one
+is, in which order they rule, and what the owner approved.
+
+**The map** is `<folder>/authority_map.json`. Write it with the owner:
+
+```json
+{
+  "schema": 1,
+  "folder": "docs/rules",
+  "order": ["PRD.md", "ARCHITECTURE.md", "invariant_registry.json"],
+  "documents": [
+    { "path": "PRD.md", "role": "constitution", "eol": "lf" },
+    { "path": "ARCHITECTURE.md", "role": "architecture", "eol": "lf" },
+    { "path": "invariant_registry.json", "role": "invariant_registry", "eol": "lf", "added_by_kit": true }
+  ],
+  "approvals": [
+    { "on": "YYYY-MM-DD", "by": "<the owner>", "words": "<their reply, word for word>",
+      "documents": { "PRD.md": "<digest>", "ARCHITECTURE.md": "<digest>", "invariant_registry.json": "<digest>" } }
+  ]
+}
+```
+
+- **Every file in the folder has one entry**, subfolders included, except the map and files git ignores. Paths are
+  relative to the folder, with `/`.
+- **Roles:** `constitution` (exactly one, required), `architecture`, `build_sequence`, `glossary`, `invariant_registry`,
+  `invariant_schema`, `error_codes`, `bounds`, `variable_sources`, each at most once, and `other` for law with no role
+  in the kit. A document with a role other than `other` is text an agent can read (Markdown, text, JSON, YAML or TOML,
+  in UTF-8).
+- **Order:** every document, highest first. A contradiction found later goes to the owner as a ruling.
+- **Files the kit adds:** the kit's rules read five lists or pages. For each one the owner does not have, add an entry
+  with `"added_by_kit": true` at its fixed name; the installer writes it empty.
+
+| Role | Fixed name in the folder |
+|---|---|
+| `invariant_registry` | `invariant_registry.json` |
+| `error_codes` | `registries/error_codes.json` |
+| `bounds` | `registries/bounds.json` |
+| `variable_sources` | `registries/variable_registry_sources.json` |
+| `invariant_schema` | `invariant_registry.md` |
+
+  An owner's own rules list gets the role `invariant_registry` only when it has the kit's shape (an `invariants` list,
+  `registry_version`, `status`, `approved_by`, `approved_on`); otherwise it is `other`, and the kit adds the empty one.
+- **`eol`** is `lf`, or `raw` for a file that holds a NUL byte.
+- **Digests.** SHA-256 with CRLF read as LF, so that another checkout gives the same value. In Bash (Git Bash on
+  Windows), for files:
+
+```bash
+node -e "const c=require('crypto'),f=require('fs');for(const p of process.argv.slice(1)){const b=f.readFileSync(p==='-'?0:p);console.log(c.createHash('sha256').update(b.includes(0)?b:Buffer.from(b.toString('latin1').replace(/\r\n/g,'\n'),'latin1')).digest('hex'),p)}" docs/rules/PRD.md
+```
+
+  For a file the kit adds, write `on` and `by` first (its text holds them), then pipe
+  `node engineering_template/install.mjs --show <folder>/<name> --keep-authority <folder>` into the same command with
+  `-` as the file name. `--show` works before the approval is complete; the installation does not.
+
+**The approval message** is one message in plain words: each document in order with what it is for; each file the kit
+adds, by name; that the folder must stay inside the project; and that from now on no AI may change a file in it, the map
+included, without the owner's ruling. The owner's yes is the sign-off for all of it. Copy their reply word for word into
+`words`, fill in the digests, and record it under the setup log's "Decisions". If the date changes before they answer,
+change `on` and compute the added files' digests again.
+
+**Afterwards** §8 applies to the whole folder. An edit to a kept document, an added list or the map needs the owner's
+ruling, and the same change appends an `approvals` entry with the owner's words and the digests of every document. An
+earlier entry is never edited or removed: the drift check compares them with the default branch, and the pre-merge
+verifier compares the words with the ruling.
 
 ## 1. Order
 
@@ -265,7 +334,8 @@ When every document is confirmed:
 
 ## 8. After sign-off: read-only
 
-- Authority documents and registries are **read-only**. No agent edits them during ordinary work.
+- Authority documents and registries are **read-only**, and so is a folder of kept documents with its map (§0b). No agent
+  edits them during ordinary work.
 - An edit happens only on an **explicit owner ruling** that decides the change. That ruling is the sign-off for the
   scoped edit it describes — no second approval is needed. The edit goes in its own plan or the plan that needed it,
   and the pre-merge verifier checks that the diff matches the ruling exactly; anything beyond the ruled scope goes back

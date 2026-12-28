@@ -1,0 +1,12 @@
+{
+  "exit": 0,
+  "stderr": [
+    ""
+  ],
+  "json": {
+    "hookSpecificOutput": {
+      "hookEventName": "SessionStart",
+      "additionalContext": "START HERE would be the memory file <MEMORY>/project_state.md; it does not exist yet. Until it does, use the newest handoff named below, if any.\nNo memory index exists yet at <MEMORY>/MEMORY.md.\nThe newest handoff file in this checkout is docs/handoff/001_after_setup.md.\nThe ruled work order is docs/plan_sequence.md.\nSession-start routine: read project_state.md, the newest handoff it names (or the newest listed here), the memory index and docs/plan_sequence.md before starting any work; the authority documents under docs/authority/ are read-only law."
+    }
+  }
+}

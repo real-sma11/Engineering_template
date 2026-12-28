@@ -1,0 +1,12 @@
+{
+  "exit": 0,
+  "stderr": [
+    ""
+  ],
+  "json": {
+    "hookSpecificOutput": {
+      "hookEventName": "SessionStart",
+      "additionalContext": "Session start: read the memory file project_state.md (START HERE: it names the newest handoff) and the memory index MEMORY.md, then docs/plan_sequence.md. The authority documents under docs/authority/ are read-only law. (The session-start hook hit a problem and could not list more.)"
+    }
+  }
+}

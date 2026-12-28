@@ -19,6 +19,16 @@ them afterwards.
 `tests/ci-probe.mjs` and `tests/probe.mjs` drive a real Codex CLI with scripted local responses; CI installs the pinned
 CLI for them (`.github/workflows/ci.yml`). They are not part of `run.mjs`.
 
+## Older installs need the full history
+
+Two cases of `components.test.mjs` install the kit as it was at commits `5dc1280` and `997dc4c`, then bring that
+installation up to date. They read those commits from this clone, so a shallow clone fails them with a message that says
+so. Get the history first:
+
+```
+git fetch --unshallow
+```
+
 ## The recorded default install (`fixtures/base-install/`)
 
 `install.test.mjs` installs the kit into a throwaway project and compares every installed file with
@@ -36,3 +46,25 @@ git diff -- tests/fixtures/base-install/
 
 Review the diff: it must list exactly the installed files you meant to change. Commit it together with the change.
 Never regenerate the record to silence a difference you cannot explain.
+
+Some cases make a link to a file. Windows allows that only to an administrator or in developer mode; without that right
+these parts do not run, and `node --test tests/components.test.mjs` prints `NOT RUN` with the reason. These
+parts never run on Windows, for the reason written beside each: `..` behind a link that exists, a link text such as
+`note.txt/`, a broken link in the kept folder, and names that are not UTF-8 (only Linux runs those). One case runs only on
+Windows: a link text that Windows cannot follow.
+
+## The default behaviour (`goldens/`)
+
+`goldens.test.mjs` runs the installer without options, the drift check and the session-start hook in throwaway projects
+and compares their output, exit code and files with `goldens/default/`. The files were written from the kit at commit
+`51f1b22`, before parts of the kit could be chosen, so they prove that a default installation still behaves as it did
+then. Linux and Windows compare with the same files: `goldens/mask.mjs` takes out the folder names, the timestamps, the
+path separators and the order in which the system lists a folder, and nothing else.
+
+```
+node tests/goldens/create-goldens.mjs --check
+```
+
+names the first difference. A few messages were changed on purpose; they are not in the goldens, and
+`components.test.mjs` asserts each of them. Never write the goldens again to silence a difference: fix the change that
+caused it. `--kit <folder>` writes them from another copy of the kit, such as a worktree at `51f1b22`.

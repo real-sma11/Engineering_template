@@ -1,0 +1,25 @@
+{
+  "exit": 1,
+  "stdout": [
+    "PASS plan-lint",
+    "PASS authority-json",
+    "FAIL invariants",
+    "    FAIL src/a.mjs:1 cites invariant NOPE-1, which is not in docs/authority/invariant_registry.json",
+    "WARN registry-signoff",
+    "    WARN docs/authority/invariant_registry.json is draft and still has 2 value(s) containing EXAMPLE (categories.isolation, categories.write); replace them with the project's own text before sign-off",
+    "    WARN docs/authority/invariant_registry.json is draft and still holds 2 _example entries (invariants: ISO-1, invariants: WRITE-1); delete them before sign-off",
+    "    WARN docs/authority/registries/bounds.json is draft and still holds 1 _example entry (bounds: MAX_UPLOAD_BYTES); delete them before sign-off",
+    "    WARN docs/authority/registries/error_codes.json is draft and still holds 1 _example entry (codes: RATE_LIMITED); delete them before sign-off",
+    "    WARN docs/authority/registries/variable_registry_sources.json is draft and still holds 1 _example entry (sources: env_schema); delete them before sign-off",
+    "PASS placeholders",
+    "PASS ci-gate",
+    "PASS db-setup-mirror",
+    "PASS db-rls-coverage",
+    "PASS index-paths",
+    "drift-check: PASS 7 / WARN 1 / FAIL 1",
+    ""
+  ],
+  "stderr": [
+    ""
+  ]
+}
