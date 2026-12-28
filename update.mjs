@@ -518,6 +518,13 @@ export const update = (options, helpers) => {
     if (did.fill.length > 0) lines.push('next: fill what is listed under "to fill"');
     if (did.law.length > 0) lines.push('next: ask the owner about each rules document; no agent changes one');
     if (did.record.length > 0) lines.push('next: take over a changed heading or rule of a record, and keep every entry');
+    // The form of a ".new" is the file it will replace: once it is moved there, git status would hide that change too.
+    const writes = [...new Set(planned.map((w) => w.form))].filter((rel) => tree.has(rel));
+    const marked = writes.length === 0 ? [] : (git(['ls-files', '-v', '-z', '--', ...writes]) ?? refuse('git could not say which files it hides.')).toString().split('\0').filter(Boolean);
+    for (const [mark, has] of [['skip-worktree', /^S/i], ['assume-unchanged', /^[a-z]/]]) {
+      const hidden = marked.filter((l) => has.test(l)).map((l) => l.slice(2));
+      if (hidden.length > 0) lines.push(`next: git status hides the change in files marked ${mark}. Show it: git update-index --no-${mark} -- ${hidden.join(' ')}`);
+    }
     if (!onlyRecord && codexActive()) lines.push("next: after the commit, bring the Codex copies along with this kit folder's enable-codex.mjs --upgrade --dry-run, then --upgrade --apply");
 
     if (state.changed.length > 0) console.log(`update: changed in the kit folder and never used: ${state.changed.join(', ')}`);

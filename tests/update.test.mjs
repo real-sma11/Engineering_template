@@ -398,7 +398,10 @@ test('update: rules documents and records are never changed, and are named, new 
 });
 test('update: the dry run prints the same list and writes nothing',t=>{
   const dir=later(t,d=>{append(d,source(brief),'Kit line.\n');append(d,source(epic),'Kit end.\n');inMiddle(d,source('CLAUDE.md'),'Kit.');append(d,'root/'+law,'\nx\n');write(d,source('.claude/new.md'),'{{X}}\n')});
-  const r=setUp(t,now(),{edit:r=>append(r,epic,'Own end.\n')}), before=bytes(r), index=sha(raw(r,'.git/index'));
+  const r=setUp(t,now(),{edit:r=>append(r,epic,'Own end.\n')});
+  // Clean files that git status does not look at: the update writes them, and the change must not stay hidden.
+  git(r,'update-index','--skip-worktree','--',brief,epic);git(r,'update-index','--assume-unchanged','--','CLAUDE.md',epic);
+  const before=bytes(r), index=sha(raw(r,'.git/index'));
   const dry=ok(update(r,dir,'--dry-run'));
   assert.deepEqual(bytes(r),before);
   assert.equal(sha(raw(r,'.git/index')),index);
@@ -407,6 +410,14 @@ test('update: the dry run prints the same list and writes nothing',t=>{
   assert.equal(lists(dry),lists(real));
   assert.equal(list(real,'replaced').length+list(real,'merged').length+list(real,'written as .new').length+list(real,'created').length,4);
   assert.notDeepEqual(bytes(r),before);
+  fs.renameSync(path.join(r,epic+'.new'),path.join(r,epic));
+  const shown=()=>git(r,'status','--porcelain').split('\n').map(l=>l.trim().slice(2)).filter(p=>[brief,epic,'CLAUDE.md'].includes(p)).sort();
+  assert.deepEqual(shown(),[],'the fixture hides the three files');
+  const hidden=plain(real).split('\n').filter(l=>/update-index/.test(l)), says=(mark,...files)=>'next: git status hides the change in files marked '+mark+'. Show it: git update-index --no-'+mark+' -- '+files.join(' ');
+  assert.deepEqual(hidden,[says('skip-worktree',brief,epic),says('assume-unchanged','CLAUDE.md',epic)]);
+  for(const l of hidden)git(r,...l.split('git ').at(-1).split(' '));
+  assert.deepEqual(shown(),['CLAUDE.md',brief,epic]);
+  assert.doesNotMatch(ok(update(setUp(t,now()),dir)),/update-index/,'only said when a file is marked');
 });
 test('update: a stopped run is finished by the same command, and a repeat writes nothing',t=>{
   const dir=later(t,d=>{
