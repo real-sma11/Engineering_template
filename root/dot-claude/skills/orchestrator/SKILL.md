@@ -90,9 +90,9 @@ agent's.
    touches anything in `change-control` §4 (a limit, a check, an invariant, a security property, an earlier decision).
    A Deviations entry never replaces that ruling.
 
-New work discovered mid-build is not silently added: if it is needed to meet an existing task's acceptance, do it
-in the same plan and list it under "Deviations" in the gate record; if it is a new feature or a new decision, it goes to
-the owner as a decision brief.
+New work discovered mid-build is not silently added: if it is needed to meet an existing task's acceptance, or is the
+same mistake as a defect fixed here, do it in the same plan and list it under "Deviations" in the gate record; if it is
+a new feature or a new decision, it goes to the owner as a decision brief.
 
 ## 5. Close-out and merge (in this order)
 

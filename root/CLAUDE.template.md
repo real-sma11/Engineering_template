@@ -287,8 +287,8 @@ only, from `docs/templates/epic.md`) is used only for a large multi-plan effort 
 - Every extraction item (schema, algorithm, invariant, error code, bound, test) becomes a tracked task.
 - Work tasks in dependency order; do not skip ahead.
 - A plan cannot close with an unticked task.
-- New work found during the build is not silently added: small, in-scope work is noted in the plan and fixed; work
-  that changes scope goes to the owner as a decision brief.
+- New work found during the build is not silently added: small, in-scope work is fixed and listed under "Deviations" in
+  the gate record; work that changes scope goes to the owner as a decision brief.
 
 ---
 

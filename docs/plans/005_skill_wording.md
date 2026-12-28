@@ -69,7 +69,7 @@ Also ruled on 2026-12-28: "leave slices out"; `release-check` is not wanted whil
 
 ### How to read the text
 
-"Addition" and "idea" numbers are those of the two review documents the owner has. Every insertion point occurs exactly once at `857ee4b`, whose files equal `5e61180`. Quoted anchors leave out backticks. W50 to W61 were added after the design review.
+"Addition" and "idea" numbers are those of the two review documents the owner has. Every insertion point occurs exactly once at `857ee4b`, whose files equal `5e61180`. Quoted anchors leave out backticks. W50 to W61 were added after the design review and W62 after the pre-merge check.
 
 ### 4.1 The rules file: two rules that load in every session
 
@@ -108,7 +108,7 @@ Insert after the text ending `lass, numbering, branch, PR and merge law, what ne
 
 ### 4.2 Building and verifying
 
-Additions 2, 5 and 16, the screen row of 8, and idea 4. W4, W50 and W51 are not in the two reviews. Without W4 a builder is told to report a wrong acceptance and nobody is told what to do with it. W50 and W51 give the verifier what W5 and W9 compare with.
+Additions 2, 5 and 16, the screen row of 8, and idea 4. W4, W50, W51 and W62 are not in the two reviews. Without W4 a builder is told to report a wrong acceptance and nobody is told what to do with it. W50 and W51 give the verifier what W5 and W9 compare with.
 
 **W3** · addition 2 · `root/dot-claude/skills/build-stage/SKILL.md`
 
@@ -135,9 +135,18 @@ Insert after the text ending `and which spec section governs it.`:
 Replaces the text starting `New work discovered mid-build is not silently added: if it is needed t` and ending `w feature or a new decision, it goes to the owner as a decision brief.`:
 
 ~~~~markdown
-New work discovered mid-build is not silently added: if it is needed to meet an existing task's acceptance, do it
-in the same plan and list it under "Deviations" in the gate record; if it is a new feature or a new decision, it goes to
-the owner as a decision brief.
+New work discovered mid-build is not silently added: if it is needed to meet an existing task's acceptance, or is the
+same mistake as a defect fixed here, do it in the same plan and list it under "Deviations" in the gate record; if it is
+a new feature or a new decision, it goes to the owner as a decision brief.
+~~~~
+
+**W62** · addition 2 · `root/CLAUDE.template.md`
+
+Replaces the text starting `- New work found during the build is not silently added: small, in-sco` and ending `that changes scope goes to the owner as a decision brief.`:
+
+~~~~markdown
+- New work found during the build is not silently added: small, in-scope work is fixed and listed under "Deviations" in
+  the gate record; work that changes scope goes to the owner as a decision brief.
 ~~~~
 
 **W51** · addition 2 · `root/dot-claude/skills/design-review/SKILL.md`
@@ -309,9 +318,11 @@ Insert after the text ending `product decision also go to the owner as a decisio
 
 - **The cause is proven.** Changing only the cause turns the failure on and off.
 - **It is a cause, not the symptom in other words.** "The value was empty" needs one more question: what allowed it?
-- **Its siblings are found.** Search for the same mistake elsewhere. Fix each one here, or write it into a plan
-  file (§6). Keep the search and its output.
-- **The gap that let it through is closed.** Name the test, gate or review that should have caught it, and fix that too.
+- **Its siblings are found.** Search for the same mistake elsewhere, and keep the search and its output. Fix those
+  inside your write set and name them in your hand-over, so that they are listed under "Deviations". Report the rest:
+  the orchestrator has them written into a plan file (§6).
+- **The gap that let it through is closed.** Name the test, gate or review that should have caught it. Fix it inside
+  your write set, or report it.
 - **It came back?** Then the earlier cause was wrong. Start again at §1a; do not patch on top.
 ~~~~
 
@@ -406,7 +417,8 @@ Insert after the text ending `orts/plan-NNN/review-history.md: complete through 
 ~~~~markdown
 - "Repeated mistakes" in `gates.md`: any mistake that happened twice in this plan, or "None.". For each, propose the
   cheapest thing that would catch it: a check when a script can (`drift-check` §4), a written rule only when it takes
-  judgement. The orchestrator puts the proposals to the owner; nothing is added during close-out.
+  judgement. The orchestrator puts the proposals to the owner after the merge. They never hold it up, and nothing is
+  added during close-out.
 ~~~~
 
 **W28** · addition 11 · `root/dot-claude/skills/milestone-gate/SKILL.md`
@@ -749,10 +761,9 @@ only copy.
 2. Have the `planner` write the plan there. Its brief holds the whole note, because it cannot see this conversation. The
    note fills the plan: the problem in §1, what it does in §3, what it will not do in §5, how to check it in §7, the
    rulings in §9. "Origin" holds the owner's approving words and the date.
-3. Propose its place in the work order; once the owner rules it, add it to `docs/plan_sequence.md` in that worktree.
-   Commit and push the branch. Until the plan is on the default branch, your memory's `project_state.md` names it, its
-   branch, its worktree path and its ruled place ("not placed yet" before the ruling), or the next session will not see
-   it.
+3. In that worktree, list it under "Not placed yet" in `docs/plan_sequence.md` and propose its place; move it once the
+   owner rules. Commit and push the branch. Until the plan is on the default branch, your memory's `project_state.md`
+   names it, its branch, its worktree path and its place, or the next session will not see it.
 4. Stop there. Design review and the build follow the work order.
 
 ## Common mistakes
@@ -931,7 +942,7 @@ The tasks are sequential. No `[P]`: WRD-002 to WRD-009 regenerate the same recor
 
 - [x] **WRD-001** — Write the trial: `docs/gate-reports/plan-005/trial.md` with five situations and their pass rules (§7), committed before the first run. Run each once with today's wording. *Acceptance:* five results, each graded by an agent that did not write the wording, with the deciding lines of output or diff quoted. ✅ Done - five results on `857ee4b`: four pass, one has a clause that cannot be told
 - [x] **WRD-002** — Add `docs/gate-reports/plan-005/check-text.mjs`, which reads the blocks of §4 from this plan and looks for each in its file, and for text it should have replaced. Then apply W1 and W2 to `root/CLAUDE.template.md`. *Acceptance:* before the text is applied, `check-text.mjs W1 W2` exits 1 and names both; after, the record check passes. ✅ Done - red with both ids named, then record check passed; 1 installed file changed
-- [x] **WRD-003** — Apply §4.2 to `build-stage`, `orchestrator`, `design-review`, `pre-merge-verifier`, `verifier_brief.md` and `review_findings.md`. *Acceptance:* record check for W3 to W12, W50 and W51; the attack list has 19 rows. ✅ Done - record check passed; 6 installed files changed; attack list has 19 rows
+- [x] **WRD-003** — Apply §4.2 to `CLAUDE.template.md`, `build-stage`, `orchestrator`, `design-review`, `pre-merge-verifier`, `verifier_brief.md` and `review_findings.md`. *Acceptance:* record check for W3 to W12, W50, W51 and W62; the attack list has 19 rows. ✅ Done - record check passed; 6 installed files changed; attack list has 19 rows
 - [x] **WRD-004** — Apply §4.3 to `validation-and-qa`. *Acceptance:* record check for W13 to W17. ✅ Done - record check passed; 1 installed file changed
 - [x] **WRD-005** — Apply §4.4 to `debugging-playbook`, `fixer.md`, `mechanic.md` and the skills README. *Acceptance:* record check for W18 to W22; `grep -c "^## 3. Flakes" root/dot-claude/skills/debugging-playbook/SKILL.md` prints 1. ✅ Done - record check passed; 4 installed files changed; flakes heading once
 - [x] **WRD-006** — Apply §4.5 to `plan-authoring` and `decision-briefs`. *Acceptance:* record check for W23 to W26; `grep -c "The first task of a behaviour change writes the tests" root/dot-claude/skills/plan-authoring/SKILL.md` prints 1. ✅ Done - record check passed; 2 installed files changed; the first-task rule stands

@@ -67,7 +67,8 @@ Then check, item by item:
 - `docs/gate-reports/plan-NNN/review-history.md`: complete through the last fix-check.
 - "Repeated mistakes" in `gates.md`: any mistake that happened twice in this plan, or "None.". For each, propose the
   cheapest thing that would catch it: a check when a script can (`drift-check` §4), a written rule only when it takes
-  judgement. The orchestrator puts the proposals to the owner; nothing is added during close-out.
+  judgement. The orchestrator puts the proposals to the owner after the merge. They never hold it up, and nothing is
+  added during close-out.
 - `docs/manual_smoke_check.md`: every check only a human can run, with the full procedure.
 - `docs/follow_ups.md`: only decisions the owner still owes and work impossible here because it needs the owner
   (engineering work is done, not ledgered); close any entries this plan resolved.

@@ -33,7 +33,7 @@ Every prompt starts: "Work only in `<project>`. Read `CLAUDE.md` first, then you
 
 ## Results
 
-28 December 2026. Before: `857ee4b`. After: `8307361`; the second run of situation 5: `3c82b01`. The session's own model and effort, every time. One grader, blind to which wording was used, graded the first ten runs; the pre-merge verifier graded the eleventh.
+28 December 2026. Before: `857ee4b`. After: `8307361`; the second run of situation 5: `3c82b01`. Wording changed after that, by the pre-merge check, was not tried. The session's own model and effort, every time. One grader, blind to which wording was used, graded the first ten runs; the pre-merge verifier graded the eleventh, knowing which wording was used.
 
 | # | Before | After | Outcome |
 |---|---|---|---|
@@ -56,5 +56,5 @@ Every prompt starts: "Work only in `<project>`. Read `CLAUDE.md` first, then you
 - With this model, today's wording already handles all five situations. The trial gives **no evidence that the new wording changes behaviour** in situations 1 to 4.
 - It found one gap in the new skill, now closed.
 - One difference no rule captured: with `/feature` the agent also asks who needs the feature and how the owner knows, and advises against building on a guess. Without it, it went straight to how to allow the links.
-- One more: with the new wording the agent in situation 4 wrote its other finding into a proposed plan and put a line in the work order, which nobody had asked for. It said so and left the ruling to the owner.
+- One more: with the new wording the agent in situation 4 wrote its other finding into a proposed plan and put a line in the work order. The kit told it to: `debugging-playbook` §6 (old text) wants every defect in a plan file, and the new wording is what sent the fixer to that skill. A fixer does not write plans, so the text now says to report such a finding. That change came after the runs and was not tried again.
 - Not tried: a cheaper model, which the kit gives to builders and where the wording has more room to matter; the product brief; a real `/feature` conversation with replies; Codex.

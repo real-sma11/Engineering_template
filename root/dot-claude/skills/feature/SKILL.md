@@ -69,10 +69,9 @@ only copy.
 2. Have the `planner` write the plan there. Its brief holds the whole note, because it cannot see this conversation. The
    note fills the plan: the problem in §1, what it does in §3, what it will not do in §5, how to check it in §7, the
    rulings in §9. "Origin" holds the owner's approving words and the date.
-3. Propose its place in the work order; once the owner rules it, add it to `docs/plan_sequence.md` in that worktree.
-   Commit and push the branch. Until the plan is on the default branch, your memory's `project_state.md` names it, its
-   branch, its worktree path and its ruled place ("not placed yet" before the ruling), or the next session will not see
-   it.
+3. In that worktree, list it under "Not placed yet" in `docs/plan_sequence.md` and propose its place; move it once the
+   owner rules. Commit and push the branch. Until the plan is on the default branch, your memory's `project_state.md`
+   names it, its branch, its worktree path and its place, or the next session will not see it.
 4. Stop there. Design review and the build follow the work order.
 
 ## Common mistakes

@@ -33,6 +33,26 @@ job. "Record check" is defined in §6 of the plan.
 
 ## Deviations
 
+- **§4.8 after the review finished** (WRD-012). Old: "Quote the text and ask, with "do not build it" as a real option." New: "Quote the text with its document and section, and ask, with …". Situation 5 failed on exactly this. Decided by the main session as the one revision WRD-012 allows; it asks for more, not less.
+- **Six text fixes after the pre-merge check** at `b0c9c53`, listed below. They change W19 (its two new list items), W27, W50 and the skill in §4.8, and add W62. All bring two files of the kit into line with each other; none loosens a rule.
 - **WRD-001, situation 4:** the first clause of its pass rule could not be graded from what the runs leave behind. Recorded as unproven, not as passed.
 
 - **WRD-002 to WRD-011 were applied by the main session,** not by a builder agent. The plan holds the exact text, so the work was copying it in and proving it. An agent that wrote none of it checks the whole change before the merge.
+
+## Pre-merge check
+
+An agent that wrote none of the change checked `b0c9c53` in its own clone: 109 of 109 tests, every acceptance except the
+close-out, eleven deliberate breaks, an installation with kept rules documents, privacy. Verdict FAIL with 0 blockers,
+0 majors and 6 minors; any finding is a FAIL.
+
+| # | Finding | Fixed |
+|---|---|---|
+| V1 | `/feature` adds a plan to the work order only after the ruling; the work order's own rule lists it first under "Not placed yet" | §4.8 |
+| V2 | The defect rule sends a fixer outside its role: writing plans, and fixing outside its write set | W19, W50 |
+| V3 | `CLAUDE.md` notes small unplanned work in the plan, `orchestrator` in the gate record | W62 |
+| V4 | Proposals about repeated mistakes would hold up the merge they come from | W27 |
+| V5 | The revision of §4.8 was not listed under Deviations | Above |
+| V6 | The trial record named a grade before it was given, and called a line unasked that the kit had asked for | `trial.md` |
+
+It also graded the eleventh trial run: pass, clause by clause. Two breaks were caught by a command of this plan and by no
+test: the generator's old fault, and dropping this plan from the workflow's plan check.

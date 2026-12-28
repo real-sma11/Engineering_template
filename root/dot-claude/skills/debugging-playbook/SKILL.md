@@ -113,9 +113,11 @@ product decision also go to the owner as a decision brief.
 
 - **The cause is proven.** Changing only the cause turns the failure on and off.
 - **It is a cause, not the symptom in other words.** "The value was empty" needs one more question: what allowed it?
-- **Its siblings are found.** Search for the same mistake elsewhere. Fix each one here, or write it into a plan
-  file (§6). Keep the search and its output.
-- **The gap that let it through is closed.** Name the test, gate or review that should have caught it, and fix that too.
+- **Its siblings are found.** Search for the same mistake elsewhere, and keep the search and its output. Fix those
+  inside your write set and name them in your hand-over, so that they are listed under "Deviations". Report the rest:
+  the orchestrator has them written into a plan file (§6).
+- **The gap that let it through is closed.** Name the test, gate or review that should have caught it. Fix it inside
+  your write set, or report it.
 - **It came back?** Then the earlier cause was wrong. Start again at §1a; do not patch on top.
 
 ## 7. Before you "fix" something that looks unfinished
