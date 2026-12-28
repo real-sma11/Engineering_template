@@ -34,3 +34,23 @@ Two reviewers side by side, each in its own clone, against the plan as drafted (
 **Found while fixing:** the record listed only files of class kit, so the version of the rules part could not be found by digests. It now lists every installed path (§4.1).
 
 **Simplified:** one version per part replaces one per file; law needs no list; one rule gives the line endings of every written file. No feature and no security property was removed.
+
+## Fix-check 1 (2026-12-28, on `57bdd0e`)
+
+A third reviewer checked every disposition against the text, with probes. Verdict FAIL: 0 blockers, 2 majors, 5 minors, all from fixes of round 1. Confirmed resolved: the other findings.
+
+| Id | Severity | Finding | Disposition |
+|---|---|---|---|
+| F1 | major | The setup fills rules, index and record files inside the kit folder before it installs, so the record holds no commit, no digest rule matches, and a later update takes the filled text for the kit's | Fixed: §4.1, those files do not make the commit `null` and have no digest; §4.2, the new text is the kit's `HEAD`; §4.3, parts of one setup-log line share one version; §4.9, an update runs from a fresh clone. The walk from the setup to an update is a case (§7). Tried: 30 updates, every state of the kit folder, with and without a record (§2) |
+| F2 | major | The file count of the setup log can rule out the right version, or all of them | Fixed: the count is gone (§4.3). Tried again: one project of 34 falls to an older version, which is marked and listed; §2 corrected; a stray file and a deleted dashboard are in the cases |
+| F3 | minor | A version given with `--from` is not treated as a guess | Fixed: §4.3, and its case |
+| F4 | minor | A `.new` can get the line endings of the wrong path | Fixed: §4.4, the form of the path it will replace; in the line-endings case |
+| F5 | minor | The list of differing lines covers files where it is only noise | Fixed: §4.3, files of class kit that the project still has |
+| F6 | minor | A `.new` without marks does not say why it exists | Fixed: §4.4 Output gives the reason, §4.9 step 3 settles it; asserted in the case |
+| F7 | minor | The missing-record message sends a hand-merged project the wrong way first | Fixed: §4.7, the message and the sentence about when a project gets the check |
+
+**Found while fixing F1:** a stray file in the kit folder, such as macOS's `.DS_Store`, had the same effect: no commit and no match. It is now left out of the record (§4.1), which replaces the fix of S6. `git pull` in a filled kit folder is refused, so the refusals of §4.6 name a fresh clone instead.
+
+**Simplified:** no file count; no digests for filled files; old and new text are made the same way; one way to get the kit for every state of its folder, so `README.md` need not ask for a clone at setup. No feature and no security property was removed.
+
+Because of the majors, a second fix-check follows, on these changes only.
