@@ -89,6 +89,8 @@ node scripts/eng/drift-check.mjs
 - The work needs an authority edit, a new invariant, a raised bound, or a price or limit change.
 - The task turns out to be Class A, security or cross-cutting work and you are the cheaper-tier builder.
 - The same failure survives two honest attempts at a root fix.
+- A task's acceptance is wrong or cannot be met as written. Never edit its text or its command to fit what you built.
+  Report it; the orchestrator decides what the plan says.
 
 ## 8. Hand-over
 

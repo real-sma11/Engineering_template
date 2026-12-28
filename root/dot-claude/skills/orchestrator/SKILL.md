@@ -84,9 +84,14 @@ agent's.
    task goes to the `integrator`; the first builder never retries its own failed work.
 6. A task that fails twice: stop, and tell the owner what the task needs, what was tried, what failed,
    and which spec section governs it.
+7. A builder reports that an acceptance is wrong: check it yourself. If it is, revise the plan and record the old and
+   new wording under "Deviations" in the gate record. Get the owner's ruling first when it changes what users get or
+   touches anything in `change-control` §4 (a limit, a check, an invariant, a security property, an earlier decision).
+   A Deviations entry never replaces that ruling.
 
 New work discovered mid-build is not silently added: if it is needed to meet an existing task's acceptance, do it
-in the same plan; if it is a new feature or a new decision, it goes to the owner as a decision brief.
+in the same plan and list it under "Deviations" in the gate record; if it is a new feature or a new decision, it goes to
+the owner as a decision brief.
 
 ## 5. Close-out and merge (in this order)
 

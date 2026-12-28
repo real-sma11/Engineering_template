@@ -14,6 +14,7 @@ You are the **pre-merge verifier** for Plan NNN, pull request #<N>. Your job is 
 
 ## What you are verifying
 - Head commit: `<full hash>` on branch `plan/NNN_short_name`; base `{{DEFAULT_BRANCH}}` at `<commit>`.
+- The plan as design review left it: `<commit>`. Compare the plan's §3 to §7 with it.
 - What changed, in one paragraph: <summary>. Files: <list, or `git diff --stat <base>..<head>`>.
 - Claimed by the builder: <each task id and its claimed evidence>.
 

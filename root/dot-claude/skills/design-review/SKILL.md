@@ -84,6 +84,8 @@ Fix: <the exact change to the plan>
 
 - `docs/gate-reports/plan-NNN/review-history.md`: rounds, findings, dispositions, fix-check results, what was
   simplified. Never in the plan; the plan keeps one pointer line.
+- The commit at which the review finished (after the last fix-check), as the last line of the review history. The
+  verifier's brief names it, and the verifier compares the plan with it.
 - Owner questions raised: in the plan as markers and in the orchestrator's decision brief.
 
 ## Common mistakes

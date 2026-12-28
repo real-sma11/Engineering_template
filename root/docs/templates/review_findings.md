@@ -23,6 +23,7 @@ Every finding is fixed, minor included. A claim without file:line evidence is no
 - **Claim:** <what is wrong, in one or two sentences>.
 - **Evidence:** `<path/file.ext:line>` — <what the line says or does>; <command run and its output, if any>.
 - **Why it matters:** <the failure a user or the system would see>.
+- **Why nothing caught it:** <code findings only: the test, gate or check that should have, and why it did not>.
 - **Fix:** <the concrete change to the plan or code; if only code can fix it, the §6 task to add>.
 
 <!-- Example:
