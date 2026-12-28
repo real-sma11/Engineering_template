@@ -200,8 +200,9 @@
 // Usage: registered in .claude/settings.json (PreToolUse, matcher "Bash|PowerShell") in exec form:
 //          { "type": "command", "command": "node", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-bash.mjs"] }
 //        node .claude/hooks/guard-bash.mjs --self-test    runs the built-in cases (no git needed, under a second)
-// Exit codes: 0 = allowed (also: not hook JSON, another tool, or an internal error — a bug here must not stop all
-//             work), 2 = blocked (hook protocol), 1 = self-test failed.
+// Exit codes: 0 = allowed, 2 = blocked (hook protocol), 1 = self-test failed. Also 2: a call that cannot be read (no
+//             JSON object, no tool name, a command or folder that is not a text or holds a NUL), commands nested deeper
+//             than five levels, and an error of the guard itself. Such a refusal concerns one call; it is no lock.
 // The decision is the exported pure function decide(command, ctx, { mode }); it does no I/O except through ctx.
 
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -1134,7 +1135,7 @@ export const decide = (command, ctx, opts = {}) => {
   };
 
   const sub = (text, m, world, extra = {}) =>
-    depth < 5 ? decide(text, { ...ctx, cwd: world.cwd }, { mode: m, depth: depth + 1, funcs, aliases, gitAliases, vars, world, root: rootCmd, rootMode, ...extra }) : { block: false, worlds: [world] };
+    depth < 5 ? decide(text, { ...ctx, cwd: world.cwd }, { mode: m, depth: depth + 1, funcs, aliases, gitAliases, vars, world, root: rootCmd, rootMode, ...extra }) : block('commands nested this deep are not read. Run the inner command on its own first.');
 
   // A value git or gh runs as a command (an editor, a pager, rebase --exec, -c diff.external, …): checked as a command.
   // One whose command name is made at run time, or that holds $( ) or a backtick, is blocked.
@@ -3934,39 +3935,62 @@ const selfTest = () => {
 
 // ---- entry point -----------------------------------------------------------------------------------------------
 
+// Node gives the real path of the script and the typed one of its argument: in a project reached through a link or a
+// short name the two differ, and a guard that then did nothing would let every call run.
 const isMain = () => {
+  const real = (p) => {
+    try {
+      return realpathSync.native(p);
+    } catch {
+      return path.resolve(p);
+    }
+  };
+  return !!process.argv[1] && real(fileURLToPath(import.meta.url)) === real(process.argv[1]);
+};
+
+// Every refusal is exit code 2 and one line on stderr. It names no text of the input and no error's own message. The
+// exit code is set and the process ends by itself, so an answer on a pipe is never cut off.
+const refuse = (text) => {
+  process.stderr.write(`guard-bash: ${text}\n`);
+  process.exitCode = 2;
+};
+const isText = (v) => typeof v === 'string' && !v.includes('\0');
+const SHELL_TOOLS = new Map([['Bash', 'bash'], ['PowerShell', 'powershell']]);
+const FILE_TOOLS = /^(Edit|Write|NotebookEdit)$/;
+const filePath = (input) => input?.file_path ?? input?.notebook_path;
+
+// What is wrong with a call the guard cannot read, or null.
+const unreadable = (e) => {
+  if (e === null || typeof e !== 'object' || Array.isArray(e)) return 'it is not a JSON object';
+  if (typeof e.tool_name !== 'string' || !e.tool_name) return 'it names no tool';
+  if (e.cwd !== undefined && !isText(e.cwd)) return 'its folder is not a text';
+  if (SHELL_TOOLS.has(e.tool_name) && !isText(e.tool_input?.command)) return 'its command is not a text';
+  if (FILE_TOOLS.test(e.tool_name) && !(isText(filePath(e.tool_input)) && filePath(e.tool_input))) return 'it names no file';
+  return null;
+};
+
+const main = () => {
+  let e;
   try {
-    return path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1] ?? '');
+    e = JSON.parse(readFileSync(0, 'utf8'));
   } catch {
-    return false;
+    e = null;
   }
+  const what = unreadable(e);
+  if (what) return refuse(`this call is refused because the guard cannot read it (${what}). Try it once more. If it happens again, tell the owner.`);
+  try {
+    const mode = SHELL_TOOLS.get(e.tool_name);
+    if (!mode || !e.tool_input.command.trim()) return undefined;
+    const ctx = realCtx(e.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd(), process.env.CLAUDE_PROJECT_DIR || e.cwd || process.cwd());
+    const result = decide(e.tool_input.command, ctx, { mode });
+    if (result.block) return refuse(result.reason.replace(/\s*[\r\n]+\s*/g, ' '));
+  } catch (err) {
+    return refuse(`the guard failed on this command (${/^\w{1,40}$/.test(err?.name) ? err.name : 'Error'}). Write it more simply. If plain commands fail too, tell the owner.`);
+  }
+  return undefined;
 };
 
 if (isMain()) {
   if (process.argv.includes('--self-test')) selfTest();
-  else {
-    let input = {};
-    try {
-      input = JSON.parse(readFileSync(0, 'utf8') || '{}');
-    } catch {
-      process.exit(0); // not hook JSON: never block on a parse problem
-    }
-    const tool = input.tool_name || 'Bash';
-    if (tool !== 'Bash' && tool !== 'PowerShell') process.exit(0);
-    const command = input.tool_input?.command;
-    if (typeof command !== 'string' || !command.trim()) process.exit(0);
-    let result;
-    try {
-      const cwd = input.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
-      const projectRoot = process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd();
-      result = decide(command, realCtx(cwd, projectRoot), { mode: tool === 'PowerShell' ? 'powershell' : 'bash' });
-    } catch {
-      process.exit(0); // a bug in this guard must not stop all work
-    }
-    if (result.block) {
-      process.stderr.write(`guard-bash: ${result.reason}\n`);
-      process.exit(2);
-    }
-    process.exit(0);
-  }
+  else main();
 }
