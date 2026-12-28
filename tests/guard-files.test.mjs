@@ -256,6 +256,7 @@ test('own: a write behind a very long word and the slowest shapes are judged wel
   for(const [name,command,tool='Bash'] of [
     ['eight cd before 80,000 rm','cd a; cd b; cd c; cd d; cd e; cd f; cd g; cd h; '+list(80000,i=>'rm q/'+i).join(';')+'; cd "$CLAUDE_PROJECT_DIR"'+tail],
     ['one word of 1 MB','echo '+'QUJD'.repeat(M/4)+tail],
+    ['one word of backslashes','echo '+'\\\\'.repeat(M/2)+tail],
     ['one word full of slashes','echo '+'a/'.repeat(M/2)+tail],
     ['one word full of folder names','printf %s '+'.claude/x'.repeat(M/9)+tail],
     ['many folder names','printf %s '+'.claude/x '.repeat(M/10)+tail],

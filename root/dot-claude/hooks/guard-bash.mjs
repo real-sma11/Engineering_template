@@ -493,6 +493,7 @@ export const tokenize = (cmd, mode = 'bash') => {
   let inner = [];
   let pending = [];
   let seg = null; // the last segment pushed, for heredoc bodies
+  let drive = null; // the word starts with a drive (C:); null: not asked yet. Asked once: a look at a growing word costs its length
   let brace = false; // the word holds an unquoted "{" (Bash brace expansion: git push origin {main,x})
   let callOp = false; // PowerShell: a call operator "&" was just read, so "(" starts the command word
   const endWord = () => {
@@ -502,6 +503,7 @@ export const tokenize = (cmd, mode = 'bash') => {
     }
     cur = '';
     has = false;
+    drive = null;
     brace = false;
   };
   const flush = (op) => {
@@ -636,7 +638,8 @@ export const tokenize = (cmd, mode = 'bash') => {
     // escapes
     if (!ps && !cm && c === '\\') {
       // A Windows drive path typed without quotes (C:\x\y): keep the separators instead of eating them.
-      if (/^[A-Za-z]:/.test(cur) && i + 1 < cmd.length && !/\s/.test(cmd[i + 1])) {
+      if (drive === null && cur.length > 1) drive = /^[A-Za-z]:/.test(cur);
+      if (drive && i + 1 < cmd.length && !/\s/.test(cmd[i + 1])) {
         cur += '/';
         has = true;
         continue;
