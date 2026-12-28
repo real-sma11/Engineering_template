@@ -416,7 +416,9 @@ The kit is four parts: the **rules documents** (the authority documents from the
 first three. You can leave parts out, keep what you already have, and add a part later. The AI runs the commands below;
 you only answer its questions.
 
-**Get a newer version of the kit.** The kit improves over time, and your project can follow:
+### Get a newer version of the kit
+
+The kit improves over time, and your project can follow:
 
 1. Say "Update the engineering kit in this project." The AI makes a plan for it, as for any other work. It downloads a
    fresh copy of the kit to a folder outside your project (`<kit>` here), and may ask you for the address.
@@ -449,8 +451,8 @@ your project, the checks show a warning about it, not a failure: ask the AI why 
 ### I already have rules documents and Claude, and only need Codex
 
 1. The AI looks at what you have with `node engineering_template/install.mjs --list-components`.
-2. If the Claude Code kit reads "not installed", your Claude setup did not come from this kit. Follow the first example,
-   then come back: your own instructions are merged in and kept.
+2. If the Claude Code kit reads "not installed", your Claude setup did not come from this kit. Follow "I already
+   have rules documents", then come back: your own instructions are merged in and kept.
 3. If it reads "older than this kit", the AI first updates the kit in your project, as above. Your changes are kept.
 4. Close Claude Code and Codex. The preview is `node engineering_template/enable-codex.mjs --dry-run`, and the
    installation is `node engineering_template/enable-codex.mjs --apply`. `CODEX_SETUP.md` has the checks around it.

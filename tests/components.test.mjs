@@ -1490,17 +1490,18 @@ function examples(){
   const section=text.slice(at,(text.indexOf('\n## ',at+5)+1||text.length+1)-1);
   return Object.fromEntries(section.split(/^### /m).slice(1).map(s=>[s.split('\n')[0].trim(),{
     steps:(s.match(/^\d+\. /gm)??[]).length,
-    commands:[...s.matchAll(/`(node engineering_template\/[^`\n]+)`|^\s*(node engineering_template\/.+)$/gm)].map(m=>(m[1]??m[2]).trim())}]));
+    commands:[...s.matchAll(/`(node (?:engineering_template|<kit>)\/[^`\n]+)`|^\s*(node (?:engineering_template|<kit>)\/.+)$/gm)].map(m=>(m[1]??m[2]).trim())}]));
 }
 // Runs a command of the guide as written, with this kit in the place of the project's engineering_template/ folder.
 const guided=(r,command)=>{
   const [,script,...args]=command.split(' ');
   return node(r,path.join(kit,script.replace(/^engineering_template\//,'')),...args);
 };
-const mine='I already have rules documents', codexOnly='I already have rules documents and Claude, and only need Codex', later='Add a part later';
+const newer='Get a newer version of the kit', mine='I already have rules documents', codexOnly='I already have rules documents and Claude, and only need Codex', later='Add a part later';
 test('the commands in the owner\'s guide are the ones that work',t=>{
   const all=examples();
   assert.deepEqual(Object.fromEntries(Object.entries(all).map(([k,v])=>[k,v.commands])),{
+    [newer]:['node <kit>/install.mjs --update --dry-run','node <kit>/install.mjs --update'],
     [mine]:['node engineering_template/install.mjs --keep-authority docs/rules --dry-run','node engineering_template/install.mjs --keep-authority docs/rules'],
     [codexOnly]:['node engineering_template/install.mjs --list-components','node engineering_template/enable-codex.mjs --dry-run','node engineering_template/enable-codex.mjs --apply'],
     [later]:['node engineering_template/install.mjs --list-components','node engineering_template/install.mjs --only dashboard --dry-run','node engineering_template/install.mjs --only dashboard']});

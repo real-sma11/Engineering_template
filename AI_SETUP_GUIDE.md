@@ -115,18 +115,19 @@ with everything committed, the plan file too: with uncommitted changes it refuse
    otherwise ask the owner. Do not use or pull the `engineering_template/` folder from the setup: its filled files make
    git refuse. No `--depth`: the command needs the kit's history.
 2. **Look, then update.** `node <kit>/install.mjs --update --dry-run` prints what would happen and writes nothing. Read
-   it, then run `node <kit>/install.mjs --update`. If the run is stopped, run the same command again. If it refuses,
-   nothing was written; the message says what to do.
+   it, then run `node <kit>/install.mjs --update`. If the run is stopped, or says "the update stopped at" a file, put
+   right what it names and run the same command again. If it refuses, nothing was written; the message says what to do.
 3. **Settle each `.new`,** `scripts/eng/drift-check.mjs.new` first. The list gives the reason beside each one. Choose the
    text between the marks (`<<<<<<< this project`, `||||||| kit before`, `=======`, `>>>>>>> kit now`) and take the
    marks out. A `.new` without marks has another reason, such as a key named twice: settle that one. Then move the
    `.new` over the original.
-4. **Read `git diff`** of each replaced or merged file. Go through every other list the command printed:
+4. **Read `git diff`** of each replaced or merged file, look for text the project had removed on purpose (it comes back
+   when the kit moved it), and take it out again. Go through every other list the command printed:
    - *to fill:* fill these tokens and `SETUP` blocks, as in phase 5.
    - *deleted by the project*, *no longer in the kit:* nothing was done. Decide whether the project still needs the file.
-   - *the old version is a guess:* the project has no record of its version (or you named one with `--from`). In the
-     diff, look for text the project had removed on purpose and take it out again. Take over each line listed as still
-     different, or note in the plan why not.
+     A file in both may have a new name in the kit: look for it under *created*, and delete it if the project wants none.
+   - *the old version is a guess:* the project has no record of its version (or you named one with `--from`). More
+     removed text can come back then. Take over each line listed as still different, or note in the plan why not.
    - *git status hides the change:* run the command printed there, or the file will be missing from your commit.
 5. **Rules documents and records** are only named, and each change only once, so deal with it in this plan. See what the
    kit changed with `git -C <kit> diff <old commit> HEAD -- root/<file>`; the old commit is in the first lines of
