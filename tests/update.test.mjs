@@ -381,7 +381,7 @@ test('update: tokens to fill and .gitignore lines are listed and added',t=>{
   const r=setUp(t,base,{args:['--skip','dashboard'],edit:r=>{
     git(r,'config','core.autocrlf','false'); // so that mixed line endings can be committed
     write(r,'.gitignore','own/\r\n'+text(r,'.gitignore').replace('old-kit/\n','').replace('.project-map/\n','')+'dist');
-    append(r,'CLAUDE.md','\nWrite {{OWN_TOKEN}} there.\n');
+    write(r,'CLAUDE.md',text(r,'CLAUDE.md')+'\nWrite {{OWN_TOKEN}} there.\n'); // whole, so that a CRLF checkout does not make it mixed
   }});
   const ignore=raw(r,'.gitignore').toString(), out=ok(update(r,dir));
   assert.deepEqual(list(out,'.gitignore lines added'),['new-kit/']);
