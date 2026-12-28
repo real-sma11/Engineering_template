@@ -54,3 +54,19 @@ A third reviewer checked every disposition against the text, with probes. Verdic
 **Simplified:** no file count; no digests for filled files; old and new text are made the same way; one way to get the kit for every state of its folder, so `README.md` need not ask for a clone at setup. No feature and no security property was removed.
 
 Because of the majors, a second fix-check follows, on these changes only.
+
+## Fix-check 2 (2026-12-28, on `4f42207`)
+
+Another reviewer checked the second revision and walked setup, first update and second update with probes. Verdict PASS: 0 blockers, 0 majors, 7 minors, all wording. F1 to F7 confirmed resolved.
+
+| Id | Severity | Finding | Disposition |
+|---|---|---|---|
+| G1 | minor | A kit clone committed by accident in the project keeps the working tree unclean for ever | Fixed: §4.5; in the walk of §7 |
+| G2 | minor | The lists added to a kept rules folder would spoil the match by digests once filled | Fixed: §4.1, not recorded |
+| G3 | minor | The record that the installer writes in the temporary repository would count as kit text | Fixed: §4.2 |
+| G4 | minor | Parts of one log line can have different recorded commits | Fixed: §4.3 |
+| G5 | minor | No case uses the record that an update wrote with a later kit | Fixed: the walk of §7 |
+| G6 | minor | For a zip folder, `origin` is the project's own address | Fixed: §4.9 |
+| G7 | minor | Three places where two builders would build different things | Fixed: §4.3, §4.4, §4.7 |
+
+The main session put in the reviewer's own words. The marker of §4.7 (a changed kit program: warn or block) was settled as "warn" by the main session: both reviewers of round 1 found that it is no owner's question, and the owner is told.
