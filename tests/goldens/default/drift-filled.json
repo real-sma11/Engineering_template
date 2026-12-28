@@ -1,6 +1,7 @@
 {
   "exit": 0,
   "stdout": [
+    "PASS kit-files",
     "PASS plan-lint",
     "PASS authority-json",
     "PASS invariants",
@@ -15,7 +16,7 @@
     "PASS db-setup-mirror",
     "PASS db-rls-coverage",
     "PASS index-paths",
-    "drift-check: PASS 8 / WARN 1 / FAIL 0",
+    "drift-check: PASS 9 / WARN 1 / FAIL 0",
     ""
   ],
   "stderr": [

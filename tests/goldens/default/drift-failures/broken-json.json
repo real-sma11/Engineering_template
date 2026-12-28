@@ -1,6 +1,7 @@
 {
   "exit": 1,
   "stdout": [
+    "PASS kit-files",
     "PASS plan-lint",
     "FAIL authority-json",
     "    FAIL docs/authority/registries/bounds.json is not valid JSON: Unexpected token '}', \"{\"bounds\": [}",
@@ -16,7 +17,7 @@
     "PASS db-setup-mirror",
     "PASS db-rls-coverage",
     "PASS index-paths",
-    "drift-check: PASS 7 / WARN 1 / FAIL 1",
+    "drift-check: PASS 8 / WARN 1 / FAIL 1",
     ""
   ],
   "stderr": [
