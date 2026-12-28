@@ -388,8 +388,8 @@ Insert after the text ending `options under numbered questions let the owner ans
   owner clicks through: a button for each action, the current state in plain words, and two or three guided cases, one
   of them awkward.
 - Keep such pages with the plan's records (`docs/gate-reports/plan-NNN/`), or in the scratch directory until the plan
-  has a number and a worktree; the ruling names the file. No client or personal names in them: they are committed, and some
-  repositories are public. They picture the choice and are never reused as product code.
+  has a number and a worktree; the ruling names the file. No client or personal names in them: they are committed, and
+  some repositories are public. They picture the choice and are never reused as product code.
 - **The answer is in someone else's head** (a client, an expert): write a one-page questionnaire the owner can forward.
   Why it matters and how long it takes, the most important questions first, one idea per question, room to answer, and
   "I don't know" allowed. The replies are information; the owner still makes the ruling.
@@ -655,7 +655,7 @@ Insert after the text ending ` (authority_interview FILLING_PROTOCOL §0); appen
 
 **W57** · product brief · `root/docs/authority/system_constitution.md`
 
-Replaces the text starting `<!-- FILL: one paragraph on what the product is and for whom (P-02, P-`:
+Replaces the text starting `FILL: one paragraph on what the product is and for whom (P-02, P-03), `:
 
 ~~~~markdown
 <!-- FILL: one paragraph on what the product is, for whom (P-02, P-03) and the problem it solves (P-09), then the
