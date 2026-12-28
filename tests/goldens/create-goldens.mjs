@@ -1,4 +1,4 @@
-// Records what the default installation does today, before parts could be chosen: the output, exit code and files of the
+// Records what the default installation does: the output, exit code and files of the
 // installer, the drift check and the session-start hook. The case in tests/goldens.test.mjs compares every run with
 // the files in tests/goldens/default/, on every system.
 //
@@ -6,9 +6,11 @@
 //   node tests/goldens/create-goldens.mjs --kit <folder>        write the goldens from another copy of the kit
 //   node tests/goldens/create-goldens.mjs                       write the goldens from this kit
 //
-// The committed files were written from the kit at commit 51f1b22. Never write them again to silence a difference:
-// the default installation must not change. The intended changes are not in here; tests/components.test.mjs asserts
-// each of them (docs/plans/002_install_components.md, section 4.2). See tests/README.md.
+// The committed files were first written from the kit at commit 51f1b22, and written again in Plan 005 for one added
+// skill: four files changed, only in that skill's line and the file counts. Never write them again to silence a
+// difference: an intended change is listed line by line in the plan that makes it. The messages Plan 002 changed on
+// purpose are not in here; tests/components.test.mjs asserts each of them (docs/plans/002_install_components.md,
+// section 4.2). See tests/README.md.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

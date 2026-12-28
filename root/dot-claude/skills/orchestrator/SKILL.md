@@ -24,7 +24,8 @@ and the owner's instructions — not whole specs and not code beyond what verifi
    pointer) and every entry marked HARD.
 3. Read the handoff `project_state.md` names, whole (an absolute worktree path when it is not yet on
    `{{DEFAULT_BRANCH}}`). Do its "first thing to do" section before anything else.
-4. Read `docs/plan_sequence.md` (the ruled work order). Never reorder it yourself.
+4. Read `docs/plan_sequence.md` (the ruled work order), and any plan `project_state.md` lists as not yet on the
+   default branch. Never reorder it yourself.
 5. Check reality against the handoff: `git log --oneline -5 {{DEFAULT_BRANCH}}`, `gh pr list --state open`,
    `git worktree list`. Where they disagree, reality wins; note the difference in the resume log.
 6. Open (or create) the session resume log in the scratch directory: one line per event, newest last — what

@@ -2,7 +2,7 @@
   "exit": 0,
   "stdout": [
     "install: installing into <ROOT>",
-    "created: 79",
+    "created: 80",
     "  docs/INDEX.md",
     "  docs/authority/README.md",
     "  docs/authority/build_sequence.md",
@@ -46,6 +46,7 @@
     "  .claude/skills/decision-briefs/SKILL.md",
     "  .claude/skills/design-review/SKILL.md",
     "  .claude/skills/drift-check/SKILL.md",
+    "  .claude/skills/feature/SKILL.md",
     "  .claude/skills/handoff/SKILL.md",
     "  .claude/skills/invariants/SKILL.md",
     "  .claude/skills/migration-authoring/SKILL.md",
@@ -137,10 +138,10 @@
     "  {{TEST_CMD}}  x5 in 5 file(s)",
     "  {{TODAY}}  x4 in 4 file(s)",
     "  {{TYPECHECK_CMD}}  x4 in 4 file(s)",
-    "install: 79 created, 1 skipped-existing, 3 written-as-.new, 2 .gitignore line(s) appended",
+    "install: 80 created, 1 skipped-existing, 3 written-as-.new, 2 .gitignore line(s) appended",
     "install: merge each .new file into its original, then delete the .new file.",
     "install: record this exact line in docs/gate-reports/authority-setup/setup_log.md (it stops a second run):",
-    "installer-run: <UTC> files-created=79 written-as-new=3 overwritten=0",
+    "installer-run: <UTC> files-created=80 written-as-new=3 overwritten=0",
     ""
   ],
   "stderr": [
@@ -166,6 +167,7 @@
     ".claude/skills/decision-briefs/SKILL.md",
     ".claude/skills/design-review/SKILL.md",
     ".claude/skills/drift-check/SKILL.md",
+    ".claude/skills/feature/SKILL.md",
     ".claude/skills/handoff/SKILL.md",
     ".claude/skills/invariants/SKILL.md",
     ".claude/skills/migration-authoring/SKILL.md",

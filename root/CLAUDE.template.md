@@ -739,6 +739,7 @@ one should be written.
 |---|---|
 | `orchestrator` | Running a session: picking the next work, delegating, verifying, keeping context lean |
 | `change-control` | Starting or changing any plan: risk class, numbering, branch, PR and merge law, what needs owner sign-off |
+| `feature` | The owner wants something new: a few guided questions, an approved note, then a plan (`/feature`) |
 | `plan-authoring` | Drafting or revising a plan file to the format above |
 | `spec-extraction` | Turning governing documents into schemas, algorithms, invariants, errors, bounds, tests and tasks |
 | `design-review` | Running a design review round: lenses, evidence bar, severities, review history |

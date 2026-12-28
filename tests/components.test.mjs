@@ -132,7 +132,7 @@ test('every file of the kit belongs to exactly one part and the default parts ar
   for(const p of kitFiles())assert.equal(list.filter(c=>c.paths.some(x=>inside(p,x))).length,1,'root/'+p+' must belong to exactly one part');
   assert.ok(part('claude').paths.some(x=>inside('gitignore.append.txt',x)));
   const recorded=Object.keys(JSON.parse(read(kit,'tests/fixtures/base-install/paths.json')));
-  assert.equal(recorded.length,84);
+  assert.equal(recorded.length,85);
   assert.deepEqual([...partFiles('authority','claude','dashboard'),'.gitignore'].sort(),[...recorded].sort());
   const lines=read(kit,'root/gitignore.append.txt').split(/\r?\n/).filter(Boolean).sort();
   assert.deepEqual([...new Set(list.flatMap(c=>c.gitignore))].sort(),lines,'every .gitignore line has a part');
@@ -256,7 +256,7 @@ test('the record line names the parts, comes last and still satisfies the Codex 
   assert.match(second,/^installer-components: claude installer-run: /);
   assert.ok(accepts.test('- 2026-12-27 phase 5: '+second));
   const plain=project(t), line=lastLine(ok(install(plain)));
-  assert.match(line,/^installer-run: \S+Z files-created=83 written-as-new=0 overwritten=0$/);
+  assert.match(line,/^installer-run: \S+Z files-created=84 written-as-new=0 overwritten=0$/);
   const own=kept(t);
   const keptLine=lastLine(ok(install(own,'--keep-authority','docs/rules')));
   assert.match(keptLine,/^installer-components: claude,dashboard authority=kept:docs\/rules installer-run: \S+Z files-created=\d+ written-as-new=0 overwritten=0$/);
@@ -486,7 +486,7 @@ test('two names that lead to one place lose no text, and a link may lead to a fo
   fs.mkdirSync(path.join(r,'notes'));fs.mkdirSync(path.join(r,'docs'));
   link(path.join(r,'notes'),path.join(r,'docs/plans'));link(path.join(r,'notes'),path.join(r,'docs/epics'));
   const out=ok(install(r));
-  assert.match(lastLine(out),/files-created=82 written-as-new=1 overwritten=0$/);
+  assert.match(lastLine(out),/files-created=83 written-as-new=1 overwritten=0$/);
   assert.match(out,/docs\/plans\/README\.md\.new  \(existing docs\/plans\/README\.md kept\)/);
   const of=p=>raw(kit,'root/docs/'+p+'/README.md');
   assert.ok(raw(r,'notes/README.md').equals(of('epics')));
@@ -496,14 +496,14 @@ test('two names that lead to one place lose no text, and a link may lead to a fo
   fs.mkdirSync(path.join(dry,'notes'));fs.mkdirSync(path.join(dry,'docs'));
   link(path.join(dry,'notes'),path.join(dry,'docs/plans'));link(path.join(dry,'notes'),path.join(dry,'docs/epics'));
   const said=ok(install(dry,'--dry-run'));
-  assert.match(said,/^install: 82 created, 0 skipped-existing, 1 written-as-\.new,/m);
+  assert.match(said,/^install: 83 created, 0 skipped-existing, 1 written-as-\.new,/m);
   assert.match(said,/docs\/plans\/README\.md\.new  \(existing docs\/plans\/README\.md kept\)/);
   if(noFileLinks(t))return;
   // Where letter case does not count, two spellings are one file; where it counts, they are two.
   const spelled=project(t), oneCase=windows||process.platform==='darwin';
   fs.mkdirSync(path.join(spelled,'docs'));
   fs.symlinkSync('../claude.md',path.join(spelled,'docs/INDEX.md'),'file');
-  assert.match(lastLine(ok(install(spelled))),oneCase?/files-created=82 written-as-new=1 /:/files-created=83 written-as-new=0 /);
+  assert.match(lastLine(ok(install(spelled))),oneCase?/files-created=83 written-as-new=1 /:/files-created=84 written-as-new=0 /);
   assert.ok(raw(spelled,'CLAUDE.md').equals(raw(kit,'root/CLAUDE.template.md')));
   assert.ok(raw(spelled,oneCase?'docs/INDEX.md.new':'claude.md').equals(raw(kit,'root/docs/INDEX.md')));
   const two=project(t);
