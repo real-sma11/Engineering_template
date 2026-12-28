@@ -459,8 +459,8 @@ your project, the checks show a warning about it, not a failure: ask the AI why 
 
 ### Add a part later
 
-1. If the `engineering_template/` folder is gone, the AI puts a fresh copy of the kit there first. It runs
-   `node engineering_template/install.mjs --list-components`, and updates your project first if it is older, as above.
-2. For the dashboard it previews `node engineering_template/install.mjs --only dashboard --dry-run`, then runs
-   `node engineering_template/install.mjs --only dashboard`. Files of the other parts are not touched.
+1. The AI downloads a fresh copy of the kit to a folder outside your project (`<kit>` here), and may ask you for the
+   address. It runs `node <kit>/install.mjs --list-components`, and updates your project first if it is older, as above.
+2. For the dashboard it previews `node <kit>/install.mjs --only dashboard --dry-run`, then runs
+   `node <kit>/install.mjs --only dashboard`. Files of the other parts are not touched.
 3. It adds the last line the installer prints to the setup log, and runs the steps that part needs.

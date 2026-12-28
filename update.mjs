@@ -439,7 +439,6 @@ export const update = (options, helpers) => {
       return owners.length > 0 && !have.has(l) && !owners.some((g) => g.text.ignore.includes(l));
     });
     if (did.ignore.length > 0) {
-      if (linked('.gitignore')) refuse('.gitignore is a link or lies behind one; --update writes only real files of the project.');
       const start = committed('.gitignore') !== null && lineEnding(committed('.gitignore')) === 'mixed' ? committed('.gitignore') : ignored;
       const gap = start.length === 0 || start.at(-1) === 0x0a ? '' : '\n';
       write('.gitignore', Buffer.concat([start, Buffer.from(`${gap}${did.ignore.join('\n')}\n`)]));

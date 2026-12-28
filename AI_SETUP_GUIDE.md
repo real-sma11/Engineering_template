@@ -111,7 +111,8 @@ An update is a numbered plan on its own branch and worktree, like adding a part.
 with everything committed, the plan file too: with uncommitted changes it refuses.
 
 1. **Get the kit.** `git clone <address>` into a scratch folder outside the project: this is `<kit>` below. The
-   address is what `git -C engineering_template remote get-url origin` prints when that folder has a `.git` of its own;
+   address stands in the setup log's Decisions, or is what
+   `git -C <main checkout>/engineering_template remote get-url origin` prints when that folder has a `.git` of its own;
    otherwise ask the owner. Do not use or pull the `engineering_template/` folder from the setup: its filled files make
    git refuse. No `--depth`: the command needs the kit's history.
 2. **Look, then update.** `node <kit>/install.mjs --update --dry-run` prints what would happen and writes nothing. Read

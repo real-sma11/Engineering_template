@@ -1492,10 +1492,10 @@ function examples(){
     steps:(s.match(/^\d+\. /gm)??[]).length,
     commands:[...s.matchAll(/`(node (?:engineering_template|<kit>)\/[^`\n]+)`|^\s*(node (?:engineering_template|<kit>)\/.+)$/gm)].map(m=>(m[1]??m[2]).trim())}]));
 }
-// Runs a command of the guide as written, with this kit in the place of the project's engineering_template/ folder.
+// Runs a command of the guide as written, with this kit in the place of the project's engineering_template/ folder or <kit>.
 const guided=(r,command)=>{
   const [,script,...args]=command.split(' ');
-  return node(r,path.join(kit,script.replace(/^engineering_template\//,'')),...args);
+  return node(r,path.join(kit,script.replace(/^(?:engineering_template|<kit>)\//,'')),...args);
 };
 const newer='Get a newer version of the kit', mine='I already have rules documents', codexOnly='I already have rules documents and Claude, and only need Codex', later='Add a part later';
 test('the commands in the owner\'s guide are the ones that work',t=>{
@@ -1504,7 +1504,7 @@ test('the commands in the owner\'s guide are the ones that work',t=>{
     [newer]:['node <kit>/install.mjs --update --dry-run','node <kit>/install.mjs --update'],
     [mine]:['node engineering_template/install.mjs --keep-authority docs/rules --dry-run','node engineering_template/install.mjs --keep-authority docs/rules'],
     [codexOnly]:['node engineering_template/install.mjs --list-components','node engineering_template/enable-codex.mjs --dry-run','node engineering_template/enable-codex.mjs --apply'],
-    [later]:['node engineering_template/install.mjs --list-components','node engineering_template/install.mjs --only dashboard --dry-run','node engineering_template/install.mjs --only dashboard']});
+    [later]:['node <kit>/install.mjs --list-components','node <kit>/install.mjs --only dashboard --dry-run','node <kit>/install.mjs --only dashboard']});
   for(const [name,{steps}] of Object.entries(all))assert.ok(steps>=1&&steps<=5,name+': five steps or fewer');
   const r=project(t);
   record(r,ok(install(r,'--skip','dashboard')));

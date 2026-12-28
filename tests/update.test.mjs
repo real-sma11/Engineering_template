@@ -262,7 +262,12 @@ test('update: new, deleted, colliding and removed files, and a run that only wri
     fs.renameSync(path.join(d,source(gate)),path.join(d,source(moved)));append(d,source(epic),'Kit end.\n');append(d,source(planLint),'// kit\n');
     fs.renameSync(path.join(d,source(brief)),path.join(d,source(renamed)));
   });
-  const r=setUp(t,now(),{edit:r=>{for(const p of [epic,brief])fs.unlinkSync(path.join(r,p));write(r,ours,'the project\'s\n');write(r,same,'same\n')}});
+  const r=setUp(t,now(),{edit:r=>{
+    for(const p of [epic,brief])fs.unlinkSync(path.join(r,p));
+    write(r,ours,'the project\'s\n');write(r,same,'same\n');
+    // A project whose repository has SHA-256 object names; the kit's has SHA-1.
+    fs.rmSync(path.join(r,'.git'),{recursive:true});git(r,'init','-q','-b','trunk','--object-format=sha256');identity(r);
+  }});
   const out=ok(update(r,dir));
   assert.deepEqual(list(out,'created'),[fresh,moved,renamed]);
   assert.deepEqual(list(out,'written as .new'),[ours+'.new: the project has its own file there']);
@@ -288,10 +293,11 @@ test('update: new, deleted, colliding and removed files, and a run that only wri
 test('update: a merge that breaks a file, names a key twice or changes ci.yml on both sides, and text that cannot be merged, go to .new with the reason',t=>{
   const ci='.github/workflows/ci.yml', tokens='scripts/dashboard/tokens.mjs', handoff='docs/templates/handoff.md', plan='docs/templates/plan.md', review='docs/templates/review_findings.md';
   const hook='.claude/hooks/session-start.mjs';
-  const base=later(t,d=>write(d,source('.claude/extra.json'),'{\n  "a": 1,\n  "b": 2,\n  "c": 3,\n  "d": 4,\n  "e": 5\n}\n'));
+  const marked='.claude/marked.json';
+  const base=later(t,d=>{for(const p of ['.claude/extra.json',marked])write(d,source(p),'{\n  "a": 1,\n  "b": 2,\n  "c": 3,\n  "d": 4,\n  "e": 5\n}\n')});
   const dir=later(t,d=>{
     swap(d,source(settings),'  "hooks": {','  "permissions": {\n    "deny": ["Read(kit)"]\n  },\n  "hooks": {');
-    swap(d,source('.claude/extra.json'),'  "a": 1,','  "a": 10,');
+    swap(d,source('.claude/extra.json'),'  "a": 1,','  "a": 10,');swap(d,source(marked),'  "e": 5','  "e": 50');
     append(d,source(ci),'# kit\n');append(d,source(tokens),'const added = 1;\n');append(d,source(hook),'// kit\n');
     for(const p of [handoff,plan,review])append(d,source(p),'Kit end.\n');
   },base);
@@ -299,6 +305,8 @@ test('update: a merge that breaks a file, names a key twice or changes ci.yml on
     git(r,'config','core.autocrlf','false'); // so that mixed line endings can be committed
     write(r,settings,text(r,settings).replace(/\n\}\s*$/,',\n  "permissions": {\n    "deny": ["Read(own)"]\n  }\n}\n'));
     swap(r,'.claude/extra.json','  "e": 5','  "e": 5 // ours');
+    write(r,marked,'\ufeff'+text(r,marked)); // a byte order mark is no reason for a .new
+    write(r,hook,text(r,hook).replaceAll('\n','\r\n'));
     swap(r,ci,text(r,ci).split('\n')[0],'# ours');
     const program=text(r,tokens), at=program.search(/^import /m);
     write(r,tokens,program.slice(0,at)+'const added = 2;\n'+program.slice(at));
@@ -316,7 +324,9 @@ test('update: a merge that breaks a file, names a key twice or changes ci.yml on
     review+'.new: cannot be merged (mixed line endings); this is the kit\'s text',
     tokens+'.new: the merged text does not parse']);
   assert.deepEqual(list(out,'replaced'),[hook+' (the project never changed it), 1 line came in']);
-  assert.deepEqual(list(out,'merged'),[]);
+  assert.equal(raw(r,hook).toString(),text(dir,source(hook)).replaceAll('\n','\r\n'),'a text committed with CRLF keeps it, without any git setting');
+  assert.deepEqual(list(out,'merged'),[marked+', 1 line came in']);
+  assert.equal(text(r,marked),'\ufeff'+text(dir,source(marked)));
   const after=bytes(r);
   for(const p of ['.claude/extra.json',settings,ci,handoff,plan,review,tokens])assert.equal(after[p],before[p],p);
   for(const p of [handoff,plan,review])assert.equal(text(r,p+'.new'),text(dir,source(p)));
@@ -364,17 +374,24 @@ test('update: tokens to fill and .gitignore lines are listed and added',t=>{
     inMiddle(d,source('CLAUDE.md'),'Ask {{NEW_PERSON}}.\n\n<!-- SETUP: name the person. -->');
     append(d,source(brief),'{{TEMPLATE_TOKEN}}\n');append(d,source(planLint),'// {{PROGRAM_TOKEN}}\n');
     append(d,'root/gitignore.append.txt','new-kit/\n');swap(d,'components.json','"gitignore": ["old-kit/",','"gitignore": ["new-kit/", "old-kit/",');
+    // A line of the dashboard, which this project does not have.
+    append(d,'root/gitignore.append.txt','board-kit/\n');
+    const parts=JSON.parse(read(d,'components.json'));parts.components.find(p=>p.id==='dashboard').gitignore.push('board-kit/');write(d,'components.json',JSON.stringify(parts,null,2)+'\n');
   },base);
-  const r=setUp(t,base,{edit:r=>{write(r,'.gitignore','own/\n'+text(r,'.gitignore').replace('old-kit/\n','').replace('.project-map/\n','')+'dist')}});
-  const ignore=text(r,'.gitignore'), out=ok(update(r,dir));
+  const r=setUp(t,base,{args:['--skip','dashboard'],edit:r=>{
+    git(r,'config','core.autocrlf','false'); // so that mixed line endings can be committed
+    write(r,'.gitignore','own/\r\n'+text(r,'.gitignore').replace('old-kit/\n','').replace('.project-map/\n','')+'dist');
+    append(r,'CLAUDE.md','\nWrite {{OWN_TOKEN}} there.\n');
+  }});
+  const ignore=raw(r,'.gitignore').toString(), out=ok(update(r,dir));
   assert.deepEqual(list(out,'.gitignore lines added'),['new-kit/']);
-  assert.equal(text(r,'.gitignore'),ignore+'\nnew-kit/\n','lines the project removed stay removed');
-  assert.deepEqual(list(out,'to fill'),['{{NEW_TOOL}} in '+fresh,'{{NEW_PERSON}} in CLAUDE.md','<!-- SETUP: name the person. --> in CLAUDE.md']);
+  assert.equal(raw(r,'.gitignore').toString(),ignore+'\nnew-kit/\n','lines the project removed stay removed, and mixed line endings stay as they are');
+  assert.deepEqual(list(out,'to fill'),['{{NEW_TOOL}} in '+fresh,'{{NEW_PERSON}} in CLAUDE.md','<!-- SETUP: name the person. --> in CLAUDE.md'],'what the project already had is not listed');
 });
 test('update: rules documents and records are never changed, and are named, new ones too',t=>{
-  const newLaw='docs/authority/privacy.md', newRecord='docs/new_record.md', smoke='docs/manual_smoke_check.md';
+  const newLaw='docs/authority/privacy.md', newRecord='docs/new_record.md', smoke='docs/manual_smoke_check.md', taken='docs/plan_sequence.md';
   const dir=later(t,d=>{
-    append(d,'root/'+law,'\nA sharper rule.\n');write(d,'root/'+newLaw,'# Privacy\n');append(d,'root/'+follow,'\n## A new heading\n');append(d,'root/'+index,'\nKit line.\n');
+    append(d,'root/'+law,'\nA sharper rule.\n');write(d,'root/'+newLaw,'# Privacy\n');for(const p of [follow,taken])append(d,'root/'+p,'\n## A new heading\n');append(d,'root/'+index,'\nKit line.\n');
     write(d,'root/'+newRecord,'# New record\n');
     swap(d,'components.json','"docs/follow_ups.md",\n        "docs/gate-reports/"','"docs/follow_ups.md",\n        "docs/new_record.md",\n        "docs/gate-reports/"');
     assert.match(read(d,'components.json'),/"records": \[/,'components.json names no records');
@@ -382,10 +399,10 @@ test('update: rules documents and records are never changed, and are named, new 
   });
   // One project filled its rules and records, the other left them as installed: neither is written.
   for(const filled of [true,false]){
-    const r=setUp(t,now(),{edit:r=>{if(filled)for(const p of [law,follow])append(r,p,'\nOurs.\n');fs.unlinkSync(path.join(r,smoke))}});
+    const r=setUp(t,now(),{edit:r=>{if(filled)for(const p of [law,follow])append(r,p,'\nOurs.\n');fs.unlinkSync(path.join(r,smoke));write(r,taken,text(dir,source(taken)))}});
     const before=bytes(r), out=ok(update(r,dir)), after=bytes(r);
     assert.deepEqual(list(out,'rules documents the kit changed, never written'),[newLaw+': new in the kit',law]);
-    assert.deepEqual(list(out,'records the kit changed, never written'),[follow]);
+    assert.deepEqual(list(out,'records the kit changed, never written'),[follow],'not the one that already has the kit\'s text');
     assert.deepEqual(list(out,'created'),[newRecord]);
     assert.equal(text(r,newRecord),'# New record\n');
     for(const p of Object.keys(before))if(isLaw(p)||records.includes(p))assert.equal(after[p],before[p],p);
@@ -513,6 +530,14 @@ test('update: a kept rules folder stays byte for byte and merged text names it',
   assert.deepEqual(readRecord(r).parts,{claude:head(next),dashboard:head(next)});
   assert.equal(Object.keys(readRecord(r).files).some(p=>p.startsWith('docs/rules/')||isLaw(p)),false,'nothing of the kept folder is recorded');
   commit(r,'updated');
+  // The owner renames a document: the recorded version's text now names the new path, and that is no damage.
+  const renamed=p=>p==='ARCH.md'?'HOW.md':p;
+  fs.renameSync(path.join(r,'docs/rules/ARCH.md'),path.join(r,'docs/rules/HOW.md'));
+  map.order=map.order.map(renamed);for(const d of map.documents)d.path=renamed(d.path);
+  map.approvals.push({...map.approvals.at(-1),documents:Object.fromEntries(Object.entries(map.approvals.at(-1).documents).map(([p,d])=>[renamed(p),d]))});save();
+  commit(r,'a renamed document');
+  assert.deepEqual(versions(ok(update(r,next,'--dry-run'))),['claude, dashboard: recorded: '+head(next)]);
+  git(r,'reset','-q','--hard','HEAD^');
   // Without the commit the version is still found by the digests, although a list was filled.
   write(r,recordFile,JSON.stringify({...readRecord(r),parts:{claude:null,dashboard:null}}));commit(r);
   assert.deepEqual(versions(ok(update(r,next))),['claude, dashboard: found by its digests: '+head(next)]);
@@ -591,11 +616,14 @@ test('refuse: versions: a kit older than the project names the nearest, and an o
   const own=project(t), {map,save}=ownRules(own,now());
   record(own,ok(install(own,now(),'--keep-authority','docs/rules')));fill(own,'docs/rules');commit(own,'setup');
   append(own,'docs/rules/PRD.md','More.\n');commit(own,'a change nobody approved');
-  const next=later(t,d=>append(d,source(brief),'Later.\n'));
+  const working=read(now(),'install.mjs'), broken=later(t,d=>write(d,'install.mjs','process.exit(1);\n'));
+  const next=later(t,d=>{write(d,'install.mjs',working);append(d,source(brief),'Later.\n')},broken);
   refused(own,next,[],'the kit at '+head(next)+' cannot be installed here: docs/rules/authority_map.json: PRD.md differs from the newest approval. The owner approves the exact text: record its digest with their words.');
   map.approvals[0].documents['PRD.md']=sha(lf(raw(own,'docs/rules/PRD.md')));save();commit(own,'approved');
   // An older kit whose installer knows no kept folder.
   write(own,recordFile,JSON.stringify({...readRecord(own),parts:{claude:null,dashboard:null},files:{}}));commit(own,'no version');
+  // A version whose installer cannot run here is left out of the comparison, and named.
+  assert.ok(plain(ok(update(own,next,'--dry-run'))).split('\n').includes('not compared, because it cannot be installed here: '+head(broken)));
   const before=bytes(own), early=update(own,next,'--from','51f1b22');
   assert.equal(early.status,2);assert.deepEqual(bytes(own),before);
   assert.ok(early.stderr.startsWith('install: the kit at '+git(next,'rev-parse','51f1b22')+' cannot be installed here: unknown argument "--only".'),early.stderr);
@@ -678,6 +706,11 @@ test('refuse: links, a wrong folder and a project without a record',t=>{
   git(r,'update-index','--add','--cacheinfo','160000,'+head(r)+',.claude');git(r,'commit','-qm','a submodule');
   refused(r,dir,[],reviewer.replace('reviewer','design-reviewer')+' belongs to a submodule; --update writes only files of the project\'s own repository.');
   git(r,'reset','-q','--hard','HEAD^');
+  // The rules documents may be in a submodule: the update never writes them.
+  git(r,'rm','-rq','--cached','docs/authority');fs.rmSync(path.join(r,'docs/authority'),{recursive:true});fs.mkdirSync(path.join(r,'docs/authority'));
+  git(r,'update-index','--add','--cacheinfo','160000,'+head(r)+',docs/authority');git(r,'commit','-qm','rules in a submodule');
+  assert.deepEqual(first(list(ok(update(r,dir,'--dry-run')),'replaced')),[brief]);
+  git(r,'reset','-q','--hard','HEAD^');
   // A junction needs no right on Windows. The folder it leads to is outside the project.
   const away=path.join(path.dirname(r),'away');
   fs.renameSync(path.join(r,'docs/templates'),away);fs.symlinkSync(away,path.join(r,'docs/templates'),'junction');
@@ -696,9 +729,9 @@ test('refuse: links, a wrong folder and a project without a record',t=>{
 // ---- older: ----
 
 test('older: the parts of one line share one version, the older on a tie, and a guess is marked as one',t=>{
-  const a=later(t,d=>{append(d,source(brief),'Version a.\n');append(d,source(gate),'Also a.\nTwice.\n')}), b=later(t,d=>append(d,'root/'+law,'\nOnly a rule.\n'),a);
-  const c=later(t,d=>{append(d,source(epic),'Version c.\n');append(d,source(planLint),'// version c\n')},b);
-  const r=setUp(t,b,{known:false,edit:r=>{append(r,'CLAUDE.md','\n## Own\n');swap(r,brief,'Version a.\n','')}});
+  const a=later(t,d=>{append(d,source(brief),'Version a.\n');append(d,source(gate),'Also a.\nIn more lines\nthan the project\nhas changed.\nTwice.\n* {{ITEM}}\n')}), b=later(t,d=>append(d,'root/'+law,'\nOnly a rule.\n'),a);
+  const c=later(t,d=>{append(d,source(epic),'Version c.\n');append(d,source(planLint),'// version c\n');swap(d,source(gate),'Twice.\n* {{ITEM}}\n','Thrice.\n')},b);
+  const r=setUp(t,b,{known:false,edit:r=>{append(r,'CLAUDE.md','\n## Own\n');swap(r,brief,'Version a.\n','');swap(r,gate,'Twice.\n* {{ITEM}}\n','* Ours.\n')}});
   const out=ok(update(r,c,'--dry-run'));
   // The brief now equals the kit before a. Taken alone it would name that one; all files together name a, not b.
   const [line,...more]=versions(out);
@@ -708,6 +741,9 @@ test('older: the parts of one line share one version, the older on a tie, and a 
   assert.deepEqual(list(out,'rules documents the kit changed, never written'),[law]);
   const differs=plain(out).slice(plain(out).indexOf('still differs from this kit'));
   assert.match(differs,/\n  docs\/templates\/builder_brief\.md\n    missing: Version a\.\n/);
+  // Neither the old text between the marks of a conflict nor an own line that only a bare token would match.
+  assert.deepEqual(list(out,'written as .new'),[gate+'.new: a conflict, marked in the text']);
+  assert.doesNotMatch(differs,/only in an earlier kit/);
   assert.doesNotMatch(out,/never changed it/);
   // --from is a guess too, and is marked and listed the same way.
   const from=ok(update(r,c,'--dry-run','--from',head(b).slice(0,10)));
@@ -722,6 +758,11 @@ test('older: the parts of one line share one version, the older on a tie, and a 
   const two=ok(update(s,c,'--from',head(b)));
   assert.deepEqual(versions(two),['authority, claude: recorded: '+head(a),'dashboard: recorded: '+head(b)]);
   assert.doesNotMatch(two,/still differs from this kit/);
+  commit(s,'updated');
+  // A part that stands only in the record.
+  write(s,log,read(s,log).trimEnd().split('\n').slice(0,-1).join('\n')+'\n');commit(s,'no dashboard line');
+  assert.match(plain(ok(update(s,c,'--dry-run'))),/^no longer in the project, or not in the setup log, so not updated: dashboard$/m);
+  git(s,'reset','-q','--hard','HEAD^');
   // Without a record, each line of the setup log is a version of its own.
   fs.unlinkSync(path.join(s,recordFile));commit(s);
   assert.deepEqual(versions(ok(update(s,c,'--dry-run'))).map(l=>l.split(': ').slice(0,2).join(': ')),['authority, claude: worked out by comparison','dashboard: worked out by comparison']);
@@ -820,7 +861,9 @@ test('older: a kit from a zip download and a squash-merged branch are found by t
   const r=setUp(t,zip,{edit:own});
   needRecord(r);
   assert.deepEqual(readRecord(r).parts,{authority:null,claude:null,dashboard:null});
-  assert.deepEqual(versions(ok(update(r,next))),['authority, claude, dashboard: found by its digests: '+head(a)],'the older of two with the same digests');
+  const found=ok(update(r,next,'--from',head(next)));
+  assert.deepEqual(versions(found),['authority, claude, dashboard: found by its digests: '+head(a)],'the older of two with the same digests, whatever --from says');
+  assert.match(found,/^--from was not needed: the version is known$/m);
   assert.match(text(r,brief+'.new'),/Version a\.\n<{7} this project\nOurs\.\n\|{7} kit before\n={7}\nVersion b\.\n>{7} kit now\n$/);
   // A branch of the kit, squash-merged later: its last commit is in no clone, its text is.
   const branch=later(t,change);append(branch,'README.md','\nx\n');commit(branch,'the last commit of the branch');
