@@ -53,7 +53,7 @@ byte after the run, re-run before quoting it. Quote counts as printed ("Tests 43
 | Registries or generated artifacts | regenerate → drift → unit | |
 | Configuration values | drift (declared-variables check, once the project adds it) → unit | |
 | Background jobs | unit + integration; every provider the job runs on | |
-| User interface | unit (component) | end-to-end for changed journeys; manual check on a device if needed |
+| User interface | unit (component), the failed and empty states included | end-to-end for changed journeys; a simulated browser cannot prove layout, contrast or a covered button; manual check on a device if needed |
 | Performance-sensitive paths | unit | benchmarks against the recorded targets |
 | Docs, plans, tooling only | drift, plan-lint, the tooling's own tests | |
 
@@ -92,8 +92,13 @@ every role read goes through the helper, every registry entry is used — and fa
 - **No skip to get green.** No `skip`, no disabled test, no deleted assertion. A placeholder test for unbuilt work
   names its owning plan and stays until that plan activates it.
 - **No loosened assertions.** Assert the exact expected outcome. If two outcomes are both correct, assert the set
-  and write why.
+  and write why. Regenerating a snapshot or an expected-output file changes the assertion: read its difference and say
+  why each change is right.
 - **Red first.** A new test is seen failing for the right reason before the fix.
+- **Expected values come from outside the code.** Take them from the spec, the registry or an example worked by hand,
+  and name the source in the test. A value copied from what the code printed only proves that the code has not changed.
+  (Importing a bound to test its limit is fine. Tests that hold today's behaviour still before a refactor,
+  `plan-authoring` §3, take their values from the old code: say so in the test.)
 - **Doubles behave like production.** A test double runs the same validation the real path runs, or it will pass
   payloads production rejects.
 - **No real history or environment.** Tests do not read the repository's git history or the machine's global
@@ -101,8 +106,11 @@ every role read goes through the helper, every registry entry is used — and fa
 - **Collected by CI.** A new test file is picked up by the lane that runs in CI (check the include patterns), and
   the CI run's printed test count went up by the tests you added.
 - **Zero tests is a failure.** A test command that finds no tests exits non-zero (no `--passWithNoTests` or the
-  like); "0 tests, passed" is how a broken include pattern looks.
-- **Flakes are bugs** (`debugging-playbook` §3). Recorded the same day in a plan file, fixed at the root.
+  like); "0 tests, passed" is how a broken include pattern looks. A required test with no result is a failure too: a
+  run can end green after leaving tests out because a database, a container or a setting was missing. Read the skipped
+  count, and name each skipped test and its reason.
+- **Flakes are bugs** (`debugging-playbook` §3). Recorded the same day in a plan file, fixed at the root. The test
+  runner's automatic retries are 0 in CI: with retries, a test that fails and then passes is reported green.
 
 ## 7. Acceptance thresholds
 
