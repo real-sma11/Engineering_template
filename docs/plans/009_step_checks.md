@@ -60,7 +60,7 @@ So this part extends the guard that already stands at this point, and builds not
 
 The whole guard took 6 calls and 3 seconds. `git log --remerge-diff` lists nothing after a clean merge of `main` that touched the same file, and lists the file after a conflict resolved in its text. It needs Git 2.36 (2022).
 
-**Leaked keys, in the same prototype:** every sample of the nine kinds was found, also behind an escape such as `\n` or `%3D`, and with a colour code before it or a ruled line after it. Twenty placeholders and near misses were not; `AKIA` followed by `1234567890ABCDEF` still is, and needs an entry in the allow list. Of 300,000 random keys 14 were lost, because they held one of the words of §4.9 by chance. The branches of Plans 006, 007, 009 and 010 with their history gave no hit, in 0.3 seconds each. 68,000 files (3.8 GB) of an installed system took 8 to 23 seconds and gave 14 hits, all private keys.
+**Leaked keys, in the same prototype:** every sample of the nine kinds was found, also behind an escape such as `\n` or `%3D`, and with a colour code before it or a ruled line after it (tried with `github`). Twenty placeholders and near misses were not; `AKIA` followed by `1234567890ABCDEF` still is, and needs an entry in the allow list. Of 300,000 random keys 14 were lost, because they held one of the words of §4.9 by chance. The branches of Plans 006, 007, 009 and 010 with their history gave no hit, in 0.3 seconds each. 68,000 files (3.8 GB) of an installed system took 8 to 23 seconds and gave 14 hits, all private keys.
 
 ## 3. What This Plan Delivers
 
@@ -96,7 +96,7 @@ An agent that writes a false line still gets through. The checks catch forgettin
 
 ### 4.1 Which plan, and which commits
 
-All reading is from git at the head commit of the pull request, never from the working folder. File lists are read with `-z` and `--full-tree`, and every `git log` and `git diff` has `--no-renames --no-relative`, and `git log` `--no-show-signature`: a code file moved into a records folder counts as changed code, and the user's git settings do not change a list.
+All reading is from git at the head commit of the pull request, never from the working folder. File lists are read with `-z` and `--full-tree`, and every `git log` and `git diff` has `--no-renames --no-relative --ignore-submodules=none`, and `git log` `--no-show-signature`: a code file moved into a records folder counts as changed code, and the user's git settings do not change a list.
 
 - **The default branch.** `--may-ready-or-merge` takes its commit from GitHub. A name given with `--base` is read as `refs/remotes/origin/<name>` first, then `refs/heads/<name>`. Without `--base`: as `--may-push` does today (`ENG_DEFAULT_BRANCH`, `origin/HEAD`, `main`).
 - **A commit that is not here** is refused with `git fetch origin`, for a fork `git fetch origin pull/<N>/head`. A git error is never read as "the file does not exist".
@@ -202,7 +202,7 @@ A box in section 6, behind `-`, `*`, `+` or a number, that is not written `- [x]
 - **No plan that is already merged is judged.** For plans the drift check gains only the linter's warning, and a WARN stops nothing, in `--strict` neither. More code on a finished plan's own branch name is judged: it needs a check too.
 - **In this repository** Plans 006, 007 and 010 close under the old wording before this is built. They are not judged, nor their records rewritten.
 - **A plan in progress when a project updates its kit** adds the line "Last check" to its `gates.md`. The refusal prints the line to write.
-- **An update** (Plan 006) replaces the three scripts and merges `ci.yml`.
+- **An update** (Plan 006) replaces the three scripts, or merges them where the project changed them, and writes `ci.yml.new`. Until the AI has merged it, the step and the whole history are missing in CI; `kit-files` names the file.
 - **A key already in a project's files** turns the drift check red after the update. That is wanted.
 - **Not on GitHub:** `--plan-closed` works with any host; its CI can run the same command.
 
@@ -227,8 +227,8 @@ An entry `leaked-keys` in `CHECKS` of `drift-check.mjs`, about 60 lines, without
 | `github` | `ghp_ gho_ ghu_ ghs_ ghr_` and 36 letters or digits; `ghs_<number>_` and a JWT; `github_pat_` and 50 | docs.github.com, "About authentication to GitHub"; changelog 2026-10-02 (the long `ghs_` form) |
 | `aws` | The access key ID only: `AKIA` or `ASIA` and 16 capitals or digits, not ending in `EXAMPLE`. The secret key beside it has no fixed start and is **not** found when it stands alone | IAM User Guide, "IAM identifiers" |
 | `stripe` | `sk_live_ rk_live_ sk_org_live_`; not `pk_` (public) and not `_test_` | docs.stripe.com/keys |
-| `slack` | `xoxb- xoxp- xoxe- xapp- xwfp-` and the `xoxe.` forms, then a digit; the last part has at least 16 characters | docs.slack.dev, "Tokens", "Using token rotation" |
-| `google` | `AIza` and 35 | cloud.google.com, "Manage API keys" (its example) |
+| `slack` | `xoxb- xoxp- xoxe- xapp- xwfp-` and the `xoxe.` forms, then a digit; the last part that is not only `-` or `_` has at least 16 characters | docs.slack.dev, "Tokens", "Using token rotation" |
+| `google` | `AIza` and 35, whatever follows | cloud.google.com, "Manage API keys" (its example) |
 | `npm` | `npm_` and 36 | github.blog, "npm's new access token format" |
 | `openai` | `sk-proj- sk-svcacct- sk-admin-`; the old `sk-…T3BlbkFJ…` | Only `sk-admin-` is in OpenAI's reference; the others come from OpenRouter's list of formats |
 | `anthropic` | `sk-ant-` and 20 | platform.claude.com, "API keys" (`sk-ant-...`) |
@@ -250,7 +250,7 @@ Most lengths come from known keys; the vendors rarely publish them. Google's new
 
 **Limits.** Binary files are read too. A file with a UTF-16 mark (Windows PowerShell's `>`) is read without its NUL bytes; UTF-16 without the mark is not recognised. Files over 100 MB are left out; GitHub refuses those too.
 
-**A hit is a FAIL.** The key is never printed, only file, line, kind, its first four characters and a fingerprint (16 characters of the SHA-256 of the key without white space):
+**A hit is a FAIL.** The key is never printed, only file, line, kind, its first four characters and a fingerprint (16 characters of the SHA-256 of the key without white space). The fingerprint is of the key itself; for `private-key` of everything from the header to its `-----END` line (at most 20,000 characters; without that line, all key text that follows):
 
 `<file>:<line> looks like a <kind> key (starts "<four>", fingerprint <16>). Revoke it first, then remove it: drift-check skill, section 6`
 
@@ -276,7 +276,7 @@ For an earlier commit it adds `in an earlier commit of this branch, blob <10>`. 
 
 **Position.** Right after `kit-files`, before `authority-map`, with its functions above the array. At the end of `CHECKS` a project's own check, added there, no longer merges on an update (tried with Plan 006's cases).
 
-**One check alone.** `--only <name>` runs one check; an unknown name is exit 2. The kit's own `quick` job runs `node root/scripts/eng/drift-check.mjs --root . --only leaked-keys`, on drafts too. A project's `Drift Check` job gets `fetch-depth: 0` through §4.4.
+**One check alone.** `--only <name>` runs one check; an unknown name is exit 2, and a known check that does not apply here prints `<name> does not apply` and exits 0. The kit's own `quick` job runs `node root/scripts/eng/drift-check.mjs --root . --only leaked-keys`, on drafts too. A project's `Drift Check` job gets `fetch-depth: 0` through §4.4.
 
 ## 5. Non-Goals
 
@@ -327,7 +327,7 @@ Checked at `1613fb8` on 2026-12-28: every command above that must fail does, wit
   - "Last check": missing, twice, in a comment, FAIL, `FAIL (was PASS at …)`, an unknown commit, the template's own line not filled in, no record: refused; that line filled in passes
   - code after the PASS, `docs/authority/`, a code file moved into records: refused; records are not
   - a task removed after the PASS
-  - a clean merge keeps the PASS, a conflict resolved in its text does not; the same answers with `diff.relative` and `log.showSignature` set; `origin` before an older local branch; a commit that is not here
+  - a clean merge keeps the PASS, a conflict resolved in its text does not; the same answers from a subfolder with `diff.relative` set, and with `log.showSignature` set; `origin` before an older local branch; a commit that is not here
   - the table of §4.1, row by row, on a branch `claude/…`; records only; no plan
   - the line of §4.5: accepted, without a date, added after the PASS; a file name and a Status with a line break and `::error::`
 - `ci:` (4)
@@ -340,11 +340,11 @@ Checked at `1613fb8` on 2026-12-28: every command above that must fail does, wit
 
 **The 9 cases of `tests/leaked-keys.test.mjs`** (all `keys:`, in throwaway repositories):
 
-- each kind is found and named by file, line, kind, four characters and fingerprint, and no output holds more; behind each escape, a colour code, an underscore and a rejected match; directly before a ruled line, or a path with `example` in it; an OpenSSH key; an old Slack key
+- each kind is found and named by file, line, kind, four characters and fingerprint, and no output holds more; behind each escape, a colour code, an underscore and a rejected match; each kind directly before a ruled line, or a path with `example` in it; an OpenSSH key; an old Slack key
 - near misses and placeholders pass, for each kind: a test key, a public key, a short prefix, AWS's example, a header without key text or in a line of code, `your-api-key-here`, rows of `x`; and by name `sk-ant-` + `api03-YOUR_API_KEY_HERE`, `sk-proj-` + `YourOpenAIApiKeyGoesHere`, `sk_live_` + `YourStripeSecretKeyHere`, `xoxb-` + `1234567890-your_bot_token_here`, `ghp_` + the alphabet in both cases
 - UTF-16, CRLF, a binary file, a link (where the system makes them), a tracked file that is gone
 - a key added and removed on the branch, or made in a merge, fails; one the default branch had does not
-- an entry allows one text in one file, gives a WARN until the default branch has it or when that cannot be read; a broken list fails
+- an entry allows one text in one file (two OpenSSH keys with the same first 40 characters have different fingerprints), gives a WARN until the default branch has it or when that cannot be read; a broken list fails
 - the output: 21 hits in one file, the advice for `google` and `private-key`, words with a line break and `::error::`
 - no default branch gives a WARN, no commit yet does not, no git repository fails
 - `--only` runs one check and refuses an unknown name

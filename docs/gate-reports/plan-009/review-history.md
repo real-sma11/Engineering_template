@@ -54,3 +54,16 @@ One reviewer, which wrote none of the plan, against `60adf4e`. Verdict FAIL: 0 b
 | F9 | minor | Four gaps in the text | Fixed: §4.1 (`--base`), §4.3 (`--repo`), §4.2 (three messages say what to do), §2 (what the prototype leaves out) |
 
 The number of cases (14 and 9) and of rules (53) is unchanged. A second fix-check follows, because this one found majors.
+
+## Fix-check 2 (2026-12-28, on `d2a026b`)
+
+Another reviewer checked only the third revision. Verdict FAIL: 0 blockers, 1 major, 5 minors, all a line or two of wording. `design-review` §5 allows no third fix-check: the text went in as the reviewer wrote it, and the plan goes to the build.
+
+| Id | Severity | Finding | Disposition |
+|---|---|---|---|
+| G1 | major | The plan does not say where a key ends, so one allowed private key could let another through | Fixed: §4.9, and a case in §7 |
+| G2 | minor | A Google or Slack key directly before `-` or `_` is missed | Fixed: §4.9, §7, §2 |
+| G3 | minor | A git setting can hide a changed submodule | Fixed: §4.1 |
+| G4 | minor | The case for `diff.relative` cannot fail from the top folder | Fixed: §7 |
+| G5 | minor | Plan 006 does not merge a `ci.yml` changed on both sides | Fixed: §4.7 |
+| G6 | minor | `--only` with a check that does not apply is undefined | Fixed: §4.9 |
