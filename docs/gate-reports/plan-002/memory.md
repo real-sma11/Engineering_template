@@ -21,8 +21,7 @@ Why the shared engine was parked: it shared two scripts, added no skill, reviewe
 
 ## Next steps, in order
 
-1. The owner decides whether to mark the pull request ready and merge it. Do neither without an explicit yes.
-2. Before a merge, fetch and confirm that `main` is still `51f1b22`. If it moved, merge it in, run every gate of §7 again and dispatch the workflow on the new commit.
+None here. The owner approved the merge on 28 December 2026 and it was squash-merged as #4 (`857ee4b`), with the same files as the tested commit `5e61180`. What comes next is in the [work order](../../plan_sequence.md).
 
 ## Open, for the owner
 
@@ -51,15 +50,15 @@ These are advice for the build, not new scope.
 
 ## After this plan
 
-A draft roadmap from 17 December, not yet approved beyond the direction above. Numbers are proposals. Do not start any of it without the owner.
+A draft roadmap from 17 December, not yet approved beyond the direction above. Numbers are proposals, moved up by one on 28 December because Plan 005 took the next free number. Do not start any of it without the owner.
 
 | Order | Work |
 |---|---|
 | 1 | This plan |
-| 2 | A version record in each project, a check that its files match, and one update command that never overwrites the owner's changes (proposed 005) |
-| 3 | Guard fixes: refuse a request it cannot understand, and protect the guard's own files from every tool (proposed 006) |
-| 4 | A second model reviews high-risk changes, using clients that are already signed in and no API key (proposed 007) |
-| 5 | Scripts that confirm the steps an agent reports (proposed 008) |
+| 2 | A version record in each project, a check that its files match, and one update command that never overwrites the owner's changes (proposed 006) |
+| 3 | Guard fixes: refuse a request it cannot understand, and protect the guard's own files from every tool (proposed 007) |
+| 4 | A second model reviews high-risk changes, using clients that are already signed in and no API key (proposed 008). Optional, and off unless a project adds it (owner, 28 December) |
+| 5 | Scripts that confirm the steps an agent reports (proposed 009) |
 
 Bringing each of the owner's projects onto the kit follows the second item. Plan 001's live Codex checks stay open; keep Codex supervised until they are done.
 
