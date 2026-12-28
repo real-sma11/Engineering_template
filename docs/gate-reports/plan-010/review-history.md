@@ -16,3 +16,4 @@ Two reviewers side by side, each in its own clone. Both returned PASS on the des
 
 No fix-check by a second agent: no blocker or major, and the pre-merge verifier reads the fixes with the whole change.
 
+Review finished at `cb15709`.

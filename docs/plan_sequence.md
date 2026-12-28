@@ -13,8 +13,8 @@ This queue tracks changes to the kit. Installed projects receive their own [queu
 | [005 · Skill wording, the product brief and `/feature`](plans/005_skill_wording.md) | 28 December 2026 | DONE. Pull request #5, 28 December 2026. [Gate record](gate-reports/plan-005/gates.md) · [design review](gate-reports/plan-005/review-history.md) · [trial](gate-reports/plan-005/trial.md). |
 | 006 · Update command | 28 December 2026 | Next. Draft on `plan/006_update_command`. |
 | 007 · Guard fixes | 28 December 2026 | After 006. Draft on `plan/007_guard_fixes`. |
-| 009 · Step checks | 28 December 2026 | After 007. |
-| [010 · Claude model ids](plans/010_model_ids.md) | 28 December 2026 | IN PROGRESS. Built before 006. [Gate record](gate-reports/plan-010/gates.md) · [design review](gate-reports/plan-010/review-history.md). |
+| 009 · Step checks | 28 December 2026 | After 007. Draft on `plan/009_step_checks`. |
+| [010 · Claude model ids](plans/010_model_ids.md) | 28 December 2026 | DONE. Built before 006, 28 December 2026. [Gate record](gate-reports/plan-010/gates.md) · [design review](gate-reports/plan-010/review-history.md). |
 
 Plan 001 shipped as an optional preview in PR #2. Its live checks remain open. Numbers 003 and 004 are taken; do not reuse them. On 28 December 2026 the owner asked for 006, 007 and 009, in that order, from the [roadmap](gate-reports/plan-002/memory.md). 008 (an outside AI reviewer) is optional and not ordered; its number stays reserved.
 
