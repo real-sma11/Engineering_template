@@ -111,6 +111,9 @@ file and the text it lacks. For each file:
 4. Where Codex is active and a merged file is a skill, run `node .codex/skills.mjs --apply` and commit the copies with
    the originals.
 
+`--list-components` looks only for the text a new part needs. It does not notice other changes, such as a sharper rule
+or a new skill: compare a file with `--show <file>` to see those.
+
 ---
 
 ## Phase 0 — Ground rules

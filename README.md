@@ -125,7 +125,7 @@ The five reviews are numbered in the Review column. A task is ticked only when i
 | `CLAUDE.md` | The project's standing instructions | Loaded every session: the authority stack, plan format, roles, git workflow, forbidden patterns |
 | `docs/authority/` | Constitution, architecture, build sequence, invariant registry, registries, glossary | The law the AI works under and cannot change |
 | `.claude/agents/` | Eight role files | Each agent's job, tools, model tier and hard rules |
-| `.claude/skills/` | Sixteen step-by-step protocols | Orchestration, change control, plan authoring, design review, build stage, verifier, gates, briefs, handoff |
+| `.claude/skills/` | Seventeen step-by-step protocols | Orchestration, change control, new features, plan authoring, design review, build stage, verifier, gates, briefs, handoff |
 | `.claude/hooks/` + `settings.json` | A command guard and a session-start reminder | A backstop that blocks the best-known commands that lose work, and points a new session at the handoff. It is not a guarantee. |
 | `scripts/eng/` | Plan lint, next plan number, close-out guard, drift check | Rules enforced by a script instead of remembered: plan format, every test in CI, the database setup script matching the migrations, access rules on every table |
 | `.github/workflows/ci.yml` | Drift check, build and test, integration tests on a database built from the setup script, a gate job | Every kind of test runs before a merge; a skipped job can never show green |
@@ -182,7 +182,7 @@ Details: `root/scripts/dashboard/README.md` (installed as `scripts/dashboard/REA
 | `README.md`, `HUMAN_GUIDE.md`, `AI_SETUP_GUIDE.md`, `START_PROMPT.md`, `MANIFEST.md` | The guides and the file list | Stay in this folder |
 | `infographic.html` | A one-page picture of the model and the nine setup steps (open it in a browser; the same content is in this README) | Stays in this folder |
 | `grok_implement.md` (+ `.html`) | Reference only: what would change to run the kit under Grok instead of Claude Code. Setup does not use it | Stays in this folder |
-| `authority_interview/` | The question bank, the protocol the AI uses to interview the owner, and the survey that scans an existing project to prefill facts and sort its old documents | Stays in this folder |
+| `authority_interview/` | The question bank, the protocol the AI uses to interview the owner, the forms for the product brief and a client questionnaire, and the survey that scans an existing project to prefill facts and sort its old documents | Stays in this folder |
 | `install.mjs` | The installer: copies `root/`, or chosen parts of it, into the project, never overwriting the owner's files | Stays in this folder |
 | `components.json`, `keep_authority/` | The four parts as data, and the empty lists the kit adds beside rules documents the owner keeps | Stay in this folder; an added list goes into the kept folder |
 | `root/CLAUDE.template.md` | The project's standing instructions for the AI | `CLAUDE.md` at the project root |

@@ -61,6 +61,8 @@ project has.
 | `QUESTION_BANK.md` | stays in the template | The interview questions in twelve stages, with defaults and the sections each fills |
 | `FILLING_PROTOCOL.md` | stays in the template | How the AI runs the interview, writes the documents, reads back and records sign-off |
 | `EXISTING_PROJECT_SURVEY.md` | stays in the template | Existing projects: the read-only as-built survey (procedure and output format) that prefills facts and inventories old documents |
+| `PRODUCT_BRIEF.md` | stays in the template | The form of the one-page product brief the owner approves early in the interview |
+| `CLIENT_QUESTIONNAIRE.md` | stays in the template | The form of a one-page questionnaire for someone else who has the answers |
 
 ## `global/`
 
@@ -141,6 +143,7 @@ Copied by the setup AI (phase 6, with the owner's yes) into Claude Code's memory
 | `root/dot-claude/skills/README.md` | `.claude/skills/README.md` | Skills index: when to load which, per role |
 | `root/dot-claude/skills/orchestrator/SKILL.md` | `.claude/skills/orchestrator/SKILL.md` | Running a session: delegate, verify, merge, report |
 | `root/dot-claude/skills/change-control/SKILL.md` | `.claude/skills/change-control/SKILL.md` | Risk class, numbering, branch and PR law, sign-offs, records |
+| `root/dot-claude/skills/feature/SKILL.md` | `.claude/skills/feature/SKILL.md` | `/feature`: guided questions that turn the owner's idea into an approved note and a plan |
 | `root/dot-claude/skills/plan-authoring/SKILL.md` | `.claude/skills/plan-authoring/SKILL.md` | Writing a plan to the format |
 | `root/dot-claude/skills/spec-extraction/SKILL.md` | `.claude/skills/spec-extraction/SKILL.md` | Turning a spec into design and tasks |
 | `root/dot-claude/skills/design-review/SKILL.md` | `.claude/skills/design-review/SKILL.md` | Running a design-review round |
@@ -189,6 +192,7 @@ Copied by the setup AI (phase 6, with the owner's yes) into Claude Code's memory
 |---|---|---|
 | `docs/gate-reports/authority-setup/setup_log.md` | phase 0 onward | Setup progress, token values, decisions; read on resume |
 | `docs/gate-reports/authority-setup/interview_record.md` | phase 3 | Every question and answer; the audit trail of the sign-off |
+| `docs/gate-reports/authority-setup/product_brief.md` | phase 3 | The one-page product brief the owner approved, unless it was skipped |
 | `docs/gate-reports/authority-setup/as_built_survey.md` | phase 2 (existing projects) | What the code does, the rules it enforces, the documents inventory, contradictions |
 | `docs/gate-reports/authority-setup/conformance_gaps.md` | phase 4 (existing projects) | Where the code differs from the signed law; each gap's ruling (plan or law change) |
 | `docs/archive/` | phase 5 (existing projects) | Every earlier document adopted, merged or archived during setup (the signed kit document replaces it), each with a first line saying where it went |
