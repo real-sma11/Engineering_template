@@ -405,8 +405,7 @@ removes the parts of the kit that do not apply. The law, the plans, the separate
 **Can I stop halfway through setup?** Yes. Progress is saved after every step; use the resume prompt.
 
 **Where is `engineering_template/` after setup?** The AI offers to delete it; nothing that is installed depends on it.
-Adding a part later needs the folder back, because its installer does that. Keep a copy elsewhere for that and to start
-another project.
+To update the kit, add a part or start another project, a fresh copy of the kit is downloaded.
 
 ---
 
@@ -416,6 +415,22 @@ The kit is four parts: the **rules documents** (the authority documents from the
 (instructions, agents, checks, plans and records), the **live dashboard**, and **Codex**. A normal setup installs the
 first three. You can leave parts out, keep what you already have, and add a part later. The AI runs the commands below;
 you only answer its questions.
+
+**Get a newer version of the kit.** The kit improves over time, and your project can follow:
+
+1. Say "Update the engineering kit in this project." The AI makes a plan for it, as for any other work. It downloads a
+   fresh copy of the kit to a folder outside your project (`<kit>` here), and may ask you for the address.
+2. It looks first with `node <kit>/install.mjs --update --dry-run`, which changes nothing, then runs
+   `node <kit>/install.mjs --update`. Files you never changed are replaced. In files you did change, the kit's changes
+   are added and yours stay.
+3. Where your text and the kit's disagree, your file is left as it is, and a proposal is put beside it with `.new` at
+   the end of its name. The AI settles each one and removes it. The checks fail while one is left.
+4. Your rules documents are never touched. If the kit has a better wording for one, the AI asks you, and you decide.
+5. Nothing is committed for you. You get the result as a pull request, checked like every other change. Afterwards,
+   start a new session.
+
+This works for every project this kit set up, also an older one. If the AI changed one of the kit's own scripts for
+your project, the checks show a warning about it, not a failure: ask the AI why it was changed.
 
 ### I already have rules documents
 
@@ -436,15 +451,14 @@ you only answer its questions.
 1. The AI looks at what you have with `node engineering_template/install.mjs --list-components`.
 2. If the Claude Code kit reads "not installed", your Claude setup did not come from this kit. Follow the first example,
    then come back: your own instructions are merged in and kept.
-3. If it reads "older than this kit", the AI first merges the few files it names, keeps your changes, and commits.
+3. If it reads "older than this kit", the AI first updates the kit in your project, as above. Your changes are kept.
 4. Close Claude Code and Codex. The preview is `node engineering_template/enable-codex.mjs --dry-run`, and the
    installation is `node engineering_template/enable-codex.mjs --apply`. `CODEX_SETUP.md` has the checks around it.
 
 ### Add a part later
 
-1. If the `engineering_template/` folder is gone, put your copy of it back first. The AI runs
-   `node engineering_template/install.mjs --list-components` and brings older files up to date first, as
-   above.
+1. If the `engineering_template/` folder is gone, the AI puts a fresh copy of the kit there first. It runs
+   `node engineering_template/install.mjs --list-components`, and updates your project first if it is older, as above.
 2. For the dashboard it previews `node engineering_template/install.mjs --only dashboard --dry-run`, then runs
    `node engineering_template/install.mjs --only dashboard`. Files of the other parts are not touched.
 3. It adds the last line the installer prints to the setup log, and runs the steps that part needs.
