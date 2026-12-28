@@ -1,7 +1,7 @@
 ---
 name: implementer
 description: Builder for ONE well-specified, non-core plan task group — writes code and tests inside a declared write set and proves each task's acceptance (cheaper model tier, high effort, ONE attempt). Do NOT use it for a Class A plan, security work, a cross-package or unclear-scope task, a retry after a failed attempt or failed review, a merge-conflict resolution or a loose-ends integration — use the `integrator` for those.
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: high
 disallowedTools: Agent
 ---

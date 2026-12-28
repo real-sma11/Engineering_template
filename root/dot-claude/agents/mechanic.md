@@ -1,7 +1,7 @@
 ---
 name: mechanic
 description: Mechanical steps — applies an already-decided edit word for word, runs a fixed command and returns its output, or runs a pre-flight checklist. Use only when there is nothing left to decide.
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: medium
 tools: Read, Grep, Glob, Bash, Edit, Write, Skill
 ---

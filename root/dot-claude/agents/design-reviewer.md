@@ -1,7 +1,7 @@
 ---
 name: design-reviewer
 description: The design-lens reviewer of a plan design-review round (one per round, high effort). Tries to REFUTE a plan's design against the code as it is, with file:line evidence. Edits no repository file; writes only scratch files. The round's other lens (security, authority, tests) runs on `reviewer`.
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 tools: Read, Grep, Glob, Bash, Skill, Write, Edit
 disallowedTools: NotebookEdit

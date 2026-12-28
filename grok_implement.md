@@ -102,14 +102,14 @@ The template defines eight roles. The orchestrator is the main session and has n
 
 | File | Template `model` | Template `effort` | Tool control in the template |
 |---|---|---|---|
-| `design-reviewer.md` | `claude-opus-5-5` | high | `tools`: Read, Grep, Glob, Bash, Skill, Write, Edit. `disallowedTools`: NotebookEdit |
-| `reviewer.md` | `claude-opus-5-5` | medium | same tools as design-reviewer |
-| `planner.md` | `claude-opus-5-5` | medium | those tools plus WebFetch |
-| `implementer.md` | `claude-sonnet-5-5` | high | `disallowedTools`: Agent |
-| `integrator.md` | `claude-opus-5-5` | medium | `disallowedTools`: Agent |
-| `fixer.md` | `claude-opus-5-5` | medium | `disallowedTools`: Agent |
-| `mechanic.md` | `claude-opus-5-5` | medium | Read, Grep, Glob, Bash, Edit, Write, Skill |
-| `project-map.md` | `claude-opus-5-5` | medium | Read, Grep, Glob, Bash, Write, Edit, AskUserQuestion |
+| `design-reviewer.md` | `claude-opus-5-6` | high | `tools`: Read, Grep, Glob, Bash, Skill, Write, Edit. `disallowedTools`: NotebookEdit |
+| `reviewer.md` | `claude-opus-5-6` | medium | same tools as design-reviewer |
+| `planner.md` | `claude-opus-5-6` | medium | those tools plus WebFetch |
+| `implementer.md` | `claude-sonnet-5-6` | high | `disallowedTools`: Agent |
+| `integrator.md` | `claude-opus-5-6` | medium | `disallowedTools`: Agent |
+| `fixer.md` | `claude-opus-5-6` | medium | `disallowedTools`: Agent |
+| `mechanic.md` | `claude-opus-5-6` | medium | Read, Grep, Glob, Bash, Edit, Write, Skill |
+| `project-map.md` | `claude-opus-5-6` | medium | Read, Grep, Glob, Bash, Write, Edit, AskUserQuestion |
 
 **Grok tool names for a `tools:` allowlist:**
 
@@ -128,7 +128,7 @@ The template defines eight roles. The orchestrator is the main session and has n
 
 `disallowedTools: Agent` means the builder must not spawn another agent. On Grok that is an allowlist that omits `spawn_subagent`, plus `[subagents] max_depth = 1` so a daemon-route child cannot nest. Whether Grok honors `effort:` and `disallowedTools:` on a Claude agent file is unverified. The Grok example in the user guide uses a `tools:` allowlist. Write the allowlist. Do not rely on `disallowedTools`.
 
-`model: claude-opus-5-5` and `model: claude-sonnet-5-5` are Claude catalog ids. Grok needs xAI model ids, or no `model` line so the child inherits the parent. Pin the strong tier and the cheap tier under `[subagents.models]` with ids that exist in this Grok (this session is Grok 4.7). The template's `{{MODEL_STRONG}}` and `{{MODEL_CHEAP}}` are filled at setup from `/model`. The setup guide's `/model` step has to list Grok's ids.
+`model: claude-opus-5-6` and `model: claude-sonnet-5-6` are Claude catalog ids. Grok needs xAI model ids, or no `model` line so the child inherits the parent. Pin the strong tier and the cheap tier under `[subagents.models]` with ids that exist in this Grok (this session is Grok 4.7). The template's `{{MODEL_STRONG}}` and `{{MODEL_CHEAP}}` are filled at setup from `/model`. The setup guide's `/model` step has to list Grok's ids.
 
 **Documented discovery versus this build.** The user guide's agent directories are `~/.grok/agents/` and `.grok/agents/`. The compat `agents` cell scans `~/.claude/` named files and `<dir>/.claude/CLAUDE*.md`. It does not document `.claude/agents/*.md`. In this session, `spawn_subagent`'s type list contained `design-reviewer`, `fixer`, `integrator`, `mechanic`, `planner`, `project-map`, and `reviewer`, matching live files under the parent repo's `.claude/agents/`. `implementer` was absent from that list, and so were the parent repo's `parity-reviewer` and `parity-triage` (two agents of that repository's own, not part of this template). The parent repo has no `.grok/` directory. Do not treat that enum as a contract, and do not invent why `implementer` was omitted. The port copies all eight template roles into `.grok/agents/` and checks `grok inspect` until `implementer` is registered.
 
