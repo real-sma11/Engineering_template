@@ -325,7 +325,7 @@ const contentOf = (rel) => {
 
 // The environment without git's overrides; what the caller adds comes after. GIT_OPTIONAL_LOCKS=0: a look with git status
 // does not write the index.
-const GIT_OVERRIDES = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_PREFIX', 'GIT_NAMESPACE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES'];
+const GIT_OVERRIDES = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_PREFIX', 'GIT_NAMESPACE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_LITERAL_PATHSPECS', 'GIT_GLOB_PATHSPECS', 'GIT_NOGLOB_PATHSPECS', 'GIT_ICASE_PATHSPECS'];
 const cleanEnv = (extra = {}) => {
   const env = { ...process.env, GIT_OPTIONAL_LOCKS: '0' };
   for (const k of GIT_OVERRIDES) delete env[k];
@@ -805,13 +805,14 @@ const TEMPORARY = '.engineering-template.tmp';
 // another file on the disk (a hard link) becomes a file of its own; the other one keeps its text. With `atomic`, the text
 // is written beside the target and moved into place, so a stopped run never leaves half a file; with `inPlace` too, a
 // target with a second name, or that is no ordinary file, is written as it stands, and its other name shows the same text.
-const writeOne = (rel, data, { atomic = false, inPlace = false } = {}) => {
+const writeOne = (rel, data, { atomic = false, inPlace = false, like = rel } = {}) => {
   const target = landing(rel);
   mkdirSync(path.dirname(target), { recursive: true });
   const there = statSync(target, { throwIfNoEntry: false });
   if (atomic && !(inPlace && there && (there.nlink > 1 || !there.isFile()))) {
     writeFileSync(target + TEMPORARY, data);
-    if (there) chmodSync(target + TEMPORARY, there.mode);
+    const model = there ?? statSync(at(like), { throwIfNoEntry: false }); // a ".new" is moved over the file it is like
+    if (model) chmodSync(target + TEMPORARY, model.mode);
     renameSync(target + TEMPORARY, target);
   } else {
     if (there?.nlink > 1 && !inPlace) unlinkSync(target);

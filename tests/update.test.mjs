@@ -17,7 +17,7 @@ const lf=b=>b.includes(0)?b:Buffer.from(b.toString('latin1').replaceAll('\r\n','
 const raw=(r,p)=>fs.readFileSync(path.join(r,p));
 const text=(r,p)=>lf(raw(r,p)).toString('utf8');
 const has=(r,p)=>fs.existsSync(path.join(r,p));
-const slash=p=>p.replaceAll('\\','/');
+const slash=p=>windows?p.replaceAll('\\','/'):p;
 const names=dir=>fs.readdirSync(dir,{recursive:true}).map(slash).sort();
 // Every file outside .git and the kit's folder with the SHA-256 of its exact bytes.
 const bytes=r=>Object.fromEntries(names(r).filter(p=>!/^(?:\.git|engineering_template)(?:\/|$)/.test(p)&&fs.lstatSync(path.join(r,p)).isFile()).map(p=>[p,sha(raw(r,p))]));
@@ -256,17 +256,19 @@ test('update: an untouched file is replaced, an edited one merged, a conflict le
   assert.equal(names(r).some(p=>p.endsWith('.tmp')),false);
 });
 test('update: new, deleted, colliding and removed files, and a run that only writes the record',t=>{
-  const fresh='.claude/skills/fresh/SKILL.md', ours='docs/templates/ours.md', same='docs/templates/same.md', moved='docs/templates/moved.md';
+  const fresh='.claude/skills/fresh/SKILL.md', ours='docs/templates/ours.md', same='docs/templates/same.md', moved='docs/templates/moved.md', renamed='docs/templates/worker_brief.md';
   const dir=later(t,d=>{
     write(d,source(fresh),'fresh\n');write(d,source(ours),'the kit\'s\n');write(d,source(same),'same\n');
-    fs.renameSync(path.join(d,source(gate)),path.join(d,source(moved)));append(d,source(epic),'Kit end.\n');
+    fs.renameSync(path.join(d,source(gate)),path.join(d,source(moved)));append(d,source(epic),'Kit end.\n');append(d,source(planLint),'// kit\n');
+    fs.renameSync(path.join(d,source(brief)),path.join(d,source(renamed)));
   });
-  const r=setUp(t,now(),{edit:r=>{fs.unlinkSync(path.join(r,epic));write(r,ours,'the project\'s\n');write(r,same,'same\n')}});
+  const r=setUp(t,now(),{edit:r=>{for(const p of [epic,brief])fs.unlinkSync(path.join(r,p));write(r,ours,'the project\'s\n');write(r,same,'same\n')}});
   const out=ok(update(r,dir));
-  assert.deepEqual(list(out,'created'),[fresh,moved]);
+  assert.deepEqual(list(out,'created'),[fresh,moved,renamed]);
   assert.deepEqual(list(out,'written as .new'),[ours+'.new: the project has its own file there']);
-  assert.deepEqual(list(out,'deleted by the project, left out'),[epic]);
+  assert.deepEqual(list(out,'deleted by the project, left out'),[brief+': no longer in the kit; if a created file is its new name, decide whether the project wants it',epic]);
   assert.deepEqual(list(out,'no longer in the kit, not deleted'),[gate]);
+  assert.match(out,/^next: read the git diff of each replaced and merged file; take out again what the project had removed on purpose and the kit moved$/m);
   assert.deepEqual([text(r,ours),text(r,ours+'.new'),has(r,epic),has(r,gate),text(r,fresh)],['the project\'s\n','the kit\'s\n',false,true,'fresh\n']);
   const {files}=readRecord(r);
   assert.deepEqual([epic in files,gate in files,files[ours],files[same]],[false,false,sha('the kit\'s\n'),sha('same\n')]);
@@ -329,7 +331,7 @@ test('update: line endings and mode are what the project checks out',t=>{
     append(r,collect,'// own end\n');append(r,brief,'Own end.\n');inMiddle(r,epic,'Own title line.');
     write(r,crlf,text(r,crlf).replaceAll('\n','\r\n'));
     git(r,'config','core.autocrlf','false');
-    if(!windows)fs.chmodSync(path.join(r,planLint),0o755);
+    if(!windows)for(const p of [planLint,collect])fs.chmodSync(path.join(r,p),0o755);
   }});
   git(r,'config','core.autocrlf','true');git(r,'config','core.safecrlf','true');
   checkedOut(r);
@@ -345,7 +347,7 @@ test('update: line endings and mode are what the project checks out',t=>{
   const every=(p,eol)=>assert.equal(raw(r,p).toString('latin1').replaceAll('\r\n','\n').replaceAll('\n',eol),raw(r,p).toString('latin1'),p+' has one kind of line ending');
   for(const p of [epic,crlf,gate,fresh,brief+'.new',recordFile])every(p,'\r\n');
   for(const p of [planLint,freshProgram,collect+'.new'])every(p,'\n');
-  if(!windows)assert.deepEqual([planLint,fresh].map(p=>fs.statSync(path.join(r,p)).mode&0o111),[0o111,0]);
+  if(!windows)assert.deepEqual([planLint,collect+'.new',fresh,brief+'.new'].map(p=>fs.statSync(path.join(r,p)).mode&0o111),[0o111,0o111,0,0],'a .new has the mode of the file it replaces');
   for(const p of [brief,collect])fs.renameSync(path.join(r,p+'.new'),path.join(r,p));
   const added=run(r,'git',['add','-A']);
   assert.equal(added.status,0,added.stderr);
@@ -452,6 +454,14 @@ test('update: a stopped run is finished by the same command, and a repeat writes
     assert.equal(lists(ok(update(r,dir))),lists(whole));
     assert.deepEqual(bytes(r),wanted,'stopped at write '+n);
   }
+  // A write that fails, as on a full disk: no stack trace, and the same command finishes it.
+  reset();
+  write(stop,'install.mjs',program.replace(rename,"if((globalThis.writes=(globalThis.writes??0)+1)===3)throw Error('ENOSPC: no space left on device');"+rename));
+  const full=update(r,stop);
+  assert.equal(full.status,2,full.stderr);
+  assert.equal(plain(full.stderr),'install: the update stopped at '+brief+': ENOSPC: no space left on device. Put that right, then run the same command again: it finishes the rest.\n');
+  assert.equal(lists(ok(update(r,dir))),lists(whole));
+  assert.deepEqual(bytes(r),wanted);
   // A settled .new is the project's own work: it must be committed first.
   fs.renameSync(path.join(r,epic+'.new'),path.join(r,epic));
   refused(r,dir,[],'commit or remove these changes first: '+epic+'.');
@@ -484,17 +494,31 @@ test('update: a kept rules folder stays byte for byte and merged text names it',
   append(r,'CLAUDE.md','\n## Own\n');
   commit(r,'setup');
   const next=later(t,d=>{inMiddle(d,source('CLAUDE.md'),'First read docs/authority/architecture.md.');append(d,source(epic),'See docs/authority/system_constitution.md.\n');append(d,'root/'+law,'\nx\n')});
+  // The commit of another kit than the one whose digests stand there.
+  const good=read(r,recordFile);
+  write(r,recordFile,JSON.stringify({...JSON.parse(good),parts:{claude:head(next),dashboard:head(next)}}));commit(r,'another commit');
+  refused(r,next,[],damaged('the digest of CLAUDE.md is not that of kit '+head(next)));
+  git(r,'reset','-q','--hard','HEAD^');
+  // A name the kit's path rule does not allow, in a folder that is the owner's.
+  if(!windows){write(r,'docs/rules/a\\b.txt','mine');commit(r,'an odd name')}
   const folder=()=>Object.entries(bytes(r)).filter(([p])=>p.startsWith('docs/rules/')), before=folder();
-  const out=ok(update(r,next));
+  // The user's own ignore file has no say in the temporary repositories.
+  const settingsFile=path.join(project(t,false),'gitconfig'), ignoreFile=path.join(path.dirname(settingsFile),'ignore');
+  fs.writeFileSync(ignoreFile,'*.md\n');fs.writeFileSync(settingsFile,'[core]\n\texcludesFile = '+JSON.stringify(slash(ignoreFile))+'\n');git(r,'config','core.excludesFile',path.join(path.dirname(settingsFile),'none'));
+  const out=ok(run(r,process.execPath,[path.join(next,'install.mjs'),'--update'],undefined,{GIT_CONFIG_GLOBAL:settingsFile}));
   assert.deepEqual(folder(),before);
   assert.match(text(r,'CLAUDE.md'),/\n\nFirst read docs\/rules\/ARCH\.md\.\n/);
   assert.match(text(r,epic),/See docs\/rules\/PRD\.md\.\n$/);
   assert.deepEqual([has(r,'docs/authority'),list(out,'rules documents the kit changed, never written').length,first(list(out,'merged')),first(list(out,'replaced'))],[false,0,['CLAUDE.md'],[epic]]);
   assert.deepEqual(readRecord(r).parts,{claude:head(next),dashboard:head(next)});
+  assert.equal(Object.keys(readRecord(r).files).some(p=>p.startsWith('docs/rules/')||isLaw(p)),false,'nothing of the kept folder is recorded');
   commit(r,'updated');
   // Without the commit the version is still found by the digests, although a list was filled.
   write(r,recordFile,JSON.stringify({...readRecord(r),parts:{claude:null,dashboard:null}}));commit(r);
   assert.deepEqual(versions(ok(update(r,next))),['claude, dashboard: found by its digests: '+head(next)]);
+  // The drift check lists the kept folder with git, whatever the user's shell says about paths.
+  const plainly=drift(r).stdout;
+  for(const name of ['LITERAL','GLOB','NOGLOB','ICASE'])assert.equal(run(r,process.execPath,[driftFile],undefined,{['GIT_'+name+'_PATHSPECS']:'1'}).stdout,plainly,name);
 });
 test('update: Codex is upgraded after the commit',t=>{
   const r=setUp(t,now()), codex=(dir,...args)=>node(r,path.join(dir,'enable-codex.mjs'),...args);
@@ -523,6 +547,14 @@ test('update: nothing is left in the temporary folder or changed in the kit fold
   assert.equal(plain(out).split('\n')[0],'update: changed in the kit folder and never used: install.mjs, root/docs/templates/epic.md');
   assert.deepEqual(first(list(out,'replaced')),[brief],'the text is the kit\'s last commit');
   assert.deepEqual([fs.readdirSync(tmp),state()],[[],before]);
+  // Settings of the user's shell that change how git reads paths.
+  for(const name of ['LITERAL','GLOB','NOGLOB','ICASE']){
+    const res=run(r,process.execPath,[path.join(dir,'install.mjs'),'--update','--dry-run'],undefined,{['GIT_'+name+'_PATHSPECS']:'1'});
+    assert.deepEqual([res.status,plain(res.stderr)],[0,''],name);
+  }
+  const nowhere=path.join(tmp,'missing'), res=run(r,process.execPath,[path.join(dir,'install.mjs'),'--update'],undefined,{TMPDIR:nowhere,TEMP:nowhere,TMP:nowhere});
+  assert.equal(res.status,2,res.stderr);
+  assert.match(plain(res.stderr),/^install: the temporary folder .*missing cannot be used: ENOENT.*\n$/);
   const failed=go('--from','nope');
   assert.equal(failed.status,2);
   assert.deepEqual([fs.readdirSync(tmp),state()],[[],before]);
@@ -589,6 +621,16 @@ test('refuse: uncommitted changes and a waiting .new',t=>{
     both(first+brief+' (git status does not show it: marked skip-worktree or assume-unchanged).');
     git(r,'update-index','--no-'+flag,'--',brief);reset();
   }
+  git(r,'update-index','--skip-worktree','--',brief);fs.unlinkSync(path.join(r,brief));
+  both(first+brief+' (in the last commit, but not on disk: never commit that. End a sparse checkout with git sparse-checkout disable).');
+  git(r,'update-index','--no-skip-worktree','--',brief);reset();
+  // A folder in place of the file: the project deleted the file.
+  fs.unlinkSync(path.join(r,brief));write(r,brief+'/a.md','mine');commit(r,'a folder');
+  assert.deepEqual(list(ok(update(r,dir,'--dry-run')),'deleted by the project, left out'),[brief]);
+  git(r,'reset','-q','--hard','HEAD^');
+  write(r,brief+'.engineering-template.tmp','mine');
+  both(brief+'.engineering-template.tmp is in the way: the update writes '+brief+' under that name first. Move or delete it, then run again.');
+  reset();
   write(r,epic+'.new','mine');
   both(epic+'.new already exists with other content. Merge or delete it, then run again.');
   reset();
@@ -623,6 +665,18 @@ test('refuse: links, a wrong folder and a project without a record',t=>{
   needRecord(r);
   write(r,recordFile,'{}');commit(r,'damaged');
   refused(r,dir,[],damaged('it must be an object with "schema": 1, "parts" and "files"'));
+  git(r,'reset','-q','--hard','HEAD^');
+  // The commit of one kit with the digests of another, as after a merge conflict settled by hand.
+  const good=readRecord(r), other=p=>damaged('the digest of '+p+' is not that of kit '+head(dir));
+  write(r,recordFile,JSON.stringify({...good,parts:{...good.parts,claude:head(dir)}}));commit(r,'another commit');
+  refused(r,dir,[],other('CLAUDE.md'));
+  write(r,recordFile,JSON.stringify({schema:1,parts:{...good.parts,claude:head(dir)},files:{...Object.fromEntries(Object.entries(good.files).filter(([p])=>!['CLAUDE.md',brief].includes(p))),'docs/templates/gone.md':'0'.repeat(64)}}));commit(r,'a file that kit does not have');
+  refused(r,dir,[],other('docs/templates/gone.md'));
+  git(r,'reset','-q','--hard','HEAD~2');
+  // A submodule, not checked out: its files are in another repository, and nobody deleted them.
+  git(r,'rm','-rq','--cached','.claude');fs.rmSync(path.join(r,'.claude'),{recursive:true});fs.mkdirSync(path.join(r,'.claude'));
+  git(r,'update-index','--add','--cacheinfo','160000,'+head(r)+',.claude');git(r,'commit','-qm','a submodule');
+  refused(r,dir,[],reviewer.replace('reviewer','design-reviewer')+' belongs to a submodule; --update writes only files of the project\'s own repository.');
   git(r,'reset','-q','--hard','HEAD^');
   // A junction needs no right on Windows. The folder it leads to is outside the project.
   const away=path.join(path.dirname(r),'away');
@@ -684,7 +738,7 @@ function nothingSilent(r,out){
   }
   for(const p of installed(now()).filter(p=>!isLaw(p)&&!records.includes(p)&&has(r,p))){
     const have=new Set(text(r,has(r,p+'.new')?p+'.new':p).split('\n').map(l=>l.trim()));
-    for(const l of text(now(),source(p)).replace(/<!--\s*SETUP:[\s\S]*?-->/g,'').split('\n').map(l=>l.trim()))
+    for(const l of text(now(),source(p)).replace(/<!--\s*(?:SETUP:|(?:OPTIONAL\.\s*)?FILL\b)[\s\S]*?-->/g,'').split('\n').map(l=>l.trim()))
       if(l&&!l.includes('{{')&&!have.has(l)&&!counted.has(p))assert.ok(shown.get(p)?.has(l),p+' lacks a line nobody named: '+l);
   }
   return shown;
@@ -696,6 +750,8 @@ test('older: a deleted section stays out and a kit change left out of a hand mer
   const r=setUp(t,a,{known:false,edit:r=>swap(r,brief,'\n## Section\n\nOf version a.\n','')});
   assert.equal(text(r,brief),text(now(),source(brief)));
   const said=ok(update(r,b));
+  assert.match(text(now(),source(index)),/<!-- FILL/,'the index has a FILL block');
+  assert.doesNotMatch(said,/FILL|SETUP:/,'what the setup takes out is not missing');
   assert.equal(text(r,brief),placed(text(now(),source(brief)),'Version b.'));
   assert.match(said,/\n    missing: ## Section\n    missing: Of version a\.\n/);
   // A hand merge that left out one place of each program the kit changed since, in a project with a stray file and with

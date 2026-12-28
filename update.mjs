@@ -26,6 +26,7 @@ import path from 'node:path';
 
 const TOKEN = /\{\{[A-Z][A-Z0-9_]*\}\}/g; // the literal {{PLACEHOLDER}} is the convention's name, and nothing to fill
 const SETUP_BLOCK = /<!--\s*SETUP:[\s\S]*?-->/g;
+const FILLED_BLOCK = /<!--\s*(?:SETUP:|(?:OPTIONAL\.\s*)?FILL\b)[\s\S]*?-->/g; // the setup takes these out
 const LISTED = 20; // lines printed for one file that still differs
 
 const linesOf = (text) => text.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -54,7 +55,7 @@ const withoutBefore = (text) => text.replace(/^\|{7} kit before\n[\s\S]*?^={7}$/
 // What still differs from the kit's text: lines of it that are missing, and lines only an earlier kit had.
 const stillDiffers = (have, now, earlier) => {
   const mine = linesOf(withoutBefore(have));
-  const lines = (text) => linesOf(text.replace(SETUP_BLOCK, ''));
+  const lines = (text) => linesOf(text.replace(FILLED_BLOCK, ''));
   const wanted = lines(now);
   const patterns = wanted.map(pattern).filter(Boolean);
   const missing = minus(wanted.filter((l) => !pattern(l) || !mine.some((m) => pattern(l).test(m))), mine);
@@ -128,6 +129,7 @@ export const update = (options, helpers) => {
     return loaded.get(p);
   };
 
+  const submodules = [...tree].filter(([, e]) => e.mode === '160000').map(([p]) => p);
   load([SETUP_LOG, KIT_RECORD, '.gitignore', 'scripts/dashboard/collect.mjs']);
   const working = kitData();
   const log = readRecord(working.components, (rel) => committed(rel)?.toString() ?? null);
@@ -146,7 +148,12 @@ export const update = (options, helpers) => {
     if (!isCommit(from) || !inHistory(from)) refuse(`--from ${JSON.stringify(options['--from'])} is not a commit this kit version was built from.`);
   }
 
-  const tmp = mkdtempSync(path.join(os.tmpdir(), 'engineering-kit-update-'));
+  let tmp;
+  try {
+    tmp = mkdtempSync(path.join(os.tmpdir(), 'engineering-kit-update-'));
+  } catch (e) {
+    refuse(`the temporary folder ${os.tmpdir()} cannot be used: ${e.message}`);
+  }
   // However the program ends: done, refused, failed or stopped with process.exit.
   process.once('exit', () => {
     try {
@@ -273,7 +280,13 @@ export const update = (options, helpers) => {
     };
     // { commit, guess, said } for parts that share one version.
     const versionOf = (belongs, recorded) => {
-      if (recorded && inHistory(recorded)) return { commit: recorded, said: `recorded: ${recorded}` };
+      if (recorded && inHistory(recorded)) {
+        const { files: theirs } = textOf(recorded);
+        const other = Object.entries(record.files).find(([rel, sum]) => sum !== null && belongs(rel) && !(theirs.has(rel) && digest(theirs.get(rel)) === sum));
+        // With a kept folder the text also follows the owner's map, which may have changed since: then no version fits.
+        if (other && (!kept || byDigests(belongs))) refuse(`${KIT_RECORD} is damaged: the digest of ${other[0]} is not that of kit ${recorded}. Restore it from git, then run again.`);
+        return { commit: recorded, said: `recorded: ${recorded}` };
+      }
       const found = byDigests(belongs);
       if (found) return { commit: found, said: `${recorded ? `kit ${recorded} is not in this kit's history; ` : ''}found by its digests: ${found}` };
       if (from) return { commit: from, guess: true, said: `given with --from: ${from}` };
@@ -367,6 +380,7 @@ export const update = (options, helpers) => {
       }
       if (!after) {
         if (project) did.gone.push(rel);
+        else if (before) did.deleted.push(`${rel}: no longer in the kit; if a created file is its new name, decide whether the project wants it`);
         return;
       }
       const sum = filledInKit(kit, rel) ? null : digest(after);
@@ -411,6 +425,8 @@ export const update = (options, helpers) => {
       return own.map((rel) => ({ rel, before: group.text.files.get(rel), after: now.files.get(rel), group }));
     });
     work.sort((a, b) => (a.rel < b.rel ? -1 : 1));
+    const inSubmodule = work.find((w) => classOf(w.rel) !== 'law' && submodules.some((s) => w.rel === s || w.rel.startsWith(`${s}/`)));
+    if (inSubmodule) refuse(`${inSubmodule.rel} belongs to a submodule; --update writes only files of the project's own repository.`);
     load(work.map((w) => w.rel));
     for (const w of work) decide(w.rel, w.before, w.after, w.group);
 
@@ -488,8 +504,9 @@ export const update = (options, helpers) => {
     const problems = new Map([...shown].map((p) => [p, p]));
     // git status does not show an edit to a file marked skip-worktree or assume-unchanged, nor an ignored file.
     const reads = [...new Set([...work.map((w) => w.rel).filter((rel) => classOf(rel) !== 'law'), ...keptFiles, ...planned.map((w) => w.rel), '.gitignore', KIT_RECORD, SETUP_LOG])].filter((rel) => !done.has(rel) && !shown.has(rel) && !linked(rel));
-    for (const rel of reads) if (!tree.has(rel) && present(at(rel))) problems.set(rel, `${rel} (ignored by git)`);
-    for (const rel of uncommitted(reads.filter((rel) => tree.has(rel)), dstRoot, '--update')) problems.set(rel, `${rel} (git status does not show it: marked skip-worktree or assume-unchanged)`);
+    const folders = new Set([...tree.keys()].flatMap((p) => p.split('/').slice(0, -1).map((_, i, names) => names.slice(0, i + 1).join('/'))));
+    for (const rel of reads) if (!tree.has(rel) && !folders.has(rel) && present(at(rel))) problems.set(rel, `${rel} (ignored by git)`);
+    for (const rel of uncommitted(reads.filter((rel) => tree.has(rel)), dstRoot, '--update')) problems.set(rel, present(at(rel)) ? `${rel} (git status does not show it: marked skip-worktree or assume-unchanged)` : `${rel} (in the last commit, but not on disk: never commit that. End a sparse checkout with git sparse-checkout disable)`);
     if (problems.size > 0) {
       const names = [...problems.keys()].sort().map((p) => problems.get(p));
       refuse(`commit or remove these changes first: ${names.slice(0, 10).join(', ')}${names.length > 10 ? ` and ${names.length - 10} more` : ''}.`);
@@ -513,7 +530,7 @@ export const update = (options, helpers) => {
     list('to fill', did.fill);
     list('the old version is a guess; this text still differs from this kit', did.differs);
     if (did.sidecar.length > 0) lines.push('next: settle each .new for the reason beside it (scripts/eng/drift-check.mjs.new first), then move it over the original');
-    if (did.replaced.length + did.merged.length > 0) lines.push('next: read the git diff of each replaced and merged file');
+    if (did.replaced.length + did.merged.length > 0) lines.push('next: read the git diff of each replaced and merged file; take out again what the project had removed on purpose and the kit moved');
     if (groups.some((g) => g.guess)) lines.push('next: take out again what the project had removed on purpose, and take over each line that still differs or note why not');
     if (did.fill.length > 0) lines.push('next: fill what is listed under "to fill"');
     if (did.law.length > 0) lines.push('next: ask the owner about each rules document; no agent changes one');
@@ -540,7 +557,13 @@ export const update = (options, helpers) => {
       console.log('update: dry run: nothing was written');
       return;
     }
-    for (const w of open) writeOne(w.rel, w.bytes, { atomic: true }); // the record is the last one
+    for (const w of open) { // the record is the last one
+      try {
+        writeOne(w.rel, w.bytes, { atomic: true, like: w.form });
+      } catch (e) {
+        refuse(`the update stopped at ${w.rel}: ${e.message}. Put that right, then run the same command again: it finishes the rest.`);
+      }
+    }
     console.log(`update: ${open.length} file(s) written, the kit record included; nothing was committed`);
   }
 };
