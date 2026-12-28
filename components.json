@@ -84,6 +84,7 @@
       "writesFolders": [".codex", ".agents"],
       "currentMarkers": [
         {"file": ".claude/hooks/guard-bash.mjs", "text": "export const strictGit"},
+        {"file": ".claude/hooks/guard-bash.mjs", "text": "export const ownFiles"},
         {"file": "scripts/eng/drift-check.mjs", "text": "codex-integrity"},
         {"file": "scripts/eng/closeout-guard.mjs", "text": "--may-ready-or-merge"}
       ],

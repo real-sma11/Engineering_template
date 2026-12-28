@@ -342,6 +342,8 @@ test("codex: changes to both groups are refused in the shells, in patches and th
   for(const line of ['*** Add File: .claude/hooks/x.mjs','*** Update File: .codex/runtime.md','*** Delete File: docs/authority/glossary.md','*** Update File: '+path.join(r,'docs/authority/README.md')])no(patch(line,'@@','-a','+b'),line);
   no(patch('*** Update File: src/a.md','*** Move to: docs/authority/a.md','@@','-a','+b'),'move');
   no(patch('*** Update File: src/a.md','@@','-a','+b','*** Delete File: .claude/settings.json'),'the second file');
+  no(patch('*** Add File: src/a.md','+a','  *** Delete File: docs/authority/glossary.md  '),'spaces before a header');
+  no(bash("apply_patch <<'E'\n*** Begin Patch\n*** Delete File: .codex/guard.mjs\n*** End Patch\nE"),'a patch in the shell');
   no(call('mcp__f__write',{files:{'docs/authority/glossary.md':'x'}}),'MCP');
   no(call('mcp__f__write',{path:path.join(r,'.claude/settings.json')}),'MCP');
   ok(patch('*** Add File: src/a.md','+see docs/authority/glossary.md'));
@@ -355,7 +357,7 @@ test("codex: changes to both groups are refused in the shells, in patches and th
   assert.ok(needless.length<=5,'needless refusals in the ordinary hour: '+needless.join(' | '));
   // a kept folder comes from the project's settings, not from the environment
   const settings=JSON.parse(read(r,'.claude/settings.json'));
-  ok(bash('rm docs/rules/a.md'));
+  ok(run(r,process.execPath,['.codex/guard.mjs'],JSON.stringify({...event,tool_name:'Bash',tool_input:{command:'rm docs/rules/a.md'}}),{ENG_AUTHORITY_DIR:'docs/rules'}));
   settings.env.ENG_AUTHORITY_DIR='docs/rules';
   write(r,'.claude/settings.json',JSON.stringify(settings));
   no(bash('rm docs/rules/a.md'),'a kept folder');

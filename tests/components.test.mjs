@@ -1604,7 +1604,7 @@ test('the older-install cases name the missing history in a shallow clone',t=>{
   assert.match(read(kit,'tests/README.md'),/git fetch --unshallow/);
 });
 const guardFile='.claude/hooks/guard-bash.mjs', driftFile='scripts/eng/drift-check.mjs', orchestrator='.claude/skills/orchestrator/SKILL.md';
-const codexMarkers=[guardFile+' export const strictGit',driftFile+' codex-integrity'];
+const codexMarkers=[guardFile+' export const strictGit',guardFile+' export const ownFiles',driftFile+' codex-integrity'];
 // What the setup AI does with --show: here the project has no edits of its own to keep.
 const update=(r,...files)=>{for(const p of files)write(r,p,show(r,p));fill(r);commit(r,'update')};
 test('end to end: Codex is added after an installation from before Codex support is updated',t=>{
