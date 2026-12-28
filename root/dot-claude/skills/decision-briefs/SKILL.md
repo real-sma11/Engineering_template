@@ -59,6 +59,17 @@ Recommendation: <letter>, because <one or two plain reasons>.
 - Real options only, usually two or three. Include "do nothing / not now" when it is genuinely possible.
 - Say what you would do and why; the owner can overrule.
 - Lettered options under numbered questions let the owner answer "1a; 2b; 3 yes".
+- **A question about how a new screen looks or flows is shown, not described.** Make one self-contained page per option,
+  with real words and made-up data, that reads well at a phone and a desktop width.
+- **A question about how something behaves** (who may do what, what happens next, what can be undone) can be a page the
+  owner clicks through: a button for each action, the current state in plain words, and two or three guided cases, one
+  of them awkward.
+- Keep such pages with the plan's records (`docs/gate-reports/plan-NNN/`), or in the scratch directory until the plan
+  has a number and a worktree; the ruling names the file. No client or personal names in them: they are committed, and
+  some repositories are public. They picture the choice and are never reused as product code.
+- **The answer is in someone else's head** (a client, an expert): write a one-page questionnaire the owner can forward.
+  Why it matters and how long it takes, the most important questions first, one idea per question, room to answer, and
+  "I don't know" allowed. The replies are information; the owner still makes the ruling.
 
 For one weighty escalation (an authority conflict, a security trade-off), use the longer form: summary, why the
 work exists, options, what the authority documents say (quoted), what the code does, recommendation.
