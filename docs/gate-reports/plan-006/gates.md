@@ -69,6 +69,7 @@ An agent that wrote none of the change checked `443c1a4` in its own clone. FAIL 
 | 52375611262 | `443c1a4` | All four jobs passed |
 | 52389171437 | `6ce70e2` | FAILED: `windows`, one case (see above), and so `CI gate`. `quick` and `linux` passed |
 | 52394188583 | `e3c62d4`, **the final code** | All four jobs passed |
+| 52396987988 | `0c8999c`, records only | The run of "ready for review". Cancelled by the run of the push seconds before it (both are in one concurrency group), then started again: all four jobs passed. GitHub still refused the merge, because the draft run 52396988147 had left a red `CI gate` on the same commit |
 
 The automatic runs of a draft pull request are red by design.
 
@@ -136,4 +137,5 @@ Rulings of the orchestrator after stage 1, and one addition. The plan's text was
 
 - **A break that no case notices** (finding 9, V3): 18 behaviours were right and untested. Proposal: the builder makes one break per rule of the design before the hand-over, not only the plan's list.
 - **A test written on Linux that fails only on Windows** (V1): the last batch of cases was not run with Windows' line endings before the push. Proposal: run a changed test file once with `GIT_CONFIG_SYSTEM` naming a file that sets `core.autocrlf=true`; it shows the failure in seconds.
+- **Push and "ready" within seconds** (a delay of about 40 minutes): the draft run of the push cancels the ready run and leaves a red `CI gate` on the commit. Rule until something better exists: push, wait until the push's own run has ended, then mark the pull request ready.
 - **A guide that names a folder the reader does not have** (F1 of the fix-check, V1): both times the setup folder. Proposal: the acceptance of a guide task is a walk by someone who has only the guide.
