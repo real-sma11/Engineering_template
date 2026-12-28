@@ -106,8 +106,9 @@ runner before raising a budget, and raising a budget is a recorded decision, not
 
 Every defect found — in your area or not — is written into a plan file the same day: an existing plan that owns
 the area, a defects plan, or a new numbered plan (`PROPOSED`). Include the reproduction, the evidence and the
-user-visible effect. A defect mentioned only in the conversation is lost when the session ends. Defects that need a
-product decision also go to the owner as a decision brief.
+user-visible effect. A sub-agent reports the defect; the orchestrator has it written down. A defect mentioned only
+in the conversation is lost when the session ends. Defects that need a product decision also go to the owner as a
+decision brief.
 
 ## 6a. Before a defect counts as fixed
 

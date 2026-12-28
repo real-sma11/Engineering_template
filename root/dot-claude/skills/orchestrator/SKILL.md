@@ -91,8 +91,9 @@ agent's.
    A Deviations entry never replaces that ruling.
 
 New work discovered mid-build is not silently added: if it is needed to meet an existing task's acceptance, or is the
-same mistake as a defect fixed here, do it in the same plan and list it under "Deviations" in the gate record; if it is
-a new feature or a new decision, it goes to the owner as a decision brief.
+same mistake as a defect fixed here and lies within this plan's files and risk class, do it in the same plan and list it
+under "Deviations" in the gate record. Other copies and other defects go into a plan file (`debugging-playbook` §6). A
+new feature, a new decision or anything in `change-control` §4 goes to the owner as a decision brief.
 
 ## 5. Close-out and merge (in this order)
 

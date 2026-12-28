@@ -69,7 +69,7 @@ Also ruled on 2026-12-28: "leave slices out"; `release-check` is not wanted whil
 
 ### How to read the text
 
-"Addition" and "idea" numbers are those of the two review documents the owner has. Every insertion point occurs exactly once at `857ee4b`, whose files equal `5e61180`. Quoted anchors leave out backticks. W50 to W61 were added after the design review and W62 after the pre-merge check.
+"Addition" and "idea" numbers are those of the two review documents the owner has. Every insertion point occurs exactly once at `857ee4b`, whose files equal `5e61180`. Quoted anchors leave out backticks. W50 to W61 were added after the design review and W62 and W63 after the pre-merge check.
 
 ### 4.1 The rules file: two rules that load in every session
 
@@ -136,8 +136,9 @@ Replaces the text starting `New work discovered mid-build is not silently added:
 
 ~~~~markdown
 New work discovered mid-build is not silently added: if it is needed to meet an existing task's acceptance, or is the
-same mistake as a defect fixed here, do it in the same plan and list it under "Deviations" in the gate record; if it is
-a new feature or a new decision, it goes to the owner as a decision brief.
+same mistake as a defect fixed here and lies within this plan's files and risk class, do it in the same plan and list it
+under "Deviations" in the gate record. Other copies and other defects go into a plan file (`debugging-playbook` §6). A
+new feature, a new decision or anything in `change-control` §4 goes to the owner as a decision brief.
 ~~~~
 
 **W62** · addition 2 · `root/CLAUDE.template.md`
@@ -324,6 +325,16 @@ Insert after the text ending `product decision also go to the owner as a decisio
 - **The gap that let it through is closed.** Name the test, gate or review that should have caught it. Fix it inside
   your write set, or report it.
 - **It came back?** Then the earlier cause was wrong. Start again at §1a; do not patch on top.
+~~~~
+
+**W63** · addition 6 · `root/dot-claude/skills/debugging-playbook/SKILL.md`
+
+Replaces the text starting `user-visible effect. A defect mentioned only in the conversation is lo` and ending `product decision also go to the owner as a decision brief.`:
+
+~~~~markdown
+user-visible effect. A sub-agent reports the defect; the orchestrator has it written down. A defect mentioned only
+in the conversation is lost when the session ends. Defects that need a product decision also go to the owner as a
+decision brief.
 ~~~~
 
 **W20** · addition 6 · `root/dot-claude/agents/fixer.md`
@@ -942,9 +953,9 @@ The tasks are sequential. No `[P]`: WRD-002 to WRD-009 regenerate the same recor
 
 - [x] **WRD-001** — Write the trial: `docs/gate-reports/plan-005/trial.md` with five situations and their pass rules (§7), committed before the first run. Run each once with today's wording. *Acceptance:* five results, each graded by an agent that did not write the wording, with the deciding lines of output or diff quoted. ✅ Done - five results on `857ee4b`: four pass, one has a clause that cannot be told
 - [x] **WRD-002** — Add `docs/gate-reports/plan-005/check-text.mjs`, which reads the blocks of §4 from this plan and looks for each in its file, and for text it should have replaced. Then apply W1 and W2 to `root/CLAUDE.template.md`. *Acceptance:* before the text is applied, `check-text.mjs W1 W2` exits 1 and names both; after, the record check passes. ✅ Done - red with both ids named, then record check passed; 1 installed file changed
-- [x] **WRD-003** — Apply §4.2 to `CLAUDE.template.md`, `build-stage`, `orchestrator`, `design-review`, `pre-merge-verifier`, `verifier_brief.md` and `review_findings.md`. *Acceptance:* record check for W3 to W12, W50, W51 and W62; the attack list has 19 rows. ✅ Done - record check passed; 6 installed files changed; attack list has 19 rows
+- [x] **WRD-003** — Apply §4.2 to `CLAUDE.template.md`, `build-stage`, `orchestrator`, `design-review`, `pre-merge-verifier`, `verifier_brief.md` and `review_findings.md`. *Acceptance:* record check for W3 to W12, W50, W51 and W62; the attack list has 19 rows. ✅ Done - record check passed; 6 installed files changed; attack list has 19 rows. After the pre-merge check: 13 blocks, 7 files
 - [x] **WRD-004** — Apply §4.3 to `validation-and-qa`. *Acceptance:* record check for W13 to W17. ✅ Done - record check passed; 1 installed file changed
-- [x] **WRD-005** — Apply §4.4 to `debugging-playbook`, `fixer.md`, `mechanic.md` and the skills README. *Acceptance:* record check for W18 to W22; `grep -c "^## 3. Flakes" root/dot-claude/skills/debugging-playbook/SKILL.md` prints 1. ✅ Done - record check passed; 4 installed files changed; flakes heading once
+- [x] **WRD-005** — Apply §4.4 to `debugging-playbook`, `fixer.md`, `mechanic.md` and the skills README. *Acceptance:* record check for W18 to W22 and W63; `grep -c "^## 3. Flakes" root/dot-claude/skills/debugging-playbook/SKILL.md` prints 1. ✅ Done - record check passed; 4 installed files changed; flakes heading once
 - [x] **WRD-006** — Apply §4.5 to `plan-authoring` and `decision-briefs`. *Acceptance:* record check for W23 to W26; `grep -c "The first task of a behaviour change writes the tests" root/dot-claude/skills/plan-authoring/SKILL.md` prints 1. ✅ Done - record check passed; 2 installed files changed; the first-task rule stands
 - [x] **WRD-007** — Apply §4.6 to `milestone-gate` and `gate_report.md`. *Acceptance:* record check for W27 to W29. ✅ Done - record check passed; 2 installed files changed
 - [x] **WRD-008** — Add the `feature` skill with W41 to W43 and W61. First change the six recorded numbers in `tests/components.test.mjs` and `tests/context.test.mjs`, and show the four cases that hold them red. Then add the skill, regenerate the record and write the goldens again. Correct what `tests/README.md` and the header of `create-goldens.mjs` say about where the goldens come from: written at `51f1b22`, written again in this plan for one added skill. Fix the generator's note, which cuts the first letter of the first changed path. *Acceptance:* record check for W41 to W43, W61 and the new file; `git diff -U0 tests/goldens` shows only lines that hold `.claude/skills/feature/SKILL.md` or a file count, in four files; the four cases are green; with an unstaged edit to a tracked file under `root/`, every path in `uncommittedInstallChanges` starts with `root/` or is `install.mjs`; `grep -ci "plan 005" tests/README.md tests/goldens/create-goldens.mjs` prints at least 1 for each; the case "a role nobody has leaves no dead reference" passes. ✅ Done - four cases red, then green; 85 installed files; four goldens changed as listed

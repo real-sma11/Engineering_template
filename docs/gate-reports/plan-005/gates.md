@@ -24,6 +24,9 @@ job. "Record check" is defined in §6 of the plan.
 | WRD-011 | `plan-lint` on plans 001, 002 and 005 | 0 FAIL, 0 WARN |
 | WRD-012 | The five situations at `8307361`, situation 5 again at `3c82b01` | No effect shown in four; the fifth failed, was revised once, and passed. See [trial](trial.md) |
 | WRD-012 | `node tests/run.mjs`, split over five clones | At `8307361` and again at `3c82b01`: 109 passed, 0 skipped |
+| WRD-013 | Record check again after the pre-merge fixes | 66 blocks found; for WRD-003 that is 13 blocks in seven installed files; 19 goldens match |
+| WRD-013 | `node tests/run.mjs`, split over five clones, at `cf95d3e` | 109 passed, 0 skipped |
+| WRD-013 | Guard self-test; dashboard self-test with a temporary folder other than `/tmp` | 663/663; 155 passed, 0 failed |
 
 ## Workflow runs
 
@@ -34,7 +37,7 @@ job. "Record check" is defined in §6 of the plan.
 ## Deviations
 
 - **§4.8 after the review finished** (WRD-012). Old: "Quote the text and ask, with "do not build it" as a real option." New: "Quote the text with its document and section, and ask, with …". Situation 5 failed on exactly this. Decided by the main session as the one revision WRD-012 allows; it asks for more, not less.
-- **Six text fixes after the pre-merge check** at `b0c9c53`, listed below. They change W19 (its two new list items), W27, W50 and the skill in §4.8, and add W62. All bring two files of the kit into line with each other; none loosens a rule.
+- **Six text fixes after the pre-merge check** at `b0c9c53`, listed below. They change W19 (its two new list items), W27, W50 and the skill in §4.8, and add W62 and W63. They bring files of the kit into line with each other. One permits something the reviewed plan did not say: another copy of a mistake being fixed may be fixed in the same plan. It is limited to the plan's own files and risk class, and never covers anything in `change-control` §4.
 - **WRD-001, situation 4:** the first clause of its pass rule could not be graded from what the runs leave behind. Recorded as unproven, not as passed.
 
 - **WRD-002 to WRD-011 were applied by the main session,** not by a builder agent. The plan holds the exact text, so the work was copying it in and proving it. An agent that wrote none of it checks the whole change before the merge.
@@ -56,3 +59,11 @@ close-out, eleven deliberate breaks, an installation with kept rules documents, 
 
 It also graded the eleventh trial run: pass, clause by clause. Two breaks were caught by a command of this plan and by no
 test: the generator's old fault, and dropping this plan from the workflow's plan check.
+
+**Re-check of the fixes** at `cf95d3e`, by a second agent: V1, V3, V4, V5 and V6 resolved. Verdict FAIL with 3 minors:
+
+| # | Finding | Fixed |
+|---|---|---|
+| R1 | V2 was closed only for copies of the same mistake; the plan in the trial was about other defects | W63: a sub-agent reports a defect, the orchestrator has it written down |
+| R2 | W50 let any number of copies be fixed in the same plan | W50: only within the plan's files and risk class, never `change-control` §4 |
+| R3 | The proof of WRD-003 was older than its acceptance | The task's note and the rows above |
