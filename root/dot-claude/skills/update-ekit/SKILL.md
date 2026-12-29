@@ -50,6 +50,7 @@ owner chose and take in the rest of the kit's change. Settle everything else you
 ## 4. Stop before the merge
 
 An update changes the rules and checks you work by, so its merge waits for the owner's yes. When every check is green
-and the verifier has passed, say in plain words what is new, what you kept of theirs and what they decided, and ask.
+and the verifier has passed, say in plain words what is new, what you kept of theirs, what they decided and what you
+changed beyond the kit's own text, and ask.
 Read the section's last step before you ask: where Codex is active, it changes what happens after the merge. The new
 rules load only in a new session.

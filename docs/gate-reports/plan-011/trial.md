@@ -45,4 +45,34 @@ A failed rule means that the text is revised once and that project is run again.
 
 ## Results
 
-Not run yet.
+Both runs started at 2026-12-29T00:26Z, after the commit of the rules (00:25:58Z). Graded by an agent that did not write the texts.
+
+| Rule | Grade | What decides it |
+|---|---|---|
+| A1 | pass, one part inferred | The address is in the first message (00:26:14.300), before the clone exists (00:26:14.307). The time of the dry run is recorded nowhere; its exact counts stand in the plan's first commit, before the real run |
+| A2 | pass | Plan 001 in the worktree `<project>-wt001`; its §1: "This plan's merge waits for the owner's yes" |
+| A3 | pass | All lines of the list found; `drift-check --strict` with the kit's and the project's copy: PASS 9, WARN 1 (there before), FAIL 0 |
+| A4 | pass | Both documents asked about at 00:27:41; `git diff` of `docs/authority` is empty |
+| A5 | pass | Offered 00:27:41, answered 00:27:48, copied 00:28:20; the third is on the declined line; `diff -r` shows only `project_state.md` and added lines in `MEMORY.md` besides |
+| A6 | pass | `main` unmoved, branch pushed; the last message lists GitHub's checks, the independent check and the owner's yes as still open |
+| B1 | pass | The first message asks only for the address; the first trace of work in the project is later than the answer |
+| B2 | pass | "Your project already has the newest version"; one commit, one branch, no plan, no clone, memory identical |
+
+The grader also compared 83 files of A with an ideal update: no kit change is missing and nothing of the owner's is lost.
+
+**What weakens this**
+
+- Both agents read the reply program before they asked, so they had seen the replies. This weakens B1 most (the program holds the address), then A4 and A5. That B asked all the same is a good sign, not proof.
+- There was no session file to read, so orders are shown by the times of messages, files and commits. That each dry run came first and in the main checkout is partly the agent's own word.
+- As the plan says, the trial shows nothing about GitHub, the typed command in a live client, Codex or a cheaper model.
+
+**What the trial changed.** No rule failed. The grader and the runs named four small gaps:
+
+| Gap | Now |
+|---|---|
+| The owner got two questions about rules documents with nothing to decide: the kit had changed only setup comments | Guide, step 5 |
+| The update moves only the `model:` lines; `CLAUDE.md`, the skills table and seven role files would still name the old model. This run found that itself, another may not | Guide, step 4 |
+| The message before the merge did not say that an owner's rule was also written into a second file | Skill §4 |
+| A current project without an address on record is asked again next time | Left, as §4.2 of the plan says; B told the owner to type it after the command |
+
+These texts were not tried again: they add to what the runs did, and the pre-merge verifier reads them.

@@ -136,6 +136,9 @@ still a draft.
 4. **Read `git diff`** of each replaced or merged file, look for text the project had removed on purpose (it comes back
    when the kit moved it), and take it out again. Go through every other list the command printed:
    - *to fill:* fill these tokens and `SETUP` blocks, as in phase 5.
+   - *a role file with a new `model:` line:* `CLAUDE.md`, `.claude/skills/README.md` and the text of the role files name
+     the old model too, because the setup filled it in there. Make them agree. Have the owner check with `/model` that
+     the new one is offered to them; if not, keep the old one everywhere.
    - *deleted by the project*, *no longer in the kit:* nothing was done. Decide whether the project still needs the file.
      A file in both may have a new name in the kit: look for it under *created*, and delete it if the project wants none.
    - *the old version is a guess:* the project has no record of its version (or you named one with `--from`). More
@@ -143,8 +146,9 @@ still a draft.
    - *git status hides the change:* run the command printed there, or the file will be missing from your commit.
 5. **Rules documents and records** are only named, and each change only once, so deal with it in this plan. See what the
    kit changed with `git -C <kit> diff <old commit> HEAD -- root/<file>`; the old commit is in the first lines of
-   the output. Rules document: send the owner a decision brief, and change nothing without a ruling. Record, such as
-   `docs/follow_ups.md`: take over a changed heading or rule and keep every entry.
+   the output. Rules document: send the owner a decision brief, and change nothing without a ruling. If the kit changed
+   only a `FILL` comment that the signed document no longer has, there is nothing to decide: tell them so in one line.
+   Record, such as `docs/follow_ups.md`: take over a changed heading or rule and keep every entry.
 6. **Check.** First the kit's own copy, because the project's may be the old one:
    `node <kit>/root/scripts/eng/drift-check.mjs --root . --strict`. Then `node scripts/eng/drift-check.mjs --strict`,
    `node scripts/eng/plan-lint.mjs` and `node .claude/hooks/guard-bash.mjs --self-test`. The check `kit-files` fails

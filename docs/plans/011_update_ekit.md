@@ -100,7 +100,8 @@ owner chose and take in the rest of the kit's change. Settle everything else you
 ## 4. Stop before the merge
 
 An update changes the rules and checks you work by, so its merge waits for the owner's yes. When every check is green
-and the verifier has passed, say in plain words what is new, what you kept of theirs and what they decided, and ask.
+and the verifier has passed, say in plain words what is new, what you kept of theirs, what they decided and what you
+changed beyond the kit's own text, and ask.
 Read the section's last step before you ask: where Codex is active, it changes what happens after the merge. The new
 rules load only in a new session.
 ````
@@ -132,6 +133,21 @@ still a draft.
    plan and do only steps 8 and 9. Otherwise read the list, make the plan and, in its worktree, run
    `node <kit>/install.mjs --update`. If the run is stopped, or says "the update stopped at" a file, put right what it
    names and run the same command again. If it refuses, nothing was written; the message says what to do.
+````
+
+Added after the trial (`trial.md`, "What the trial changed"). In step 4, after *to fill:*
+
+````
+   - *a role file with a new `model:` line:* `CLAUDE.md`, `.claude/skills/README.md` and the text of the role files name
+     the old model too, because the setup filled it in there. Make them agree. Have the owner check with `/model` that
+     the new one is offered to them; if not, keep the old one everywhere.
+````
+
+In step 5, after "change nothing without a ruling.":
+
+````
+If the kit changed only a `FILL` comment that the signed document no longer has, there is nothing to decide: tell them so
+in one line.
 ````
 
 Step 8 becomes steps 8 and 9:
@@ -308,7 +324,7 @@ A failed rule means that the text is revised once and that project is run again.
 - [x] **UEK-001** — Tests first: the numbers of §4.5 in the three test files, the new case and its name in `tests/cases.json`. *Acceptance:* `node --test tests/components.test.mjs tests/context.test.mjs tests/update.test.mjs` fails on exactly six cases: "every file of the kit belongs to exactly one part …", "the record line names the parts …", "two names that lead to one place …", "what an installed update skill looks for is in this kit", "default kit versus opt-in capability contract", "record: an installation writes the commit …".
 - [x] **UEK-002** — The skill (§4.1), the guide (§4.2) and the tables (§4.3); commit; then `node tests/fixtures/create-manifest.mjs`, `node tests/goldens/create-goldens.mjs` and the sentence in `tests/README.md`. *depends: UEK-001.* *Acceptance:* the six cases pass; the skill and the guide's changed text equal the blocks of §4.1 and §4.2; `git diff --stat ff458f2 -- tests/goldens` names four files, and the only changed lines are the skill's and counts; `paths.json` differs as §4.5 says; `generated-from.json` holds `"uncommittedInstallChanges": []`.
 - [x] **UEK-003** — The texts of §4.4. *depends: UEK-002.* *Acceptance:* `git grep -l 'update-ekit' -- . ':!docs/plans' ':!docs/gate-reports' ':!tests'` prints exactly `AI_SETUP_GUIDE.md`, `HUMAN_GUIDE.html`, `HUMAN_GUIDE.md`, `MANIFEST.md`, `README.md`, `docs/manual_smoke_check.md`, `docs/plan_sequence.md`, `root/CLAUDE.template.md`, `root/dot-claude/skills/README.md` and the skill; `git grep -c 011_update_ekit -- .github/workflows/ci.yml` prints 1; `git grep -nE 'Seventeen step|17 project skills' -- README.md infographic.html docs/manual_smoke_check.md` prints nothing; `git grep -c 'only after your yes' -- HUMAN_GUIDE.md HUMAN_GUIDE.html README.md` prints 1 or more for each; `node tests/run.mjs` passes every case, none skipped.
-- [ ] **UEK-004** — Write `docs/gate-reports/plan-011/trial.md`: set-up, prompt, the owner's replies and the pass rules of §4.6. *depends: UEK-003.* *Acceptance:* `git log --format=%cI -1 -- docs/gate-reports/plan-011/trial.md` is earlier than the first run's start time noted in the results.
+- [x] **UEK-004** — Write `docs/gate-reports/plan-011/trial.md`: set-up, prompt, the owner's replies and the pass rules of §4.6. *depends: UEK-003.* *Acceptance:* `git log --format=%cI -1 -- docs/gate-reports/plan-011/trial.md` is earlier than the first run's start time noted in the results.
 - [ ] **UEK-005** — Run and grade A and B; revise once where a rule fails; write the results. *depends: UEK-004.* *Acceptance:* `trial.md` gives each rule of A and B a pass or fail with the line or command that decides it, and every rule passes in the last run or carries the owner's ruling; after a revision the gates of UEK-002 and UEK-003 pass again and §4 holds the final text; `trial.md` holds no e-mail address, session name or path outside the repository (`<project>`, `<kit>` and `<memory>` stand for them); the throwaway projects and their memory folders are gone.
 - [ ] **UEK-006** — Close-out: every §7 gate green at the final commit, records written, the branch pushed and a draft pull request opened. *depends: UEK-005.* *Acceptance:* `docs/gate-reports/plan-011/gates.md` names the final code commit and its four-job run, all passed.
 
