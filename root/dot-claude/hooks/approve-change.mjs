@@ -85,13 +85,13 @@ const difference = (file, next) => {
 };
 
 // One prepared file: { rel, from, to, now, next, group, lines }, or { rel, why } when it is unfit.
-const examine = (root, top, name, guard) => {
+const examine = (root, top, name, groupOf) => {
   let rel = name.replace(/^dot-(claude|codex)(?=\/)/, '.$1');
   const from = path.join(top, name);
   if (throughLink(top, name) || throughLink(root, rel)) return { rel, why: 'it goes through a link' };
   const to = onDisk(path.join(root, rel));
   rel = slashed(path.relative(root, to));
-  const group = guard.ownFiles('Edit', { file_path: to }, guard.realCtx(root, root))[0]?.group;
+  const group = groupOf(to);
   if (!group) return { rel, why: 'it is not a protected file' };
   if (exists(to) && !fs.statSync(to).isFile()) return { rel, why: 'a folder has this name' };
   const now = exists(to) ? fs.readFileSync(to) : null;
@@ -204,7 +204,9 @@ const main = async () => {
   const guard = await loadGuard(root);
   const top = path.join(root, '.proposed');
   if (isLink(top)) refuse('.proposed is a link.');
-  const all = (exists(top) ? filesIn(top) : []).map((name) => examine(root, top, name, guard));
+  const ctx = guard.realCtx(root, root);
+  const groupOf = (file) => guard.ownFiles('Edit', { file_path: file }, ctx)[0]?.group;
+  const all = (exists(top) ? filesIn(top) : []).map((name) => examine(root, top, name, groupOf));
   for (const [i, f] of all.entries()) if (!f.why && all.findIndex((x) => x.rel === f.rel) < i) f.why = 'it is prepared twice';
   const unfit = all.filter((f) => f.why);
   if (unfit.length) refuse(`This set is not ready:\n${unfit.map((f) => `- ${visible(f.rel)}: ${f.why}`).join('\n')}`);

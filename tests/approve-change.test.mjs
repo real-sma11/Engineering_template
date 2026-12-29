@@ -127,7 +127,7 @@ test('look: a file that is not protected, is a link, is no text, does not parse 
   // neither hides a change nor turns it into "binary"
   fs.writeFileSync(path.join(g.home,'attributes'),'* -diff\n* text\n');
   fs.writeFileSync(path.join(g.home,'.gitconfig'),'[core]\n\tattributesFile = '+slash(path.join(g.home,'attributes'))+'\n');
-  write(g.r,'docs/authority/b.md','b\r\nc\n');
+  write(g.r,'docs/authority/b.md','b\r\nc\n');write(g.r,'.claude/settings.json','{}\n');
   g.prepare('docs/authority/b.md','b\nC\n');
   g.prepare('dot-claude/settings.json','{"env":{"A":"1"}}\n');
   g.prepare('dot-claude/hooks/x.mjs','import fs from "node:fs";\nawait 1;\nexport default fs;\n');
@@ -295,9 +295,9 @@ test('apply: a worktree, a kept folder, broken settings, a path with a space and
   // the main copy under this name has a space and é; its line works in both shells
   for(const shell of shells){
     g.clear();write(g.r,'docs/authority/a.md','today\n');g.prepare('docs/authority/a.md',shell[0]+'\n');
-    const first=typed(shell,g.line);
-    assert.equal(first.status,0,say(first));
-    ok(typed(shell,first.stdout.trimEnd().split('\n').at(-1)));
+    // PowerShell may write the é of its output in another code page, so the second line is taken from the script itself
+    assert.match(ok(typed(shell,g.line)),/nothing is changed yet/);
+    ok(typed(shell,g.line+' '+look(g).code));
     assert.equal(read(g.r,'docs/authority/a.md'),shell[0]+'\n');
   }
   const odd=path.join(dir,"it's $5");
