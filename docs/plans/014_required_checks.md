@@ -87,6 +87,7 @@ In "what an installed update skill looks for is in this kit" (`tests/components.
   // of the workflow a project gets, and their click path is in the owner's guide.
   assert.ok(section.slice(section.search(/\n\d+\. (?![\s\S]*\n\d+\. )/)).includes('Where Codex is active'));
   for(const seen of ['`gh api repos/<owner>/<repo>/branches/<branch> --jq','`gh api repos/<owner>/<repo>/rules/branches/<branch> --jq','select(.type=="required_status_checks")',
+    '.protection.required_status_checks.contexts','.parameters.required_status_checks[].context','*Only where* a workflow','When they say it is done, look again','an error is not an empty list',
     'take nothing out','The clicks are theirs','do only steps 8 to 10','Do it before you ask about the merge'])assert.ok(flat(section).includes(seen),seen);
   for(const job of ['CI gate','Drift Check'])assert.ok(section.includes('`'+job+'`')&&page('root/dot-github/workflows/ci.yml').includes('\n    name: '+job+'\n'),job);
   assert.ok(flat(section).includes('"Branch protection (setup step 8)"')&&page('HUMAN_GUIDE.md').includes('\n### Branch protection (setup step 8)\n'));
