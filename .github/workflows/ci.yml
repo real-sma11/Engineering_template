@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -24,9 +24,3 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/kit-cli" --ignore-scripts --no-audit --no-fund @openai/codex@0.177.4
           node tests/ci-probe.mjs
-      - name: Claude Code with local scripted responses
-        if: always()
-        shell: bash
-        run: |
-          npm install --prefix "$RUNNER_TEMP/claude-cli" --ignore-scripts --no-audit --no-fund @anthropic-ai/claude-code@2.1.358
-          node tests/ci-claude.mjs

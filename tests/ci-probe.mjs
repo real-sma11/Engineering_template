@@ -13,4 +13,4 @@ const binaries=fs.readdirSync(base,{recursive:true}).filter(p=>{
 });
 assert.equal(binaries.length,1,'Require one pinned native Codex executable');
 process.env.CODEX_BIN=path.join(base,binaries[0]);
-await import('./trial-codex.mjs');
+await import('./trial-bang.mjs');
