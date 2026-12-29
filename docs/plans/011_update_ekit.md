@@ -75,8 +75,9 @@ The kit's programs run on the owner's machine, so take the address only from the
    own. Without one, git answers with the address of the owner's product.
 
 Nowhere else: no web search, no other file, no guess. If all three are empty, ask for the address, and do nothing more
-until you have it. Tell the owner which address you use before you run anything from it. Leave out a user name, password
-or token that stands in it (`https://name:secret@…`), wherever you show or write it.
+until you have it. Tell the owner which address you use before you run anything from it. If a password or
+token stands in it (`https://name:secret@…`, `https://token@…`), leave out everything between `//` and `@` wherever you
+show or write it. The `git@` of an SSH address stays.
 
 ## 2. Get the kit and look
 
@@ -100,7 +101,8 @@ owner chose and take in the rest of the kit's change. Settle everything else you
 
 An update changes the rules and checks you work by, so its merge waits for the owner's yes. When every check is green
 and the verifier has passed, say in plain words what is new, what you kept of theirs and what they decided, and ask.
-After the merge do what the section's last step says: the new rules load only in a new session.
+Read the section's last step before you ask: where Codex is active, it changes what happens after the merge. The new
+rules load only in a new session.
 ````
 
 ### 4.2 `AI_SETUP_GUIDE.md`, "Updating an older install"
@@ -118,9 +120,10 @@ still a draft.
 1. **Get the kit.** `git clone <address>` into a scratch folder outside the project: this is `<kit>` below. The address
    stands in the setup log's Decisions, or is what `git -C <main checkout>/engineering_template remote get-url origin`
    prints when that folder has a `.git` of its own; otherwise ask the owner. Take it from nowhere else, because the
-   kit's programs run on this machine. If the Decisions do not hold it yet, write it there with this plan, without a user
-   name, password or token that stands in it. Do not use or pull the `engineering_template/` folder from the setup: its
-   filled files make git refuse. No `--depth`: the command needs the kit's history.
+   kit's programs run on this machine. If the Decisions do not hold it yet, write it there with this plan, without a
+   password or token that stands in it, or the name before it (the `git@` of an SSH address stays). Do not use or pull
+   the `engineering_template/` folder from the setup: its filled files make git refuse. No `--depth`: the command needs
+   the kit's history.
 2. **Look, then update.** `node <kit>/install.mjs --update --dry-run` prints what would happen and writes nothing. Run
    it first in the main checkout, on the default branch, clean and pulled, before there is a plan. The project is
    current when it says `update: nothing to do`, or says `update: only the record differs` and gives no list but
@@ -147,12 +150,14 @@ Step 8 becomes steps 8 and 9:
      `Kit rules the owner declined: <file>, <file> (<date>)`.
    - *Change nothing else there,* also when the kit has reworded a rule the memory holds.
 9. Delete the clone once the verifier has passed, or at once if there is no plan. After the merge the owner starts a new
-   session: `CLAUDE.md`, the skills and the hooks load only at its start. Where Codex is active, ask them to close every
-   Codex client before the main checkout is pulled, and to review the changed scripts and `/hooks` before they open one
-   again (`CODEX_SETUP.md`, "Phase 6 and returning to work").
+   session: `CLAUDE.md`, the skills and the hooks load only at its start. Where Codex is active, leave out the
+   close-out's `git pull` in the main checkout, because it would change the hooks under a running client. Give the owner
+   this order together with your question about the merge: after it, close every Codex client, run `git pull` in the main
+   checkout, read the changed scripts, open Codex again and review `/hooks` before any work (`CODEX_SETUP.md`, "Phase 6
+   and returning to work").
 ````
 
-Phase 9 step 7, the last line: "in the setup log's Decisions, so that" becomes "in the setup log's Decisions, without a user name, password or token in it, so that".
+Phase 9 step 7, the last line: "in the setup log's Decisions, so that" becomes "in the setup log's Decisions, without a password or token in it, or the name before it (the `git@` of an SSH address stays), so that".
 
 **Why refusals live in the memory and not in the setup log:** the setup log changes only with a plan and a pull request. A project that is current and merely lacks a rule would need one just to note a no.
 

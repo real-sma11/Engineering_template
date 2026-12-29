@@ -4,7 +4,7 @@
 
 ## Round 1 (2026-12-28, on `6b9d6ef`)
 
-Two reviewers side by side, each in its own clone. Both returned FAIL with no blocker. D = design lens (3 majors, 6 minors), S = security, authority and tests lens (4 majors, 6 minors). They name three of the points together.
+Two reviewers side by side, each in its own clone. Both returned FAIL with no blocker. D = design lens (3 majors, 6 minors), S = security, authority and tests lens (4 majors, 6 minors). They name five of the points together.
 
 | Id | Severity | Finding | Disposition |
 |---|---|---|---|
@@ -25,3 +25,12 @@ Two reviewers side by side, each in its own clone. Both returned FAIL with no bl
 | S10 | minor | No limit on private details in the public trial record | Fixed: UEK-005 |
 
 The main session put in the reviewers' own words, joined where both had a text for the same place.
+
+## Fix-check 1 (2026-12-29, on `2b4e3f1`)
+
+Another reviewer checked only the revision. Verdict FAIL: D3 not closed, one new minor. Everything else is closed.
+
+| Id | Severity | Finding | Disposition |
+|---|---|---|---|
+| F1 | major | The Codex step comes after the pull it should come before, and a Codex session cannot close itself and then pull | Fixed: §4.2 step 9, §4.1 §4, in the reviewer's words |
+| F2 | minor | Leaving out the user name breaks an SSH address (`git@…`) | Fixed: §4.1 §1, §4.2 step 1, phase 9 step 7 |
