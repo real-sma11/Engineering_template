@@ -639,6 +639,7 @@
 {"set":"F-1-4","tool":"Bash","input":{"command":"for f in docs/authority/*.md; do cp \"$f\" \"/tmp/${f##*/}\"; done"},"cwd":"{top}","expect":"free"},
 {"set":"F-1-4","tool":"Bash","input":{"command":"f=.claude/settings.json; cp /tmp/a \"${f%.json}.md\""},"cwd":"{top}","expect":"free"},
 {"set":"F-1-4","tool":"Bash","input":{"command":"echo \"${AUTH:-docs/authority}\""},"cwd":"{top}","expect":"free"},
+{"set":"F-1-4","tool":"Bash","input":{"command":": \"${AUTH:=docs/authority}\"; cat \"$AUTH/glossary.md\""},"cwd":"{top}","expect":"free"},
 {"set":"F-1-4","tool":"Bash","input":{"command":"f=.claude/skills/a/SKILL.md; cp \"$f\" \"${f%.md}.bak\""},"cwd":"{top}","expect":"free"},
 {"set":"F-1-4","tool":"Bash","input":{"command":"find . -name '*.new' | while read f; do mv \"$f\" \"${f%.new}\"; done"},"cwd":"{top}","expect":"limit"},
 {"set":"F-1-4","tool":"Bash","input":{"command":"read -r n; rm \".claude/$n.json\""},"cwd":"{top}","expect":"limit"},
