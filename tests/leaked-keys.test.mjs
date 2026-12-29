@@ -62,19 +62,27 @@ test('keys: each kind is found and named without the key, whatever stands before
     // A ruled line of "-" is read as part of the key: the characters are allowed in one.
     add(kind,key,whole+'----------\n',1,kind==='private-key'?key:key+'----------');
   }
-  for(const before of ['\\n','\\r','\\t','\\0','\\x3d','\\u003D','%3D','%20','\u001b[32m','\\033[0m','\u001b[38;2;255;100;200m','TOKEN_','é','.','a'+'sk-'+'proj-'+chars(20)+' ','sk-'+'proj-'+'x'.repeat(24)+' '])add('github',github,'x'.repeat(30)+' '+before+github+'\n',1);
+  for(const before of ['\\n','\\r','\\t','\\0','\\x3d','\\u003D','%3D','%20','\u001b[32m','\\033[0m','\u001b[38;2;255;100;200;001m','TOKEN_','é','.','a'+'sk-'+'proj-'+chars(20)+' ','sk-'+'proj-'+'x'.repeat(24)+' ','a'+'sk-'+'proj-'])add('github',github,'x'.repeat(30)+' '+before+github+'\n',1);
   // In a JSON text the line breaks of a private key are escapes too.
   const escaped=(pem()+'\n'+body+'\n').replaceAll('\n','\\n');
   add('private-key',escaped,'{"a":"x\\n'+escaped+end()+'"}',1);
+  // Program text between the lines of a key belongs to it as well.
+  const joined=(pem()+'\n'+body+'\n').replaceAll('\n','\\n" +\n"');
+  add('private-key',joined,'"'+joined+end()+'"',1);
   // Without its last line the key text decides.
   add('private-key',pem()+'\n'+chars(64)+'\n'+chars(64,mixed,11),pem()+'\n'+chars(64)+'\n'+chars(64,mixed,11)+'\n\n(cut off here)\n',1);
+  // The END line of the next block is not this key's, and a key without an end near by is cut.
+  const cut=pem()+'\n'+chars(64)+'\n'+chars(64,mixed,11)+'\n', long=pem()+'\n'+chars(25000), tail=github+chars(3000);
+  add('private-key',cut,cut+'-----BEGIN '+'CERTIFICATE-----\n'+chars(64)+'\n-----END '+'CERTIFICATE-----\n',1);
+  add('private-key',long,long+'\n'+end(),1,long.slice(0,20000));
+  add('github',tail,tail,1,tail.slice(0,40+2000));
   const {r}=repo(t,files), res=check(r);
   says(res,1,'FAIL',...want);
   for(const key of [...Object.values(samples).flat()])assert.ok(!res.stdout.includes(key.slice(key.startsWith('-')?40:4,60).trim().slice(0,8)),'the output holds a part of a key');
 });
 test('keys: near misses and placeholders of each kind pass',t=>{
   const x=(n,c='x')=>c.repeat(n);
-  const texts=['a'+github,'9'+samples.openai[0],'gh'+'p_'+chars(35),'gh'+'x_'+chars(36),'gh'+'p_'+x(36),'gh'+'p_ABCDEFGHIJKLMNOPQRSTUVWXYZ'+'abcdefghijklmnopqrstuvwxyz','gh'+'p_'+small(36),'gh'+'p_'+upper(36),
+  const texts=['a'+github,'\u001b['+'1'.repeat(21)+'m'+github,'9'+samples.openai[0],'gh'+'p_'+chars(35),'gh'+'x_'+chars(36),'gh'+'p_'+x(36),'gh'+'p_ABCDEFGHIJKLMNOPQRSTUVWXYZ'+'abcdefghijklmnopqrstuvwxyz','gh'+'p_'+small(36),'gh'+'p_'+upper(36),
     'gh'+'p_'+chars(15)+'Example'+chars(14),'gh'+'p_'+chars(12)+'PLACEHOLDER'+chars(13),
     'AK'+'IAIOSFODNN7EXAMPLE','AK'+'IA'+x(16,'X'),'AK'+'IA'+upper(15),'AK'+'IA'+upper(17),'ak'+'ia'+upper(16),
     'sk'+'_test_'+chars(24),'pk'+'_live_'+chars(24),'sk'+'_live_'+x(20),'sk'+'_live_YourStripeSecretKeyHere','sk'+'_live_'+chars(15),
@@ -99,8 +107,13 @@ test('keys: UTF-16, Windows line endings and binary files are read, links are no
   try{fs.symlinkSync(path.join(path.dirname(r),'outside.txt'),path.join(r,'link.txt'),'file')}catch(e){if(e.code!=='EPERM')throw e;link=false;console.log('NOT RUN: a link to a file ('+e.code+')')}
   if(link)git(r,'add','link.txt');
   write(r,'untracked.txt',samples.npm[0]);
+  // A file over 100 MB is not read; git holds another text for it here.
+  for(const [name,size] of [['big.bin',100_000_001],['fits.bin',100_000_000]]){
+    write(r,name,github);fs.truncateSync(path.join(r,name),size);
+    git(r,'update-index','--add','--cacheinfo','100644,'+git(r,'rev-parse','HEAD:gone.txt')+','+name);
+  }
   says(check(r),1,'FAIL',hit('le.txt',2,'github',github),hit('be.txt',2,'github',github),hit('crlf.txt',3,'github',github),hit('crlf.pem',1,'private-key',rsa),
-    hit('é b.bin',1,'github',github),hit('away.txt',1,'github',github),'    WARN 1 tracked file(s) are not in the working folder (deleted, or a sparse checkout) and were not checked');
+    hit('é b.bin',1,'github',github),hit('away.txt',1,'github',github),hit('fits.bin',1,'github',github),'    WARN 1 tracked file(s) are not in the working folder (deleted, or a sparse checkout) and were not checked');
 });
 test('keys: a key in an earlier commit of the branch fails, one the default branch had does not',t=>{
   const old='gh'+'o_'+chars(36), merged='gh'+'u_'+chars(36), gone='gh'+'r_'+chars(36);
@@ -128,6 +141,8 @@ test('keys: an entry of the list allows one text in one file, and warns until th
   says(check(r),0,'WARN',warn('t/a.pem','private-key'));
   go({'t/a.pem':b+end(),'t/b.pem':a+end(),[LIST]:list(mine)},base);
   says(check(r),1,'FAIL',hit('t/a.pem',1,'private-key',b),hit('t/b.pem',1,'private-key',a),warn('t/a.pem','private-key'));
+  go({'t/a.pem':a+end(),[LIST]:list({...mine,kind:'github'})},base);
+  says(check(r),1,'FAIL',hit('t/a.pem',1,'private-key',a),warn('t/a.pem','github'));
   // On the default branch the entry is known; a changed one is new.
   git(r,'update-ref','refs/heads/trunk',c);
   go({'t/a.pem':a+end(),[LIST]:list(mine)},c);

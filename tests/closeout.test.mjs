@@ -212,6 +212,7 @@ test('plan: which plan is judged on a plan branch, on another branch, with recor
   passes(await go(proposed,proposed+'\nreworded\n'),aside('it is still PROPOSED'));
   passes(await go(building,undefined),none);
   passes(await go(null,undefined),none);
+  passes(await go(null,undefined,other,{'src/b.mjs':'new\n','docs/plans/006_notes/a.md':'a file in a folder is no plan\n'}),none);
   passes(await go(null,building,'plan/006_x',{}),'only records changed: the plan checks do not apply');
   // On a plan branch another plan is named and not judged.
   const q='docs/plans/007_y.md', {b,c}=begin(t), r2=begin(t);
@@ -401,6 +402,7 @@ test('ci: another ready pull request, a branch behind, a commit that is not here
   refused(await codex('trunk'),'the head of #7 is 1 commit(s) behind "trunk": bring the branch up to date (while it is still a draft) first');
   const wrong=await codex('main');
   assert.deepEqual([wrong.status,wrong.stdout],[2,'']);
+  assert.match(wrong.stderr,/^Engineering guard blocked the operation \(close-out check\)/);
 });
 
 test('wiring: both workflows run the plan check on every ready pull request, with values from the environment',async t=>{

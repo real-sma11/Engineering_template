@@ -1105,8 +1105,8 @@ function kitFiles(ctx) {
 const ALLOWED_KEYS = 'scripts/eng/allowed_keys.json';
 const KEY_KINDS = [
   ['github', String.raw`gh[opusr]_[A-Za-z0-9]{36}|ghs_\d+_eyJ[\w.-]{40}|github_pat_\w{50}`],
-  // A key ID has 20 characters, no more; AWS's own example ends in EXAMPLE.
-  ['aws', String.raw`A(?:K|S)IA(?![A-Z0-9]{9}EXAMPLE)[A-Z0-9]{16}(?![A-Za-z0-9])`],
+  // A key ID has 20 characters, no more. AWS's own example ends in EXAMPLE, which isPlaceholder drops.
+  ['aws', String.raw`A(?:K|S)IA[A-Z0-9]{16}(?![A-Za-z0-9])`],
   ['stripe', String.raw`(?:sk|rk|sk_org)_live_[A-Za-z0-9]{16}`],
   ['slack', String.raw`(?:xox[bpe]-|xoxe\.xox[bp]-|(?:xoxe\.)?xapp-|xwfp-)\d[\w-]{16}`],
   ['google', String.raw`AIza[\w-]{35}`],
