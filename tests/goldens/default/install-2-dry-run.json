@@ -2,7 +2,7 @@
   "exit": 0,
   "stdout": [
     "install: DRY RUN into <ROOT>",
-    "would be created: 84",
+    "would be created: 85",
     "  CLAUDE.md",
     "  docs/INDEX.md",
     "  docs/authority/README.md",
@@ -60,6 +60,7 @@
     "  .claude/skills/pr-diagram/SKILL.md",
     "  .claude/skills/pre-merge-verifier/SKILL.md",
     "  .claude/skills/spec-extraction/SKILL.md",
+    "  .claude/skills/update-ekit/SKILL.md",
     "  .claude/skills/validation-and-qa/SKILL.md",
     "  .github/pull_request_template.md",
     "  .github/workflows/ci.yml",
@@ -139,7 +140,7 @@
     "  {{TEST_CMD}}  x5 in 5 file(s)",
     "  {{TODAY}}  x4 in 4 file(s)",
     "  {{TYPECHECK_CMD}}  x4 in 4 file(s)",
-    "install: 84 created, 0 skipped-existing, 0 written-as-.new, 3 .gitignore line(s) to append (dry run: nothing was written)",
+    "install: 85 created, 0 skipped-existing, 0 written-as-.new, 3 .gitignore line(s) to append (dry run: nothing was written)",
     "install: would write the kit record docs/gate-reports/authority-setup/kit_record.json",
     ""
   ],
