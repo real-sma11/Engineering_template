@@ -357,7 +357,7 @@ usage.
   change the plan to fit the law. Either is fine; the point is that you choose.
 - **Something is wrong in production.** You deploy the previous version (the procedure is in the architecture
   document); the AI writes a plan for the fix.
-- **The command guard asks you something, or everything is blocked.** See the two parts below.
+- **The command guard asks you something, or everything is blocked.** See the three parts below.
 
 ### When the command guard asks you
 
@@ -379,13 +379,40 @@ AI to explain: nothing is lost. For the guard's own files Claude Code may show i
 - **Plan, don't ask, and permission prompts off (bypass permissions):** it refuses both.
 - **Codex:** it refuses both, because Codex cannot show the question.
 
-The AI then asks you to switch to the default mode, or to make the change yourself. A call that names both groups at once
-is refused in every mode; the AI makes two calls instead.
+The AI then gives you a line to type (next part), or asks you to switch to the default mode or to make the change
+yourself. A call that names both groups at once is refused in every mode; the AI makes two calls instead.
 
 **What the guard does not notice.** It keeps an honest AI from changing these files unseen. It is not a lock. A program
 that writes the file gets past it. So does a rename or a formatter run over the whole `docs/` folder. The AI is told to
 leave your authority docs out of those. Such a change still shows in git, and the verifier compares every change of the
 law with your ruling.
+
+### When the AI gives you a line to type
+
+Where no question can be shown, you can look at a change and approve it with two lines that you type in the chat. You
+switch no mode and open no terminal. A line that starts with `!` runs as your own command, not as the AI's.
+
+1. **Type the first line,** or copy it, with the `!`. It looks like this:
+   `! node C:/shop/.claude/hooks/approve-change.mjs`. It only shows you the change; nothing is written yet.
+2. **Read what appears.** In Codex press Ctrl+T to see all of it. A line with `-` goes away, a line with `+` is new.
+   Look at three things: is it the right project, do you expect every file in the list, and is each change the one you
+   ruled or the AI told you about? A sign such as `<U+202E>` stands for a character you would not see otherwise. If two
+   lines look the same, ask the AI what differs before you approve.
+3. **If it is what you want, type the second line.** It is the last line of what the script shows and ends with six
+   letters. The AI may write something below it. Take it only from what the script shows, never from a message of the
+   AI. It makes exactly the change you saw. If anything was changed in between, the letters no longer fit and nothing is
+   written. In Codex, write a word afterwards so that the AI goes on.
+
+**To say no, do not type the second line,** and tell the AI why. Say no when the line comes as a surprise, when you do
+not understand the change, when it is more than you ruled, when it names a file you do not expect, or when it shows a
+hidden character that nobody explained to you. If the change is too long to show, you get no second line: the AI makes it
+smaller, or you switch to the default mode.
+
+This is a backstop, not a lock. A program that writes the file itself gets past it, and the script cannot tell where the
+six letters came from.
+
+**What was tried:** on Windows, that a typed line runs in Claude Code. Codex on Windows and both programs on a Mac are not
+tried yet. If nothing appears after the first line, tell the AI and use the default mode.
 
 ### When the guard cannot run
 
@@ -407,7 +434,8 @@ Tell the AI in plain words what you want to change. It writes a brief showing th
 Your "yes" is the approval for exactly that change, nothing more. The edit goes through a plan and a pull request,
 the verifier checks the edit matches your words, and the document's change log records the date and your ruling.
 When the AI makes the edit, the command guard asks you once more on screen (section 11). Say Yes if it is the change you
-ruled. A larger change comes as one question, after the AI has shown you the difference.
+ruled. A larger change comes as one question, after the AI has shown you the difference. Where no question can be shown,
+you type two lines instead (section 11).
 
 ---
 

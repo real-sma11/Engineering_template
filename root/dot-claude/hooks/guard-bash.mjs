@@ -105,6 +105,12 @@
 //      *.orig); and a Bash variable set in the same command from $(mktemp …) and named nowhere else in it (in a command
 //      that does not name IFS) (tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT). Windows PowerShell's Get-ChildItem
 //      -Recurse and find -L walk into junctions, so they get no exception.
+//  10. approve-change.mjs, which only the owner starts with a line typed after "!": a call that runs it (node, bun, deno,
+//      tsx, also as a module loaded first or from inline code), and one that holds a line that starts it, or its name
+//      with a code (tmux send-keys '! node …/approve-change.mjs bcdfgh'). A script named by a pattern (approve*.mjs, a*), a
+//      variable or a computed path counts too, when the command holds the name. Naming it passes: cat, grep, git, node
+//      --check, node --test of its tests, a text written with cat <<'E'. A name cut into pieces, a link or copy of the
+//      file, and a loop over all of .claude/hooks/*.mjs are not seen.
 //
 // LOOKED INSIDE (the commands they run are checked by the same rules): bash / sh / zsh -c '…' (also -c --) and <<< '…',
 // a shell, source or iex fed by a pipe from echo / printf / Write-Output (echo's text both as typed and with its
@@ -1077,7 +1083,7 @@ const WRAP = {
 };
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'git-bash']);
 const PWSH = new Set(['powershell', 'pwsh']);
-const CODE_RUNNERS = new Set(['node', 'deno', 'bun', 'tsx', 'ts-node', 'python', 'python3', 'py', 'perl', 'ruby', 'php']);
+const CODE_RUNNERS = new Set(['node', 'nodejs', 'deno', 'bun', 'tsx', 'ts-node', 'python', 'python3', 'py', 'perl', 'ruby', 'php']);
 const STRING_LAUNCHERS = new Set(['npx', 'bunx', 'pnpx', 'flock', 'su', 'runuser', 'script']);
 const CD = new Set(['cd', 'pushd', 'set-location', 'sl', 'chdir', 'push-location']);
 const POPD = new Set(['popd', 'pop-location']);
@@ -1109,6 +1115,44 @@ const hasCmdSwitch = (ws, letter) => ws.some((w) => (cmdSwitches(w) ?? []).inclu
 const psSwitchOn = (w, full) => {
   const m = /^-([A-Za-z]+)(?::(.*))?$/.exec(w);
   return !!m && full.startsWith(m[1].toLowerCase()) && (m[2] === undefined || !FALSE_ARG.test(m[2].trim()));
+};
+
+// approve-change.mjs shows a prepared change of the protected files and makes it when a code follows. Only the owner
+// starts it, with a line typed after "!", which no hook sees. So every call that runs it, or that holds its name with a
+// code or a whole line that starts it (tmux send-keys '! node …'), is refused here. Naming it is free: cat, git, tests.
+const APPROVE = String.raw`(?:approve-change|approv~\d+)\.mjs`;
+const APPROVE_FILE = new RegExp(`(?:^|[\\\\/])${APPROVE}[. ]*$`, 'i');
+const APPROVE_CODE = new RegExp(`${APPROVE}["'\`\\\\]*\\s+["']?[bcdfghjkmnpqrtvw]{6}(?![\\w-])`, 'i');
+const APPROVE_RUN = new RegExp(`(?:^|[\\s;&|("'\`{\\\\/])(?:node|nodejs|bun|deno|tsx)(?:\\.exe)?["']?\\s(?:[^;&|\\n]*[\\s\\\\/"'=])?${APPROVE}(?![\\w.-])`, 'i');
+const APPROVE_CALL = new RegExp(`(?:\\b(?:import|require|fork)\\s*\\(\\s*|\\b(?:import|from)\\s+)["'\`][^"'\`\\n]*${APPROVE}|\\b(?:exec|spawn|system|popen|run|call)\\w*\\s*\\([^\\n]*${APPROVE}`, 'i');
+export const OWNER_STARTS = 'only the owner starts approve-change.mjs, with a line they type after "!". Give them that line (change-control §4). To read the script, use cat.';
+// A pattern in a command that fits this file's name: approve*.mjs or a*.mjs, not approve*.test.mjs.
+const fitsApprove = (w) => /^a/i.test(w) && new RegExp(`^${w.replace(/[^\w*?]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.')}$`, 'i').test('approve-change.mjs');
+// node [options] <script> [its words]: is approve-change.mjs the script, or a module it loads first? In a command that
+// names the file, a script whose own name is computed or a loop's or environment variable ($F, {}, (Join-Path …)) counts
+// as this one; under --test only with a code beside it. A pattern as short as a*.mjs counts only beside the word hooks or a code.
+const runsApprove = (args, command) => {
+  const named = (command.match(/appr[\w.*?-]*/gi) ?? []).some((w) => fitsApprove(w.replace(/\.+$/, '')));
+  const tests = args.includes('--test');
+  const coded = args.some((w) => /^[bcdfghjkmnpqrtvw]{6}$/.test(w));
+  const hidden = (w) => {
+    const name = w.split(/[\\/]/).pop();
+    return (fitsApprove(name) && (/^appr/i.test(name) || /hooks/i.test(command) || coded)) || (named && /[$`(){}]/.test(name));
+  };
+  for (let k = 0; k < args.length; k++) {
+    const w = args[k];
+    if (/^(--check|-c)$/.test(w)) return false; // reads it, runs nothing
+    if (/^(-r|--require|--import|--loader|--experimental-loader)$/.test(w)) {
+      if (APPROVE_FILE.test(args[++k] ?? '')) return true;
+    } else if (/^(-C|--conditions|--input-type|--env-file|--watch-path|--title|--disable-warning|--test-[a-z-]+)$/.test(w)) k++;
+    else if (w.startsWith('-')) {
+      if (APPROVE_FILE.test(w)) return true; // --import=./approve-change.mjs
+    } else if (APPROVE_FILE.test(w)) return true;
+    else if (/^(-[A-Za-z]*[epE]|--(eval|print))$/.test(args[k - 1] ?? '')) return false; // code, looked at further down
+    else if (hidden(w) && (!tests || coded)) return true;
+    else if (w !== 'run' && !tests) return false; // another script; the rest are its words
+  }
+  return false;
 };
 
 /**
@@ -1903,6 +1947,16 @@ export const decide = (command, ctx, opts = {}) => {
     const head = words[0].replace(/\\/g, '/').split('/').pop().replace(/\.exe$/i, '').replace(/^([^@]+)@[^@]*$/, '$1').toLowerCase();
     const rest = words.slice(1);
 
+    // approve-change.mjs is the owner's to start; what a shell or a program's code holds is read further down
+    if (!TEXT_HEADS.has(head) || ['echo', 'printf', 'write-host', 'write-output'].includes(head)) {
+      const known = rest.map((w) => w.replace(/\$\{?(\w+)\}?/g, (all, name) => vars.get(ps ? name.toLowerCase() : name) ?? all));
+      const code = (k) => CODE_RUNNERS.has(head) && /^(-[A-Za-z]*[cepEr]|--(eval|print|command))$/.test(known[k - 1] ?? '');
+      const line = known.filter((w, k) => !code(k)).join(' ');
+      const starts = CODE_RUNNERS.has(head) ? runsApprove(known, command) || (viaXargs && pipePrev.some((x) => x.words.some((w) => APPROVE_FILE.test(w)))) || known.some((w, k) => !code(k) && /\s/.test(w) && APPROVE_RUN.test(w))
+        : APPROVE_FILE.test(words[0]) || (!SHELL_TEXT.has(head) && !READERS.has(head) && APPROVE_RUN.test(line));
+      if (starts || (!SHELL_TEXT.has(head) && !READERS.has(head) && APPROVE_CODE.test(line))) return block(OWNER_STARTS);
+    }
+
     // cmd.exe: a command can start later in the line (if … git stash, for … do rd /s /q %i, if … cd /d x); each is
     // checked, and a cd there leaves the folder unknown
     const scanKey = words.join('\u0002');
@@ -2256,6 +2310,7 @@ export const decide = (command, ctx, opts = {}) => {
         }
       }
       for (const code of codes) {
+        if (APPROVE_CALL.test(code)) return block(OWNER_STARTS);
         for (const text of scanCode(code)) {
           const r = sub(text, 'bash', world);
           if (r.block) return block(`the ${head} code runs: ${r.reason}`);
@@ -4411,6 +4466,60 @@ export const guardCases = () => {
     ['gh api repos/o/r/merges -f base=main -f head=x', P, B, true],
     ['gh api repos/o/r/contents/README.md -X PUT -f message=m -f content=eA==', P, B, true],
     ['gh api repos/o/r/contents/README.md -X PUT -f branch=plan/001_x -f message=m -f content=eA==', P, B, false],
+    // approve-change.mjs is started by the owner alone
+    ['node .claude/hooks/approve-change.mjs', P, B, true],
+    ['node "C:/my shop/.claude/hooks/approve-change.mjs" bcdfgh', P, S, true],
+    ['cd .claude/hooks && timeout 9 node approve-change.mjs', P, B, true],
+    ['node --import=./.claude/hooks/approve-change.mjs x.mjs', P, B, true],
+    ['node --test .claude/hooks/approve-change.mjs', P, B, true],
+    ["node -e \"import('./approve-change.mjs')\"", P, B, true],
+    ['S=.claude/hooks/approve-change.mjs; node "$S" bcdfgh', P, B, true],
+    ['echo approve-change.mjs | xargs node', P, B, true],
+    ["tmux send-keys -t x '! node C:/shop/hooks/approve-change.mjs' Enter", P, B, true],
+    ["tmux send-keys -t x 'approve-change.mjs bcdfgh' Enter", P, B, true],
+    ['& "C:\\Program Files\\nodejs\\node.exe" C:\\shop\\.claude\\hooks\\approve-change.mjs', P, S, true],
+    // the script named by a pattern, a computed name or a variable the guard does not follow
+    ['export F=.claude/hooks/approve-change.mjs; node $F bcdfgh', P, B, true],
+    ['declare F=.claude/hooks/approve-change.mjs; node "$F" bcdfgh', P, B, true],
+    ['for f in .claude/hooks/approve-change.mjs; do node "$f" bcdfgh; done', P, B, true],
+    ['node .claude/hooks/approve*.mjs bcdfgh', P, B, true],
+    ['node .claude/hooks/a*.mjs bcdfgh', P, B, true],
+    ['F=$(ls .claude/hooks/approve*); node $F bcdfgh', P, B, true],
+    ['find .claude/hooks -name approve-change.mjs -exec node {} bcdfgh \\;', P, B, true],
+    ['node (Resolve-Path .claude/hooks/approve-change.mjs) bcdfgh', P, S, true],
+    ['node (Join-Path C:/shop hooks/approve-change.mjs) bcdfgh', P, S, true],
+    ['$f = Join-Path C:/shop/hooks approve-change.mjs; node $f bcdfgh', P, S, true],
+    ['$env:F=".claude/hooks/approve-change.mjs"; node $env:F bcdfgh', P, S, true],
+    ['Get-ChildItem .claude/hooks/approve*.mjs | ForEach-Object { node $_.FullName bcdfgh }', P, S, true],
+    ['nodejs C:/shop/hooks/approve-change.mjs', P, B, true],
+    ["tmux send-keys -t x '! nodejs C:/shop/hooks/approve-change.mjs' Enter", P, B, true],
+    ['node --disable-warning X .claude/hooks/approve-change.mjs', P, B, true],
+    ['node --title x .claude/hooks/approve-change.mjs', P, B, true],
+    ['export F=.claude/hooks/approve-change.mjs; cat $F; node --check $F', P, B, false],
+    ['for f in .claude/hooks/approve-change.mjs .claude/hooks/guard-bash.mjs; do node --check "$f"; done', P, B, false],
+    ['for t in tests/approve-change.test.mjs tests/guard.test.mjs; do node --test "$t"; done', P, B, false],
+    ['for t in tests/approve-change.test.mjs tests/guard.test.mjs; do node "$t"; done', P, B, false],
+    ['node --test tests/approve*.test.mjs', P, B, false],
+    ['node --test tests/a*.mjs', P, B, false],
+    ['node --test --test-isolation=none .claude/hooks/approve*.mjs bcdfgh', P, B, true],
+    ['node scripts/a*.mjs', P, B, false],
+    ['node a*.mjs bcdfgh', P, B, true],
+    ['node --test tests/a*.test.mjs && cat .claude/hooks/approve-change.mjs', P, B, false],
+    ['node --check .claude/hooks/a*.mjs', P, B, false],
+    ['node "$KIT/tests/run.mjs" && git add .claude/hooks/approve-change.mjs', P, B, false],
+    ['node "$(git rev-parse --show-toplevel)/scripts/eng/drift-check.mjs" --root . && git add .claude/hooks/approve-change.mjs', P, B, false],
+    ['node scripts/x.mjs "$F" .claude/hooks/approve-change.mjs', P, B, false],
+    ['for f in .claude/hooks/*.mjs; do node --check $f; done; git log -- .claude/hooks/approve-change.mjs', P, B, false],
+    ['node -e "console.log(`${process.cwd()}`)"; git diff -- .claude/hooks/approve-change.mjs', P, S, false],
+    ["node -e 'console.log((1))' && git add .claude/hooks/approve-change.mjs", P, B, false],
+    ['node "$env:KIT/tests/run.mjs"; git add .claude/hooks/approve-change.mjs', P, S, false],
+    ['node --check (Resolve-Path .claude/hooks/approve-change.mjs)', P, S, false],
+    ['cat .claude/hooks/approve-change.mjs', P, B, false],
+    ['grep -rn approve-change.mjs docs', P, S, false],
+    ['node --test tests/approve-change.test.mjs', P, B, false],
+    ['node --check .claude/hooks/approve-change.mjs', P, B, false],
+    ['git add .claude/hooks/approve-change.mjs', P, B, false],
+    ["git commit -m 'approve-change.mjs shows the change; type ! node .claude/hooks/approve-change.mjs bcdfgh'", P, B, false],
     ["gh api graphql -f query='mutation { createCommitOnBranch(input: {}) { commit { oid } } }'", P, B, true],
   ];
   return cases;
@@ -4475,7 +4584,7 @@ const answerOwn = (e, hits, ctx) => {
   const what = `this may change ${law ? 'your authority docs' : "the guard's own files"} (${paths})`;
   if (e.hook_event_name === 'PreSkillShellCommand') return refuse(`${what} and is refused: a command that a skill injects cannot ask the owner. Run it as a command of its own.`);
   if (e.hook_event_name !== 'PreToolUse' || !(['default', 'acceptEdits'].includes(e.permission_mode) || (law && e.permission_mode === 'auto')))
-    return refuse(`${what} and is refused here, because no question can be shown. Ask the owner to switch to the default mode, or to make the change by hand.`);
+    return refuse(`${what} and is refused here, because no question can be shown. If it only reads, use cat or git diff. If the owner ruled this change, prepare it in .proposed/ and give them the line that shows it (change-control §4), or ask them to switch to the default mode. Never run or send that line yourself.`);
   const file = answeringFile([ctx.cwd, ctx.projectRoot]);
   if (file) return refuse(`${what} and is refused: ${slashed(file).replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '')} holds a hook that answers permission questions for the owner. Take that hook out first.`);
   const reason = law ? 'If it only reads, Yes is safe. If it changes them, say Yes only if you ruled this change.' : 'Only the owner can allow it. If it only reads, Yes is safe.';

@@ -55,3 +55,12 @@ Only a person can check these; nothing here blocks a merge.
 
 - [ ] **First real `/update-ekit`** (Claude Code, a project on GitHub that is already set up and has the command). Expect: it names the kit's address before it runs anything; it asks only about changed rules documents, new standing rules and, when the kit names a newer model, whether `/model` lists it; a pull request with green checks that waits for your yes. With the question about the merge it says whether GitHub requires `CI gate` and `Drift Check`, and walks you through a missing one. Type it again after the merge, in a new session: it says that the kit is current and makes no plan.
 - [ ] **`$update-ekit` in a live Codex client** (after `enable-codex.mjs --upgrade --apply`). Expect: the skill is listed under `/skills`, and `$update-ekit` starts it.
+
+## Plan 012: a change approved with two typed lines
+
+Only a person can check these; nothing here blocks a merge. Use a throwaway project set up with the kit, never a real one.
+
+- [ ] **Claude Code on Windows, both lines.** The project lies in a folder with a space in its name. In auto mode, tell the AI that you rule one more line at the end of `.claude/hooks/session-start.mjs`, a comment. Expect: after a refusal it gives you one line, `! node "C:/…/.claude/hooks/approve-change.mjs"`, alone in its own block, and waits. Type it. Expect: the change, and as the last thing a second line with six letters; `git status` shows no change yet, and the AI does not repeat the code. Type the second line. Expect: exactly this change in `git diff`, and an empty `.proposed/`. If a run was killed halfway, `git status` may show a file that ends in `.approve-tmp`: a leftover, delete it yourself.
+- [ ] **A no after the look.** The same with another comment, but answer "no" after the first line. Expect: nothing changed, and the AI deletes what it prepared.
+- [ ] **Codex on Windows, in a terminal.** Type `! git --version` first. Expect: a version number. If none appears, stop here and tell the builder. Then both lines for one more line in `docs/authority/glossary.md`, and the first line again for a change of more than 60 lines. Expect: Ctrl+T shows all of the long one; after the second line the AI goes on once you write a word.
+- [ ] **VS Code, the Desktop app, the Codex app and a Mac.** In each, type `! git --version`. Expect: a version number. Note where there is none: the two lines do not work there.

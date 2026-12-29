@@ -36,7 +36,7 @@ function base(root){
     const role=read(root,'.claude/agents/'+name+'.md')?.toString();
     check(role && role.includes('name: '+name)&&!/\{\{(?!PLACEHOLDER\}\})[A-Z][A-Z0-9_]*\}\}/.test(role),'Missing or unfilled role '+name);
   }
-  for(const [file,token] of [['.claude/hooks/guard-bash.mjs','export const strictGit'],['.claude/hooks/guard-bash.mjs','export const ownFiles'],['scripts/eng/drift-check.mjs','codex-integrity'],['scripts/eng/closeout-guard.mjs','--may-ready-or-merge']]){
+  for(const [file,token] of [['.claude/hooks/guard-bash.mjs','export const strictGit'],['.claude/hooks/guard-bash.mjs','export const ownFiles'],['.claude/hooks/guard-bash.mjs','export const OWNER_STARTS'],['scripts/eng/drift-check.mjs','codex-integrity'],['scripts/eng/closeout-guard.mjs','--may-ready-or-merge']]){
     check(read(root,file)?.includes(token),'Merge the reviewed current interface into '+file+' before proceeding');
   }
   return log;

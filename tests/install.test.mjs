@@ -29,7 +29,7 @@ test('default installation preserves the recorded file set and digests',t=>{
   for(const p of Object.keys(original))assert.equal(actual[p],original[p],'Installed '+p+' differs from the recorded digest. '+regenerate);
   for(const unrelated of [false,true]){
     if(unrelated) write(r,'.codex/config.toml','model = "unrelated"');
-    assert.match(ok(node(r,'.claude/hooks/guard-bash.mjs','--self-test')),/663\/663/);
+    assert.match(ok(node(r,'.claude/hooks/guard-bash.mjs','--self-test')),/715\/715/);
     assert.match(ok(node(r,'scripts/eng/drift-check.mjs')), /WARN 4 \/ FAIL 0/);
     assert.equal(drift(r).status,1);
   }

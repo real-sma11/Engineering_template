@@ -39,7 +39,7 @@
         "scripts/eng/",
         "gitignore.append.txt"
       ],
-      "gitignore": [".claude/settings.local.json", ".project-map/", "engineering_template/"],
+      "gitignore": [".claude/settings.local.json", ".project-map/", ".proposed/", "engineering_template/"],
       "writesFolders": [
         "docs/plans",
         "docs/epics",
@@ -85,6 +85,7 @@
       "currentMarkers": [
         {"file": ".claude/hooks/guard-bash.mjs", "text": "export const strictGit"},
         {"file": ".claude/hooks/guard-bash.mjs", "text": "export const ownFiles"},
+        {"file": ".claude/hooks/guard-bash.mjs", "text": "export const OWNER_STARTS"},
         {"file": "scripts/eng/drift-check.mjs", "text": "codex-integrity"},
         {"file": "scripts/eng/closeout-guard.mjs", "text": "--may-ready-or-merge"}
       ],

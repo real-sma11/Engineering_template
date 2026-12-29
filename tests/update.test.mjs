@@ -130,7 +130,7 @@ test('record: an installation writes the commit, the parts and the digests, last
   needRecord(r);
   const lines=plain(out).trim().split('\n');
   assert.equal(lines.at(-3),wrote);
-  assert.match(lines.at(-1),/^installer-run: \S+ files-created=85 /,'the record is not counted');
+  assert.match(lines.at(-1),/^installer-run: \S+ files-created=86 /,'the record is not counted');
   const {schema,parts,files}=readRecord(r);
   assert.deepEqual({schema,parts},{schema:1,parts:{authority:head(dir),claude:head(dir),dashboard:head(dir)}});
   assert.deepEqual(Object.keys(files),installed(dir));
@@ -141,7 +141,7 @@ test('record: an installation writes the commit, the parts and the digests, last
   assert.deepEqual(bytes(dry),{});
   // Last: a run stopped after the last kit file and .gitignore has no record yet, and a file that went to .new is in it.
   const stop=freshClone(t);
-  swap(stop,'install.mjs','// after-write','if((globalThis.writes=(globalThis.writes??0)+1)===86)process.exit(73);');
+  swap(stop,'install.mjs','// after-write','if((globalThis.writes=(globalThis.writes??0)+1)===87)process.exit(73);');
   const s=project(t);
   assert.equal(install(s,stop).status,73);
   assert.deepEqual([has(s,'.gitignore'),has(s,recordFile)],[true,false]);

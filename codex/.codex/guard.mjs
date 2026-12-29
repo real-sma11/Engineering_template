@@ -23,7 +23,7 @@ async function main(){
   stage='project root';
   verify(process.cwd());
   stage='reviewed scripts';
-  const {realCtx,decide,strictGit,ownFiles,tokenize}=await import('../.claude/hooks/guard-bash.mjs');
+  const {realCtx,decide,strictGit,ownFiles,tokenize,OWNER_STARTS}=await import('../.claude/hooks/guard-bash.mjs');
   stage='default branch';
   const env=JSON.parse(fs.readFileSync(path.join(root,'.claude/settings.json'),'utf8')).env,branch=env.ENG_DEFAULT_BRANCH;
   if(typeof branch!=='string'||!branch||branch.startsWith('-')||branch.includes('{{')||branch!==branch.trim())reject();
@@ -60,15 +60,20 @@ async function main(){
   verify(e.cwd);
   stage='Git context';
   const ctx=realCtx(e.cwd,root,{strict:true});
+  // The one refusal of decide with a way on, so it is told in full, and before the look at the files such a call names.
+  stage='look at the approval script';
+  if(shell&&/approv/i.test(command)&&['bash','powershell'].some(mode=>decide(command,ctx,{mode}).reason?.endsWith(OWNER_STARTS))){
+    console.error('Engineering guard denied the call: '+OWNER_STARTS);
+    return 2;
+  }
   // Codex shows no question of a hook and runs the call, so what Claude Code asks the owner about is refused here.
   stage='look at the protected files';
   const hits=shell?readers(command,tokenize).flatMap(t=>ownFiles(t,{command},ctx)):patch?files.flatMap(f=>ownFiles('Edit',{file_path:f},ctx)):ownFiles(tool,e.tool_input??{},ctx);
   if(hits.length){
     const paths=[...new Set(hits.map(h=>h.path))],law=hits.some(h=>h.group==='law'),guard=hits.some(h=>h.group==='guard');
     console.error('Engineering guard denied the call: it may change '+[guard&&"the guard's own files",law&&'the authority docs'].filter(Boolean).join(' and ')+
-      ' ('+paths.slice(0,3).join(', ')+(paths.length>3?' and '+(paths.length-3)+' more':'')+'), and Codex cannot ask the owner.'+
-      (guard?" The owner changes the guard's files with the clients closed.":'')+
-      (law?' For a change of the authority docs that the owner ruled, give the owner one copy command to type in a terminal.':''));
+      ' ('+paths.slice(0,3).join(', ')+(paths.length>3?' and '+(paths.length-3)+' more':'')+'), and Codex cannot ask the owner. If it only reads, use cat or git diff. If the owner ruled this change, prepare it in .proposed/ '+
+      'and give them the line that shows it (change-control §4). Never run or send that line yourself.');
     return 2;
   }
   if(!shell)return 0;
