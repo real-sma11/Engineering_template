@@ -102,6 +102,8 @@ test('plan: a Status, a box, a tick, unreadable tasks and an open question are e
     [plan('DONE (2026-12-28)',one+'\n'+two+'\n'+[3,4,5,6,7,8].map(n=>'- [ ] **ABC-00'+n+'** — c').join('\n')),P+': 6 of 8 tasks are open: ABC-003, ABC-004, ABC-005, ABC-006, ABC-007 and 1 more'],
     [plan('DONE (2026-12-28)',one+'\n- [x] **ABC-002** — b'),P+': ABC-002 ticked without "✅ Done" and a result'],
     ...[' ✅',' ✅ passed',' ✅\n  * Done when it passes'].map(s=>[plan('DONE (2026-12-28)',one+'\n- [x] **ABC-002** — b'+s),P+': ABC-002 ticked without "✅ Done" and a result']),
+    // A heading ends the task before it: what stands below is not its result.
+    [plan('DONE (2026-12-28)',one+'\n- [x] **ABC-002** — b\n\n### Notes\n\n✅ Done — something else'),P+': ABC-002 ticked without "✅ Done" and a result'],
     [plan('DONE (2026-12-28)',one+'\n'+two+'\n  - [x] a step without an id'),P+': line 34 ticked without "✅ Done" and a result'],
     [plan('DONE (2026-12-28)',one.replace('**ABC-001**','✅ **ABC-001**')+'\n'+two.replace('**ABC-002**','✅ **ABC-002**')),P+': no task in section 6 can be read'],
     [done.replace('## 1. S\n\nx','## 1. S\n\n[NEEDS CLARIFICATION: which?]'),P+': unresolved [NEEDS CLARIFICATION: ...] marker at line 12 while Status is DONE (resolve it or move the plan back to PROPOSED)'],
@@ -221,10 +223,40 @@ test('plan: which plan is judged on a plan branch, on another branch, with recor
   refused(await go(proposed,proposed.replace('- [ ] **ABC-001** — a.',one)),notDone('PROPOSED'),P+': 1 of 2 tasks are open: ABC-002',noRecord);
   refused(await go(building,done),noRecord);
   refused(await go(building,null),P+' was removed: set its Status to SUPERSEDED instead');
-  // A revert of a merged plan brings its old text back. The refusal names the way out, and that way is accepted.
-  const kept='if this is a revert, keep the records as they are on the default branch: git checkout <default branch> -- docs/plans docs/gate-reports';
+  // A revert of a merged plan brings its old text back. The refusal names the way out.
+  const kept='if this is a revert, keep the records as they are on the default branch: run these two commands, then commit';
   for(const after of [proposed,null]){const res=await go(old,after);assert.equal(res.status,1);assert.equal(res.lines.filter(l=>l===kept).length,1,res.stdout)}
   for(const [before,after] of [[building,null],[proposed,building],[null,proposed]])assert.ok(!(await go(before,after)).lines.includes(kept));
+  // The way out is walked as printed, for a plan that was there before and for one that came with the pull request: the
+  // kit's own command guard lets each command run, and the result is accepted.
+  const gate=read(kit,'root/dot-claude/skills/milestone-gate/SKILL.md'), source=read(kit,'root/scripts/eng/closeout-guard.mjs').split('\n').filter(l=>!/^\s*\/\//.test(l)).join('\n');
+  for(const before of [{[P]:proposed},{}]){
+    const w=project(t), start=commit(w,{...base,...before}), merged=commit(w,{...base,'src/b.mjs':'new\n',[P]:done,[G]:header(last(start))},start);
+    const allowed=command=>{for(const tool_name of ['Bash','PowerShell']){
+      const res=run(w,process.execPath,[path.join(kit,'root/dot-claude/hooks/guard-bash.mjs')],JSON.stringify({cwd:w,tool_name,tool_input:{command}}));
+      assert.deepEqual([res.status,res.stdout,res.stderr],[0,'',''],tool_name+': '+command);
+    }};
+    point(w,'refs/heads/trunk',merged);
+    git(w,'checkout','-q','-f','-b','revert-6',merged);
+    git(w,'revert','--no-edit',merged);
+    const res=await closed(w,'HEAD','revert-6'), at=res.lines.indexOf(kept), way=res.lines.slice(at+1,at+3).map(l=>l.trim());
+    assert.equal(res.status,1);
+    assert.ok(at>=0&&way.every(l=>l.startsWith('git ')),res.stdout);
+    for(const line of way){
+      assert.ok(gate.includes('\n'+line+'\n'),'milestone-gate names the same command: '+line);
+      const command=line.replace('<default branch>','trunk');
+      allowed(command);
+      git(w,...command.split(' ').slice(1));
+    }
+    git(w,'commit','-qm','keep the records');
+    passes(await closed(w,'HEAD','revert-6'),none);
+    assert.equal(git(w,'diff','--name-only','trunk','HEAD'),'src/b.mjs');
+    // Every other command a message of the script names. A new one is added here; "auth login" is for a person.
+    const named=['git fetch origin','git fetch origin pull/7/head','git fetch --unshallow','gh workflow run ci.yml --ref revert-6','gh pr ready --undo','gh run rerun 7','gh auth login'];
+    const words=c=>c.split(' ').slice(0,2).join(' '), prose=['git is','git work','gh is','gh could','gh gave'];
+    assert.deepEqual([...new Set(source.match(/\b(?:git|gh) [a-z][a-z-]*/g))].filter(c=>!prose.includes(c)).sort(),[...new Set([...named,...way].map(words))].sort());
+    named.forEach(allowed);
+  }
   passes(await go(old,undefined),none);
   passes(await go(old,old+'\ncorrected\n'),aside('it was DONE before'));
   passes(await go(building,plan('SUPERSEDED by plan 007',open)),aside('it is SUPERSEDED'));
@@ -233,6 +265,12 @@ test('plan: which plan is judged on a plan branch, on another branch, with recor
   passes(await go(null,undefined),none);
   passes(await go(null,undefined,other,{'src/b.mjs':'new\n','docs/plans/006_notes/a.md':'a file in a folder is no plan\n'}),none);
   passes(await go(null,building,'plan/006_x',{}),'only records changed: the plan checks do not apply');
+  // A default branch that already holds the head compares nothing: that is no answer about an open plan.
+  {const [files,b]=from(building), h=commit(r,{...files,'src/b.mjs':'new\n'},b), next=commit(r,{...files,'src/b.mjs':'newer\n'},h);
+    for(const [ref,sha] of [['same',h],['ahead',next]]){
+      point(r,'refs/heads/'+ref,sha);
+      refused(await closed(r,h,'plan/006_x',{base:['--base',ref]}),short(h)+' has no change against '+ref+': name the default branch with --base');
+    }}
   // On a plan branch another plan is named and not judged.
   const q='docs/plans/007_y.md', {b,c}=begin(t), r2=begin(t);
   const h=commit(r2.r,{...code,[P]:done,[G]:header(last(r2.c)),[q]:building.replace('Plan 006','Plan 007')},r2.c);
@@ -243,8 +281,8 @@ test('plan: which plan is judged on a plan branch, on another branch, with recor
 });
 test('plan: the line "Merge with open tasks" is accepted only with words and a date the checker saw, and text from outside cannot start a log line',async t=>{
   const {r,b}=begin(t), words='**Merge with open tasks:** "yes, merge 006 unfinished" (2026-12-28)';
-  const go=async(line,seen=line)=>{
-    const text=l=>plan('IN PROGRESS',one+'\n'+open,l+'\n');
+  const go=async(line,seen=line,status='IN PROGRESS')=>{
+    const text=l=>plan(status,one+'\n'+open,l+'\n');
     const c=commit(r,{...code,[P]:text(seen)},b);
     return closed(r,commit(r,{...code,[P]:text(line),[G]:header(last(c))},c));
   };
@@ -255,6 +293,8 @@ test('plan: the line "Merge with open tasks" is accepted only with words and a d
   const late=P+': the line "Merge with open tasks" was added or changed after the PASS';
   refused(await go(words,''),late,open1,state);
   refused(await go(words,words.replace('yes','no')),late,open1,state);
+  // The line allows open tasks in a plan that is being built, not another Status.
+  for(const s of ['BLOCKED','PROPOSED'])refused(await go(words,words,s),P+': Status is "'+s+'", not DONE');
   const c=commit(r,{...code,'src/x\n::error::y':'x'},b);
   const res=await closed(r,commit(r,{...code,'src/x\n::error::z':'x',[P]:plan('IN\u001b[31m \u0085PROGRESS',one+'\n'+two),[G]:header(last(c))},c));
   refused(res,P+': Status is "IN\\u001b[31m \\u0085PROGRESS", not DONE',
@@ -419,7 +459,8 @@ test('ci: another ready pull request, a branch behind, a commit that is not here
   const p=active(t);
   git(p,'add','-A');git(p,'commit','-qm','fixture');
   const top=git(p,'rev-parse','HEAD'), codex=branch=>start(p,process.execPath,['.codex/guard.mjs','--may-ready-or-merge','7'],{...gh.env({branch,base:top,behind:1,pulls:[pull(top,true)],runs:{[top]:[green()]}}),ENG_DEFAULT_BRANCH:undefined});
-  refused(await codex('trunk'),'the head of #7 is 1 commit(s) behind "trunk": bring the branch up to date (while it is still a draft) first');
+  refused(await codex('trunk'),'the head of #7 is 1 commit(s) behind "trunk": bring the branch up to date (while it is still a draft) first',
+    short(top)+' has no change against trunk: there is nothing to merge, or ENG_DEFAULT_BRANCH names the wrong branch');
   const wrong=await codex('main');
   assert.deepEqual([wrong.status,wrong.stdout],[2,'']);
   assert.match(wrong.stderr,/^Engineering guard blocked the operation \(close-out check\)/);

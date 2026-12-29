@@ -18,9 +18,10 @@
 //           **Last check:** PASS at `<hash>`
 //       with a commit of this branch after which nothing but records changed. A branch plan/NNN_… is judged by plan NNN,
 //       any other branch by each plan file it changes (a corrected old plan, a superseded one and a draft are named
-//       and left alone). With only records changed, or no plan, there is nothing to judge. A plan may be IN PROGRESS
-//       with open tasks when its header has  **Merge with open tasks:** "<the owner's words>" (YYYY-MM-DD)  and had
-//       it at the checked commit. Needs Git 2.36 or newer.
+//       and left alone). With only records changed, or no plan, there is nothing to judge. With no change at all against the
+//       default branch it refuses: then the comparison says nothing about the plan. A plan may be IN PROGRESS with open
+//       tasks when its header has  **Merge with open tasks:** "<the owner's words>" (YYYY-MM-DD)  and had it at the
+//       checked commit. Needs Git 2.36 or newer.
 //   node scripts/eng/closeout-guard.mjs --may-push <dir>
 //       exit 0 only when <dir> is a git work tree, on a branch that is not the default branch, with a clean tracked
 //       tree (untracked files are ignored). Needs git only.
@@ -191,13 +192,23 @@ const judgePlan = (head, base, number, file, plan) => {
   notes.push(`plan ${number}: PASS at ${checked.name}, head ${short(head)}`);
 };
 
-const planClosed = (head, base, branch) => {
+// The way out of a revert: the records as the default branch has them. `git checkout <default branch> -- <folders>` would
+// do the same, but guard-bash.mjs refuses it.
+const KEEP_RECORDS = [
+  'git diff --binary --output=../keep.patch HEAD <default branch> -- docs/plans docs/gate-reports',
+  'git apply --index ../keep.patch',
+];
+const planClosed = (head, base, baseName, branch) => {
   const fork = askGit('merge-base', base, head)?.trim();
   if (!fork) {
     reasons.push(`${short(head)} and the default branch have no common commit here: git fetch origin (in a shallow clone: git fetch --unshallow)`);
     return;
   }
   const changed = differ(fork, head);
+  if (changed.length === 0) {
+    reasons.push(`${short(head)} has no change against ${baseName}: ${mode === '--plan-closed' ? 'name the default branch with --base' : 'there is nothing to merge, or ENG_DEFAULT_BRANCH names the wrong branch'}`);
+    return;
+  }
   if (!changed.some(isCode)) {
     notes.push('only records changed: the plan checks do not apply');
     return;
@@ -237,7 +248,7 @@ const planClosed = (head, base, branch) => {
     else if (plan.status === 'PROPOSED' && old?.status === 'PROPOSED' && plan.boxes.every((b) => b.open)) notes.push(`${file} is changed here but not judged: it is still PROPOSED`);
     else judgePlan(head, base, n, file, plan);
   }
-  if (undone) notes.push('if this is a revert, keep the records as they are on the default branch: git checkout <default branch> -- docs/plans docs/gate-reports');
+  if (undone) notes.push('if this is a revert, keep the records as they are on the default branch: run these two commands, then commit', ...KEEP_RECORDS.map((c) => `  ${c}`));
   if (touched.length === 0) notes.push('no plan found for this branch (a plan branch is named plan/NNN_…): the plan checks do not apply');
 };
 
@@ -339,7 +350,7 @@ if (mode === '--may-push') {
   const base = branchCommit(baseName);
   if (!head) reasons.push(`${value} is not in this repository: git fetch origin`);
   if (!base) reasons.push(`${baseName} is not in this repository: git fetch origin`);
-  if (head && base) planClosed(head, base, given['--branch']);
+  if (head && base) planClosed(head, base, baseName, given['--branch']);
 } else {
   const n = Number(value);
   if (!Number.isInteger(n) || n <= 0) fail2(`"${value}" is not a pull request number`);
@@ -359,7 +370,7 @@ if (mode === '--may-push') {
   if (!base) reasons.push(`${compared.base_commit.sha} is not in this repository: git fetch origin`);
   if (!head) reasons.push(`${pr.head.sha} is not in this repository: git fetch origin${fork ? ` pull/${n}/head` : ''}`);
   if (head && base) {
-    planClosed(head, base, String(pr.head.ref));
+    planClosed(head, base, defaultBranch, String(pr.head.ref));
     greenRun(head, base, pr);
   }
 }
