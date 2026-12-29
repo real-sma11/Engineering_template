@@ -2,7 +2,7 @@
   "exit": 0,
   "stdout": [
     "install: installing into <ROOT>",
-    "created: 81",
+    "created: 82",
     "  docs/INDEX.md",
     "  docs/authority/README.md",
     "  docs/authority/build_sequence.md",
@@ -37,6 +37,7 @@
     "  .claude/agents/planner.md",
     "  .claude/agents/project-map.md",
     "  .claude/agents/reviewer.md",
+    "  .claude/hooks/approve-change.mjs",
     "  .claude/hooks/guard-bash.mjs",
     "  .claude/hooks/session-start.mjs",
     "  .claude/skills/README.md",
@@ -90,8 +91,9 @@
     "  CLAUDE.md.new  (existing CLAUDE.md kept)",
     "  docs/authority/architecture.md.new  (existing docs/authority/architecture.md kept)",
     "  .claude/settings.json.new  (existing .claude/settings.json kept)",
-    ".gitignore lines appended: 2",
+    ".gitignore lines appended: 3",
     "  .claude/settings.local.json",
+    "  .proposed/",
     "  engineering_template/",
     "placeholders still present in the files written: 30 distinct",
     "  {{BUILD_CMD}}  x7 in 6 file(s)",
@@ -139,11 +141,11 @@
     "  {{TEST_CMD}}  x5 in 5 file(s)",
     "  {{TODAY}}  x4 in 4 file(s)",
     "  {{TYPECHECK_CMD}}  x4 in 4 file(s)",
-    "install: 81 created, 1 skipped-existing, 3 written-as-.new, 2 .gitignore line(s) appended",
+    "install: 82 created, 1 skipped-existing, 3 written-as-.new, 3 .gitignore line(s) appended",
     "install: merge each .new file into its original, then delete the .new file.",
     "install: wrote the kit record docs/gate-reports/authority-setup/kit_record.json",
     "install: record this exact line in docs/gate-reports/authority-setup/setup_log.md (it stops a second run):",
-    "installer-run: <UTC> files-created=81 written-as-new=3 overwritten=0",
+    "installer-run: <UTC> files-created=82 written-as-new=3 overwritten=0",
     ""
   ],
   "stderr": [
@@ -158,6 +160,7 @@
     ".claude/agents/planner.md",
     ".claude/agents/project-map.md",
     ".claude/agents/reviewer.md",
+    ".claude/hooks/approve-change.mjs",
     ".claude/hooks/guard-bash.mjs",
     ".claude/hooks/session-start.mjs",
     ".claude/settings.json",
@@ -241,7 +244,7 @@
     "scripts/eng/next-plan-number.mjs",
     "scripts/eng/plan-lint.mjs"
   ],
-  "gitignore": "node_modules/\r\n.project-map/\r\ndist\n.claude/settings.local.json\nengineering_template/\n",
+  "gitignore": "node_modules/\r\n.project-map/\r\ndist\n.claude/settings.local.json\n.proposed/\nengineering_template/\n",
   "kept": {
     "CLAUDE.md": "# Mine\n",
     ".claude/settings.json": "{\"mine\":true}\n",

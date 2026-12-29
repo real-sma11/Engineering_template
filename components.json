@@ -39,7 +39,7 @@
         "scripts/eng/",
         "gitignore.append.txt"
       ],
-      "gitignore": [".claude/settings.local.json", ".project-map/", "engineering_template/"],
+      "gitignore": [".claude/settings.local.json", ".project-map/", ".proposed/", "engineering_template/"],
       "writesFolders": [
         "docs/plans",
         "docs/epics",

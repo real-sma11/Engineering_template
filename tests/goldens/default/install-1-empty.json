@@ -2,7 +2,7 @@
   "exit": 0,
   "stdout": [
     "install: installing into <ROOT>",
-    "created: 85",
+    "created: 86",
     "  CLAUDE.md",
     "  docs/INDEX.md",
     "  docs/authority/README.md",
@@ -40,6 +40,7 @@
     "  .claude/agents/planner.md",
     "  .claude/agents/project-map.md",
     "  .claude/agents/reviewer.md",
+    "  .claude/hooks/approve-change.mjs",
     "  .claude/hooks/guard-bash.mjs",
     "  .claude/hooks/session-start.mjs",
     "  .claude/settings.json",
@@ -90,9 +91,10 @@
     "  scripts/eng/plan-lint.mjs",
     "skipped (already exists, identical): 0",
     "written as .new (already exists, different - merge by hand): 0",
-    ".gitignore lines appended: 3",
+    ".gitignore lines appended: 4",
     "  .claude/settings.local.json",
     "  .project-map/",
+    "  .proposed/",
     "  engineering_template/",
     "placeholders still present in the files written: 30 distinct",
     "  {{BUILD_CMD}}  x7 in 6 file(s)",
@@ -140,10 +142,10 @@
     "  {{TEST_CMD}}  x5 in 5 file(s)",
     "  {{TODAY}}  x4 in 4 file(s)",
     "  {{TYPECHECK_CMD}}  x4 in 4 file(s)",
-    "install: 85 created, 0 skipped-existing, 0 written-as-.new, 3 .gitignore line(s) appended",
+    "install: 86 created, 0 skipped-existing, 0 written-as-.new, 4 .gitignore line(s) appended",
     "install: wrote the kit record docs/gate-reports/authority-setup/kit_record.json",
     "install: record this exact line in docs/gate-reports/authority-setup/setup_log.md (it stops a second run):",
-    "installer-run: <UTC> files-created=85 written-as-new=0 overwritten=0",
+    "installer-run: <UTC> files-created=86 written-as-new=0 overwritten=0",
     ""
   ],
   "stderr": [
@@ -158,6 +160,7 @@
     ".claude/agents/planner.md",
     ".claude/agents/project-map.md",
     ".claude/agents/reviewer.md",
+    ".claude/hooks/approve-change.mjs",
     ".claude/hooks/guard-bash.mjs",
     ".claude/hooks/session-start.mjs",
     ".claude/settings.json",
@@ -238,5 +241,5 @@
     "scripts/eng/next-plan-number.mjs",
     "scripts/eng/plan-lint.mjs"
   ],
-  "gitignore": ".claude/settings.local.json\n.project-map/\nengineering_template/\n"
+  "gitignore": ".claude/settings.local.json\n.project-map/\n.proposed/\nengineering_template/\n"
 }

@@ -132,6 +132,7 @@ Copied by the setup AI (phase 6, with the owner's yes) into Claude Code's memory
 | `root/docs/templates/gate_report.md` | `docs/templates/gate_report.md` | Per-plan gate record (`gates.md`) |
 | `root/dot-claude/settings.template.json` | `.claude/settings.json` | Registers the two hooks: the guard for commands, edits, MCP tools and commands a skill runs while it loads (a call is blocked when the guard cannot run), and the session start; sets `ENG_DEFAULT_BRANCH` and the database settings the drift check reads (`ENG_DB_MIGRATIONS_DIR`, `ENG_DB_SETUP_SCRIPT`, `ENG_DB_REQUIRE_RLS`) |
 | `root/dot-claude/hooks/guard-bash.mjs` | `.claude/hooks/guard-bash.mjs` | Blocks commands that lose work or bypass checks; asks the owner before a change of the guard's own files or the authority docs, or refuses it where it cannot ask; `--self-test` |
+| `root/dot-claude/hooks/approve-change.mjs` | `.claude/hooks/approve-change.mjs` | Run by the owner alone, with a line typed after `!`: shows a change prepared in `.proposed/`, and makes it when the code it printed follows |
 | `root/dot-claude/hooks/session-start.mjs` | `.claude/hooks/session-start.mjs` | Points each new session at the handoff, memory and work order |
 | `root/dot-claude/agents/planner.md` | `.claude/agents/planner.md` | Drafts and revises plans |
 | `root/dot-claude/agents/design-reviewer.md` | `.claude/agents/design-reviewer.md` | Design lens of a review round |
@@ -186,7 +187,7 @@ Copied by the setup AI (phase 6, with the owner's yes) into Claude Code's memory
 | `root/scripts/dashboard/config.example/usage.json` | `scripts/dashboard/config.example/usage.json` | Example weekly usage reading; copied by `--init` as an empty list |
 | `root/scripts/dashboard/config.example/prices.json` | `scripts/dashboard/config.example/prices.json` | Example price list for the cost view (placeholder numbers); optional, not copied by `--init` |
 | `root/scripts/dashboard/config.example/deploy.json` | `scripts/dashboard/config.example/deploy.json` | Example of what is merged but not yet live; optional, not copied by `--init` |
-| `root/gitignore.append.txt` | not copied: its lines are appended to `.gitignore` | Lines `install.mjs` adds to the project's `.gitignore` when missing (`.claude/settings.local.json`, `.project-map/` — which also keeps the live dashboard's page, data and config out of git — and `engineering_template/`) |
+| `root/gitignore.append.txt` | not copied: its lines are appended to `.gitignore` | Lines `install.mjs` adds to the project's `.gitignore` when missing (`.claude/settings.local.json`, `.project-map/` — which also keeps the live dashboard's page, data and config out of git —, `.proposed/` and `engineering_template/`) |
 
 ## Files the setup creates (not in the template)
 

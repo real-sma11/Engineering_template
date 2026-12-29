@@ -167,7 +167,7 @@ test('look: line endings follow the file of today, a changed ending and every hi
     ['CRLF today, LF prepared','one\r\ntwo\r\n','one\n2\n',['-two','+2'],'one\r\n2\r\n'],
     ['CRLF in both','one\r\ntwo\r\n','one\r\n2\r\n',['-two','+2'],'one\r\n2\r\n'],
     ['LF today, CRLF prepared','one\ntwo\n','one\r\n2\r\n',['-two','+2'],'one\n2\n'],
-    ['both endings today','one\r\ntwo\nthree\n','one\ntwo\n3\n',['-one<U+000D>','-three','+one','+3'],'one\ntwo\n3\n'],
+    ['both endings today','one\r\ntwo\nthree\n','one\ntwo\n3\n',['-one<U+000D>','+one','-three','+3'],'one\ntwo\n3\n'],
     ['a new file',null,'one\r\ntwo\n',['+one<U+000D>','+two'],'one\r\ntwo\n'],
     ['a bare CR at the end','one\r\ntwo','one\r\ntwo\r',['-two','+two<U+000D>'],'one\r\ntwo\r'],
     ['a doubled CR','one\r\ntwo\r\n','one\r\ntwo\r\r\n',['-two','+two<U+000D>'],'one\r\ntwo\r\r\n'],
@@ -226,8 +226,9 @@ test('apply: a prepared text, a file of today or a set that changed after the lo
   refused(g,[code],NO,'another file');
   write(g.r,'docs/authority/b.md','b\n');g.clear();
   // the same change in a copy of the project
+  fs.cpSync(g.r,path.join(path.dirname(g.r),'copy of é'),{recursive:true});
   const copy=place(path.join(path.dirname(g.r),'copy of é'),g.home);
-  fs.cpSync(g.r,copy.r,{recursive:true});copy.prepare('docs/authority/a.md','A\n');
+  copy.prepare('docs/authority/a.md','A\n');
   refused(copy,[code],NO,'another project');
   refused(g,[code],/differs from the files of today/,'nothing prepared');
   g.prepare('docs/authority/a.md','A\n');
