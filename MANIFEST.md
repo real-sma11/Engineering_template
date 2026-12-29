@@ -8,7 +8,7 @@
 | codex/version.txt | Source version for the lifecycle record. |
 | codex/.codex/config.toml, hooks.json, runtime.md | Corresponding project .codex files. Discovery, hook registration and operating guide. |
 | codex/.codex/agents/*.toml | Eight native roles beneath .codex/agents. |
-| codex/.codex/files.mjs, guard.mjs, session.mjs, skills.mjs, watch.mjs | Corresponding .codex programs for file checks, shell guard, startup, refresh and supervision. |
+| codex/.codex/files.mjs, guard.mjs, session.mjs, skills.mjs, watch.mjs | Corresponding .codex programs for file checks, the guard (shell, patches, MCP tools), startup, refresh and supervision. |
 | Filled .claude/skills tree | Generated .agents/skills mirror. Edit originals only. |
 | Generated .codex/inventory.json | Project-specific managed paths, canonical hashes, type and adoption metadata. |
 | tests/ (tests/README.md: how to run them; tests/fixtures/base-install/: the recorded default install and how to regenerate it) and .github/workflows/ci.yml | Kit-only checks. Outside the installation payload. |
@@ -130,8 +130,8 @@ Copied by the setup AI (phase 6, with the owner's yes) into Claude Code's memory
 | `root/docs/templates/verifier_brief.md` | `docs/templates/verifier_brief.md` | Brief for the pre-merge verifier |
 | `root/docs/templates/review_findings.md` | `docs/templates/review_findings.md` | Findings file for a review round, fix-check or verification |
 | `root/docs/templates/gate_report.md` | `docs/templates/gate_report.md` | Per-plan gate record (`gates.md`) |
-| `root/dot-claude/settings.template.json` | `.claude/settings.json` | Registers the two hooks; sets `ENG_DEFAULT_BRANCH` and the database settings the drift check reads (`ENG_DB_MIGRATIONS_DIR`, `ENG_DB_SETUP_SCRIPT`, `ENG_DB_REQUIRE_RLS`) |
-| `root/dot-claude/hooks/guard-bash.mjs` | `.claude/hooks/guard-bash.mjs` | Blocks commands that lose work or bypass checks; `--self-test` |
+| `root/dot-claude/settings.template.json` | `.claude/settings.json` | Registers the two hooks: the guard for commands, edits, MCP tools and commands a skill runs while it loads (a call is blocked when the guard cannot run), and the session start; sets `ENG_DEFAULT_BRANCH` and the database settings the drift check reads (`ENG_DB_MIGRATIONS_DIR`, `ENG_DB_SETUP_SCRIPT`, `ENG_DB_REQUIRE_RLS`) |
+| `root/dot-claude/hooks/guard-bash.mjs` | `.claude/hooks/guard-bash.mjs` | Blocks commands that lose work or bypass checks; asks the owner before a change of the guard's own files or the authority docs, or refuses it where it cannot ask; `--self-test` |
 | `root/dot-claude/hooks/session-start.mjs` | `.claude/hooks/session-start.mjs` | Points each new session at the handoff, memory and work order |
 | `root/dot-claude/agents/planner.md` | `.claude/agents/planner.md` | Drafts and revises plans |
 | `root/dot-claude/agents/design-reviewer.md` | `.claude/agents/design-reviewer.md` | Design lens of a review round |

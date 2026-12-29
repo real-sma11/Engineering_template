@@ -84,6 +84,7 @@
       "writesFolders": [".codex", ".agents"],
       "currentMarkers": [
         {"file": ".claude/hooks/guard-bash.mjs", "text": "export const strictGit"},
+        {"file": ".claude/hooks/guard-bash.mjs", "text": "export const ownFiles"},
         {"file": "scripts/eng/drift-check.mjs", "text": "codex-integrity"},
         {"file": "scripts/eng/closeout-guard.mjs", "text": "--may-ready-or-merge"}
       ],
@@ -634,7 +635,8 @@
         "reason": "a regular expression over agent descriptions, not a path"
       },
       {"file": "scripts/eng/drift-check.mjs", "reason": "a program: it reads the rules folder from ENG_AUTHORITY_DIR"},
-      {"file": "dot-claude/hooks/session-start.mjs", "reason": "a program: it reads the rules folder from ENG_AUTHORITY_DIR"}
+      {"file": "dot-claude/hooks/session-start.mjs", "reason": "a program: it reads the rules folder from ENG_AUTHORITY_DIR"},
+      {"file": "dot-claude/hooks/guard-bash.mjs", "reason": "a program: it protects docs/authority and the folder in ENG_AUTHORITY_DIR"}
     ]
   }
 }

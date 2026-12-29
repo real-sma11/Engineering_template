@@ -364,6 +364,14 @@ When every document is confirmed:
   scoped edit it describes — no second approval is needed. The edit goes in its own plan or the plan that needed it,
   and the pre-merge verifier checks that the diff matches the ruling exactly; anything beyond the ruled scope goes back
   to the owner.
+- **The Yes on screen comes after the ruling.** Where the hooks are installed, the command guard asks the owner on screen
+  before each call that may change a file in `docs/authority/`, or in the folder of kept documents (§0b), its map
+  included. That Yes lets one call run and decides nothing. In plan, don't-ask and bypass permissions mode, and in Codex,
+  such a call is refused.
+- **A larger ruled change is one call.** Copy the files to the scratch folder, edit them there (compute the digests for a
+  map from these copies), show the owner the difference with `git diff --no-index`, and copy all of them back with one
+  command that names only authority docs. Never use a script file to get around the question. Leave the folder out of
+  every bulk rename and formatter run over `docs/`: the guard does not notice those.
 - Each edit appends a line to the document's "Change log" (date, ruling quote or reference, what changed) and bumps
   the version (minor for clarifications and new entries, major for a changed or removed law or invariant).
 - Resolving a `NEEDS CLARIFICATION` or `PROVISIONAL` item later is the same: decision brief → ruling → scoped edit.
