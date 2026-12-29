@@ -28,6 +28,7 @@ Add other files to the folder only when the plan needs them (a migration apply r
 
 - `gates.md` starts from `docs/templates/gate_report.md`; findings files from `docs/templates/review_findings.md`.
 - Record a red result as it happened, then the fix and the green re-run. Do not overwrite history.
-- A gate counts only at a named commit. The final commit the merge relies on is named at the top of `gates.md`.
+- A gate counts only at a named commit. The top of `gates.md` names the final code commit, the last one that changes
+  anything but records, and under it the line "Last check", which `scripts/eng/closeout-guard.mjs` reads.
 - The plan keeps one pointer section to `review-history.md`; review text is never pasted into the plan.
 - The records ride the plan's own pull request. Nothing is committed after the CI run the merge relies on.

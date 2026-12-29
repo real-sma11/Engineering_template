@@ -148,7 +148,7 @@ a.doclink code{color:inherit}
     <div class="node"><b>Build in stages</b><small>Own worktree, tests first, full gates after every stage.</small></div><span class="arrow">→</span>
     <div class="node review"><span class="rv">Review 3</span><b>Stage check</b><small>The orchestrator re-runs build, tests and drift check itself.</small></div><span class="arrow">→</span>
     <div class="node review"><span class="rv">Review 4</span><b>Pre-merge verifier</b><small>A different agent, own clone, breaks the code to prove the tests catch it.</small></div><span class="arrow">→</span>
-    <div class="node"><b>Draft pull request + CI</b><small>Diagram in the description. CI runs on the draft's final commit, then it is marked ready. One ready pull request at a time.</small></div><span class="arrow">→</span>
+    <div class="node"><b>Draft pull request + CI</b><small>Diagram in the description. The full CI runs on the draft's final code commit; then the records are written and it is marked ready. One ready pull request at a time.</small></div><span class="arrow">→</span>
     <div class="node review"><span class="rv">Review 5 · optional</span><b>Acceptance review</b><small>User-visible behaviour judged against a written record.</small></div><span class="arrow">→</span>
     <div class="node done"><b>Squash merge + records</b><small>Gate report, follow-ups, manual checks, launch list, memory, handoff.</small></div>
   </div>
@@ -181,7 +181,7 @@ a.doclink code{color:inherit}
     <li>Tests are written first and shown failing for the stated reason. A run that tested nothing is a failure, and every kind of test runs in CI before a merge.</li>
     <li>Every database change is also written into one setup script that builds the database from nothing; CI builds its test database from it, twice.</li>
     <li>Agents build in their own worktree, never in the main checkout.</li>
-    <li>One pull request is ready at a time; CI runs on the draft's final commit before it is marked ready.</li>
+    <li>One pull request is ready at a time; CI runs on the draft's final code commit before it is marked ready.</li>
     <li>A failed check is diagnosed and recorded. It is never re-run just to get a green.</li>
     <li>Questions for the owner come as short briefs: context, options, a recommendation.</li>
     <li>Every ruling and every defect found is written down the same day.</li>

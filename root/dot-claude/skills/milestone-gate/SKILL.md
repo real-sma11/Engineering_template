@@ -1,36 +1,45 @@
 ---
 name: milestone-gate
 description: >-
-  Load at a plan's close-out (its last §6 task) to prove the plan is done before the PR is marked ready — every
-  task ticked with evidence that its acceptance passed after the last edit, every gate green at the final commit,
-  the records written (gate report, review history, ledgers, launch list), Status DONE, and the blocking conditions
-  that forbid ready or merge. Triggers: "is this plan done", "close out Plan NNN", "gate report", "ready to mark
-  ready?". Do NOT load for which test lanes a change needs (validation-and-qa), the merge mechanics and the
-  one-ready-PR queue (orchestrator, change-control), decoding a drift-check failure (drift-check), or the
-  adversarial review (pre-merge-verifier).
+  Load at a plan's close-out (its last §6 task) to prove the plan is done before the PR is marked ready — every task
+  ticked with evidence that its acceptance passed after the last edit, every gate green at the final code commit, the
+  records written (gate report, review history, ledgers, launch list), Status DONE, and the blocking conditions that
+  forbid ready or merge. Triggers: "is this plan done", "close out Plan NNN", "gate report", "ready to mark ready?".
+  Do NOT load for which test lanes a change needs (validation-and-qa), the merge mechanics and the one-ready-PR queue
+  (orchestrator, change-control), decoding a drift-check failure (drift-check), or the adversarial review
+  (pre-merge-verifier).
 ---
 
 # Milestone gate
 
-The gate proves a plan is finished. It runs at the final commit — the one that will merge — and nothing is
-committed after it.
+The gate proves a plan is finished. It runs at the **final code commit**: the last one that changes anything but records.
+Only records follow it, and nothing at all is committed after the pull request is marked ready.
+
+**Records** are `docs/plans/`, `docs/gate-reports/plan-NNN/`, `docs/handoff/`, `docs/plan_sequence.md`,
+`docs/follow_ups.md`, `docs/manual_smoke_check.md` and `docs/operations/things_to_do_at_launch.md`. Every other file counts
+as code, `docs/authority/` included.
 
 ## 1. Order of the close-out
 
-1. All build stages verified by the orchestrator; every task except the close-out task ticked.
-2. Run the gate (§2) in the plan's worktree at its head.
-3. Write the records (§3) and flip Status to `DONE (YYYY-MM-DD)`; tick the close-out task. Commit.
-4. Re-run the gates after that commit: a Status flip or a record has broken tests that read plan files before.
-5. The pre-merge verifier passes at this commit (`pre-merge-verifier`).
-6. Full CI on the draft's final commit (`gh workflow run ci.yml --ref <branch>`; every job — `Drift Check`,
-   `Build and Test`, `Integration Tests`, any other lane — and `CI gate` green), then
-   `node scripts/eng/closeout-guard.mjs --may-ready-or-merge <N>`, then `gh pr ready` and merge (`orchestrator` §5).
+1. **The final code commit.** All build stages are verified by the orchestrator and every task except the close-out task
+   is ticked. If `{{DEFAULT_BRANCH}}` has moved, merge it first: that saves a run later.
+2. **Check that commit:** the gate (§2), the pre-merge verifier (`pre-merge-verifier`), and the full CI run
+   (`gh workflow run ci.yml --ref <branch>`; every job — `Drift Check`, `Build and Test`, `Integration Tests`, any other
+   lane — and `CI gate` green). A fix makes a new final code commit: re-check it and run again.
+3. **One records-only commit:** the line "Last check", the run, the other records (§3), the last tick, Status
+   `DONE (YYYY-MM-DD)`. Then run the local gates once more: a changed Status has broken tests that read plan files before.
+4. **When it is next in the queue** and `{{DEFAULT_BRANCH}}` has moved, merge it while the pull request is still a draft.
+   A clean merge keeps the PASS. A conflict resolved in code needs a re-check and its new line "Last check". Both need a
+   new full run when code came in.
+5. **Guard, ready, guard, merge** (`orchestrator` §5): wait until the run that the last push started has ended, run
+   `node scripts/eng/closeout-guard.mjs --may-ready-or-merge <N>`, then `gh pr ready`; the ready run is green at the head;
+   the guard again; merge. Nothing is committed after ready.
 
 ## 2. The gate
 
 ```bash
 git status                          # clean
-git log -1 --format='%H %an <%ae>'  # the final commit, right identity
+git log -1 --format='%H %an <%ae>'  # the final code commit, right identity
 {{BUILD_CMD}}
 {{TYPECHECK_CMD}}
 {{LINT_CMD}}
@@ -45,7 +54,7 @@ record the counts each printed.
 
 Then check, item by item:
 
-- [ ] Every §6 task is `[x]` with a `✅ Done —` note giving the acceptance command's result.
+- [ ] Every §6 task but the close-out is `[x]` with a `✅ Done —` note giving the acceptance command's result.
 - [ ] Each acceptance command was re-run **after the last code edit** and still passes. Re-run it now if unsure.
 - [ ] Every invariant the plan enforces has a test that tries to break it (`invariants`).
 - [ ] Every error code the plan emits has a test that triggers it.
@@ -62,7 +71,9 @@ Then check, item by item:
 
 ## 3. Records
 
-- `docs/gate-reports/plan-NNN/gates.md` (from `docs/templates/gate_report.md`): the commit, each command, its counts,
+- `docs/gate-reports/plan-NNN/gates.md` (from `docs/templates/gate_report.md`): the final code commit, and under it the
+  line ``**Last check:** PASS at `<hash>` ``, in exactly this form: the verdict of the newest check and the commit it
+  read. Rewrite it after each check; of this file the close-out guard reads only this line. Then each command, its counts,
   the date; what ran locally and what CI will run; anything not run and why.
 - `docs/gate-reports/plan-NNN/review-history.md`: complete through the last fix-check.
 - "Repeated mistakes" in `gates.md`: any mistake that happened twice in this plan, or "None.". For each, propose the
@@ -79,7 +90,7 @@ Then check, item by item:
 
 The plan cannot be marked ready if any of these holds:
 
-- A §6 task is unticked, or ticked while its acceptance fails.
+- A §6 task is unticked (one exception, below), or ticked while its acceptance fails.
 - A gate result being quoted predates the last edit, or came from a cached run.
 - Any required check ({{REQUIRED_CI_CHECKS}}) is red, skipped or cancelled on the run the merge relies on.
 - A determinism / replay comparison differs (Class A, when the product has one).
@@ -89,7 +100,28 @@ The plan cannot be marked ready if any of these holds:
 - A test lane the plan added does not run in CI under the gate, or a lane ran zero tests.
 - An invariant, error code or bound in scope lacks its test.
 - An owner question is still open.
-- The verifier's last verdict is FAIL, or its PASS is for an older commit.
+- The verifier's last verdict is FAIL, or code changed after the commit its PASS is for.
+- `scripts/eng/allowed_keys.json` has a new entry, and the verifier did not list it with the owner's words and where the
+  owner wrote them. (An entry lets a text pass the check for leaked keys, which finds only well-known key formats.)
+
+**What the scripts enforce.** `closeout-guard.mjs --may-ready-or-merge <N>` and, on every ready pull request, the
+`Drift Check` job refuse when:
+
+- the Status is not DONE, a task is open, a tick has no `✅ Done` and result, or `plan-lint` finds a FAIL;
+- `gates.md` is missing, or its header does not hold exactly one line "Last check";
+- that line says FAIL, names a commit that is not on this branch, or names one after which code changed;
+- a task was removed from §6 after the PASS, or the plan file was removed.
+
+The guard also refuses without a complete green run of this code. Each refusal says what to do. The scripts catch
+forgetting: they cannot tell whether a result is true or who wrote a line.
+
+**The exception: a merge with open tasks.** Only the owner can allow it, with a line in the plan's header:
+
+`**Merge with open tasks:** "<the owner's words>" (YYYY-MM-DD)`
+
+- Only the owner's own words for this plan count, never a general "go on". Never write them yourself.
+- The Status stays IN PROGRESS. The line stands there before the last check: added or changed later, it is refused.
+- The verifier compares the words with what the owner wrote. Tell the owner which tasks are open, before the merge.
 
 ## 5. Telling the owner
 
@@ -99,9 +131,10 @@ checked in production. Never say "users can now" about something that is only me
 
 ## Common mistakes
 
-- **Gates before the Status flip only.** The flip to DONE broke a test that read plan Status; run the gates after it.
+- **Gates before the Status flip only.** The flip to DONE broke a test that read plan Status; run the local gates once
+  more after the records-only commit.
 - **Quoting a stale run.** A known failure: counts from before the last few commits end up in a merged plan. A result
-  expires at the next edit.
+  expires at the next edit of code.
 - **Committing after ready.** A push after ready re-runs everything and invalidates the run the merge relied on.
 - **Treating skipped as passed.** A required job that skipped produced a green merge button with no tests run.
   Read each job's conclusion.

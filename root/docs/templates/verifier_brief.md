@@ -34,6 +34,12 @@ run only read-only git (`show`, `diff`, `log`, `status`); never `checkout`, `res
    check, change a bound), run the tests, confirm one fails, then undo the change. A behaviour whose break no test
    catches is a finding.
 6. Records: plan ticks match the evidence; follow-ups, manual checks and launch-list entries the plan names exist.
+7. Words said to be the owner's. Compare each with what the owner wrote, and name where: <the message or record>. If you
+   cannot find it, the verdict is FAIL.
+   - The plan's header has a line "Merge with open tasks": <"none", or the owner's words and where they wrote them>. Only
+     words for this plan count, never a general "go on".
+   - `scripts/eng/allowed_keys.json` has entries the default branch does not have: <"none", or each entry with the owner's
+     words and where they wrote them>. List each one in your findings file.
 
 ## Do not re-review
 <What earlier reviews already settled and is unchanged: e.g. the design choices recorded in

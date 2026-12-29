@@ -14,7 +14,7 @@
 #      skipped, cancelled or failed. A skipped or cancelled required job can therefore never show green.
 #   3. Pushing to a draft and marking it ready seconds later can start a second run on the same commit; the
 #      per-ref `concurrency` below then cancels the older run. The gate is red on the cancelled/skipped result, so
-#      nothing slips through: wait for the draft run to register, then mark ready, then check the ready run.
+#      nothing slips through: wait for the draft run to end, then mark ready, then check the ready run.
 #   4. Drift check runs on drafts too (it is cheap and catches document/code disagreement early).
 #   5. A manual run on a branch (`gh workflow run ci.yml --ref <branch>`, event workflow_dispatch) is the FULL run: it
 #      is not a pull request, so it has no draft flag, and every job runs on that branch's head. This is how a draft

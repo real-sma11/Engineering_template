@@ -77,7 +77,7 @@ Status is one of `PROPOSED`, `IN PROGRESS`, `DONE (YYYY-MM-DD)`, `SUPERSEDED`, `
 
 - **Tests first.** The first task of a behaviour change writes the tests and shows them failing on the starting
   commit for the stated reason. Implementation tasks follow. The last task is the close-out, worded: "Close-out: every §7 gate
-  green at the final commit, records written, the branch pushed and a draft pull request opened". Ready and merge
+  green at the final code commit, records written, the branch pushed and a draft pull request opened". Ready and merge
   are the orchestrator's steps after it.
 - **Changing behaviour that exists:** list each existing test whose expected result changes, old and new.
 - **Work that must not change behaviour** (a refactor, a move, an upgrade) has no failing test to start from. Its first

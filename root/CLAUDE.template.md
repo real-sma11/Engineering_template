@@ -227,7 +227,7 @@ history` pointer) are added as the work requires. A small Class C plan keeps eac
 
 - An acceptance criterion is something a command proves, never "looks done".
 - Tick `[x]` only when the acceptance passed, and append `✅ Done — <verified result, with counts>`.
-- The last task is the close-out, worded: "Close-out: every §7 gate green at the final commit, records written, the
+- The last task is the close-out, worded: "Close-out: every §7 gate green at the final code commit, records written, the
   branch pushed and a draft pull request opened". Marking it ready and merging are the orchestrator's steps after it.
 - A task that a later change breaks is unticked and re-verified.
 
@@ -575,20 +575,25 @@ Verify with `git log -1 --format='%an <%ae> | %cn <%ce>'`. Add only the files yo
 
 Every repository edit is committed **before** the CI run the merge relies on; nothing is committed after it.
 
-1. **Final commit:** last task ticked with its result, Status `DONE (date)`, gate records in
-   `docs/gate-reports/plan-NNN/`, follow-ups and smoke checks written. Load `milestone-gate`.
-2. **Pre-merge verifier passes at that commit** (`pre-merge-verifier` skill). Fix every finding; narrow re-check.
-3. **When the pull request is next in the queue,** bring the draft up to date with `{{DEFAULT_BRANCH}}`
-   (`gh pr update-branch N`, or merge the default branch and push). A clean merge needs no new verifier pass; a
-   conflict resolution (by the `integrator`) is re-checked.
-4. Run `node scripts/eng/closeout-guard.mjs --may-ready-or-merge <N>` before `gh pr ready N` and again before
-   `gh pr merge N`; it must exit 0. (A checkpoint commit runs `--may-push <worktree>` first.)
-5. **Run the full CI on the draft's final commit first:** `gh workflow run ci.yml --ref <branch>`, then watch that
-   run (`gh run list --workflow ci.yml --branch <branch> --limit 1`, `gh run watch <run-id>`) until every job
-   (`Drift Check`, `Build and Test`, `Integration Tests` and any other lane) and `CI gate` are green. A red run is
-   diagnosed and fixed before anything else; never mark a pull request ready on an unproven commit.
-6. `gh pr ready N` — this starts the heavy CI once more, as the run the merge relies on. Wait for the draft run of
-   that commit to register before marking ready, so the two runs do not cancel each other.
+1. **The final code commit:** the last one that changes anything but records (the plan, its gate records, the ledgers;
+   `milestone-gate` lists them), with every task but the close-out ticked. If `{{DEFAULT_BRANCH}}` has moved, merge it
+   first.
+2. **Check that commit.** The pre-merge verifier passes (`pre-merge-verifier` skill); fix every finding; narrow re-check.
+   **The full CI runs on the draft:** `gh workflow run ci.yml --ref <branch>`, then watch that run (`gh run list
+   --workflow ci.yml --branch <branch> --limit 1`, `gh run watch <run-id>`) until every job (`Drift Check`, `Build and
+   Test`, `Integration Tests` and any other lane) and `CI gate` are green. A fix makes a new final code commit: re-check it
+   and run again. Never mark a pull request ready on unproven code.
+3. **One records-only commit:** the line "Last check" in `docs/gate-reports/plan-NNN/gates.md`, the run, follow-ups and
+   smoke checks, the last tick, Status `DONE (date)`. Then the local gates once more. Load `milestone-gate`.
+4. **When the pull request is next in the queue** and `{{DEFAULT_BRANCH}}` has moved, bring the draft up to date (`gh pr
+   update-branch N`, then `git fetch origin`; or merge the default branch and push). A clean merge needs no new verifier
+   pass; a conflict resolved in code (by the `integrator`) is re-checked and gets a new "Last check" line. Both need a new
+   full run when code came in.
+5. **The guard:** `node scripts/eng/closeout-guard.mjs --may-ready-or-merge <N>` before `gh pr ready N` and again before
+   `gh pr merge N`; it must exit 0. It refuses a plan that is not closed, code that changed after the last check, and code
+   without a complete green run. (A checkpoint commit runs `--may-push <worktree>` first.)
+6. `gh pr ready N` — this starts the heavy CI once more, as the run the merge relies on. First wait until the run that the
+   last push started has ended: it can cancel the ready run and leave a red gate on that commit.
 7. **Confirm the heavy jobs really ran and passed.** A skipped or cancelled required job is a failure, never a pass.
    The `CI gate` job (one of {{REQUIRED_CI_CHECKS}}) is red on a draft and red on a skipped run by design.
 8. **Merge:** `gh pr merge N --squash --delete-branch`, then `git pull` in the main checkout, then remove the worktree.
@@ -596,7 +601,7 @@ Every repository edit is committed **before** the CI run the merge relies on; no
    in one or two plain sentences. Never `--admin`, never `--auto`, never bypass a check.
 
 If CI fails after `ready`: a transient infrastructure error → re-run the failed jobs; a real failure → mark the pull
-request draft again, fix, re-verify, and repeat from step 3.
+request draft again, fix, and repeat from step 1.
 
 ### One ready pull request at a time (hard rule)
 
