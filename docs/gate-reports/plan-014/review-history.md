@@ -16,3 +16,7 @@ Two reviewers side by side. D = design lens (2 majors, 1 minor), S = security, a
 | S5 | minor | The trial's rules need a log of the calls | Fixed: §4.3 |
 
 Put in by the main session, mostly in the reviewers' words.
+
+## Fix-check 1 (2026-12-29)
+
+Another reviewer checked the revision. PASS, no findings. Review finished.

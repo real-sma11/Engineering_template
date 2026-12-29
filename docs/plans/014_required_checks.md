@@ -1,6 +1,6 @@
 # Plan 014: An update also checks that GitHub requires `CI gate` and `Drift Check`
 
-**Status:** PROPOSED
+**Status:** IN PROGRESS
 **Created:** 2026-12-29
 **Risk class:** Class C — text of the setup guide, one test and one human check. No installed file, script, hook, workflow of projects, registry or invariant changes.
 **Branch:** plan/014_required_checks, new off `main` at `8408e25`
