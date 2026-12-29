@@ -34,3 +34,9 @@ Another reviewer checked only the revision. Verdict FAIL: D3 not closed, one new
 |---|---|---|---|
 | F1 | major | The Codex step comes after the pull it should come before, and a Codex session cannot close itself and then pull | Fixed: §4.2 step 9, §4.1 §4, in the reviewer's words |
 | F2 | minor | Leaving out the user name breaks an SSH address (`git@…`) | Fixed: §4.1 §1, §4.2 step 1, phase 9 step 7 |
+
+## Fix-check 2 (2026-12-29, on `093220b`)
+
+A third reviewer checked only F1 and F2. PASS, no findings.
+
+Review finished at `093220b`.

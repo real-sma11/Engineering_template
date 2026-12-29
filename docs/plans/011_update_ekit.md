@@ -1,6 +1,6 @@
 # Plan 011: Add `/update-ekit`, one command that brings a project to the newest kit
 
-**Status:** PROPOSED
+**Status:** IN PROGRESS
 **Created:** 2026-12-28
 **Risk class:** Class B — one new skill, the update section of the setup guide, and the texts that name them. No script, installer, hook, check, CI rule for projects, registry or invariant changes.
 **Branch:** plan/011_update_ekit, new off `main` at `ff458f2`
