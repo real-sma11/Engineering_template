@@ -6,23 +6,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
-import {kit,read,write,run,ok,git,node,project,active} from './helpers.mjs';
+import {kit,read,write,run,ok,git,node,project,active,commitTree as commit} from './helpers.mjs';
 
 const script=path.join(kit,'root/scripts/eng/closeout-guard.mjs');
 const P='docs/plans/006_x.md', G='docs/gate-reports/plan-006/gates.md', CI='.github/workflows/ci.yml';
 const short=sha=>sha.slice(0,7);
 const again=': have the head checked, then write its hash in "Last check"';
 
-// A commit whose tree is exactly `files`. Returns its hash.
-let marks=0;
-function commit(r,files,...parents){
-  const mark=++marks, data=text=>'data '+Buffer.byteLength(text)+'\n'+text+'\n';
-  const input='commit refs/heads/made/'+mark+'\nmark :'+mark+'\ncommitter Fixture <test@example.invalid> '+(1700000000+mark)+' +0000\n'+data('step')
-    +parents.map((p,i)=>(i?'merge ':'from ')+p+'\n').join('')+(parents.length?'deleteall\n':'')
-    +Object.entries(files).map(([p,text])=>'M 100644 inline "'+p.replace(/[\n"\\]/g,c=>c==='\n'?'\\n':'\\'+c)+'"\n'+data(text)).join('')
-    +'get-mark :'+mark+'\n';
-  return ok(run(r,'git',['fast-import','--quiet'],input)).trim();
-}
 const point=(r,ref,sha)=>git(r,'update-ref',ref,sha);
 
 // At most four processes at a time.
@@ -172,6 +162,7 @@ test('plan: a clean merge keeps the PASS and a resolved conflict does not, whate
   const clean=commit(r,{...tree,'src/a.mjs':code['src/a.mjs'].replace('9','NINE'),'src/c.mjs':'c\n'},h,m1);
   const mixed=commit(r,{...tree,'src/a.mjs':ten.replace('2','both')},h,m2);
   const late=commit(r,{...tree,'src/b.mjs':'late\n'},h);
+  const sub=commit(r,{...tree,'lib':{commit:c}},c), moved=commit(r,{...tree,'lib':{commit:b}},sub);
   const conflict='the PASS is for '+short(c)+'; changed since, without a check: src/a.mjs'+again, after=conflict.replace('src/a.mjs','src/b.mjs');
   // The local branch is older than origin's: the merged commits must be read as the default branch's.
   point(r,'refs/remotes/origin/trunk',m1);
@@ -188,10 +179,11 @@ test('plan: a clean merge keeps the PASS and a resolved conflict does not, whate
   const signed=ok(run(r,'git',['hash-object','-t','commit','-w','--stdin'],raw.replace('\n\n','\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n iQ\n -----END PGP SIGNATURE-----\n\n'))).trim();
   const cwd=path.join(r,'docs');
   fs.mkdirSync(cwd);
-  for(const [k,v] of [['diff.relative','true'],['log.showSignature','true'],['gpg.program','no-such-program'],['diff.renames','copies'],['core.quotePath','true']])git(r,'config',k,v);
+  for(const [k,v] of [['diff.relative','true'],['log.showSignature','true'],['gpg.program','no-such-program'],['diff.renames','copies'],['diff.ignoreSubmodules','all'],['core.quotePath','true']])git(r,'config',k,v);
   passes(await closed(r,signed,'plan/006_x',{cwd}));
   passes(await closed(r,clean,'plan/006_x',{cwd}));
   refused(await closed(r,late,'plan/006_x',{cwd}),after);
+  refused(await closed(r,moved,'plan/006_x',{cwd}),after.replace('src/b.mjs','lib'));
   refused(await closed(r,'1234567890123456789012345678901234567890'),'1234567890123456789012345678901234567890 is not in this repository: git fetch origin');
   refused(await closed(r,h,'plan/006_x',{base:['--base','gone']}),'gone is not in this repository: git fetch origin');
 });
@@ -238,6 +230,7 @@ test('plan: the line "Merge with open tasks" is accepted only with words and a d
   };
   const open1=P+': 1 of 2 tasks are open: ABC-002', bad=P+': the line "Merge with open tasks" needs the owner\'s words in quotes and a date: "<words>" (YYYY-MM-DD)', state=P+': Status is "IN PROGRESS", not DONE';
   passes(await go(words),open1,words+': compare these words with what the owner wrote');
+  passes(await go(words.replace('yes','yes\u0085::error::')),words.replace('yes','yes\\u0085::error::')+': compare these words with what the owner wrote');
   for(const line of [words.replace(' (2026-12-28)',''),words.replace('12-28','02-30'),words.replace(/"[^"]*"/,'" "'),words.replaceAll('"','')])refused(await go(line),bad,open1,state);
   const late=P+': the line "Merge with open tasks" was added or changed after the PASS';
   refused(await go(words,''),late,open1,state);
@@ -258,7 +251,7 @@ if(/^gh(\.exe)?$/i.test(path.basename(process.execPath))){
   const refuse=(m,code=1)=>{fs.writeSync(2,m+'\n');process.exit(code)};
   const s=JSON.parse(fs.readFileSync(process.env.GH_STAND_IN,'utf8')),args=process.argv.slice(1);
   if(path.basename(args[0]||'')!=='api'||args.length!==2)refuse('GraphQL: not available in this session');
-  if(s.fail&&args[1].includes(s.fail))refuse('gh: Resource not accessible (HTTP 403)\n::error::x');
+  if(s.fail&&args[1].includes(s.fail))refuse('gh: Resource\u001b[31m not accessible (HTTP 403)\n::error::x');
   const repo=['repos/{owner}/{repo}','repos/o/r'].find(p=>args[1]===p||args[1].startsWith(p+'/'));
   if(!repo||(s.repo&&repo!=='repos/'+s.repo))refuse('gh: Not Found (HTTP 404)');
   const [where,query='']=args[1].slice(repo.length).split('?'),q=new URLSearchParams(query);
@@ -390,7 +383,7 @@ test('ci: another ready pull request, a branch behind, a commit that is not here
   for(const fail of ['/actions/','/pulls/7','/compare/']){
     const res=await gh.ask(r,{...s,fail});
     assert.equal(res.status,2,res.stdout);
-    assert.match(res.stderr,/Resource not accessible \(HTTP 403\)/);
+    assert.match(res.stderr,/Resource\\u001b\[31m not accessible \(HTTP 403\)/);
     assert.doesNotMatch(res.stderr,/^::/m);
   }
   // No gh on the path; git stays.

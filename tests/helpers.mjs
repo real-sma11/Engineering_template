@@ -57,6 +57,18 @@ export function project(t,init=true) {
   git(r,'config','user.email','test@example.invalid');
   return r;
 }
+// A commit whose tree is exactly `files` (a text, bytes, or { commit } for a submodule), without touching the working
+// folder: one process instead of three. Returns its hash.
+let marks=0;
+export function commitTree(r,files,...parents){
+  const mark=++marks, data=v=>{const b=Buffer.from(v);return [Buffer.from('data '+b.length+'\n'),b,Buffer.from('\n')]};
+  const name=p=>'"'+p.replace(/[\n"\\]/g,c=>c==='\n'?'\\n':'\\'+c)+'"';
+  const parts=['commit refs/heads/made/'+mark+'\nmark :'+mark+'\ncommitter Fixture <test@example.invalid> '+(1700000000+mark)+' +0000\n',...data('step'),
+    ...parents.map((p,i)=>(i?'merge ':'from ')+p+'\n'),parents.length?'deleteall\n':'',
+    ...Object.entries(files).flatMap(([p,v])=>v.commit?['M 160000 '+v.commit+' '+name(p)+'\n']:['M 100644 inline '+name(p)+'\n',...data(v)]),
+    'get-mark :'+mark+'\n'];
+  return ok(run(r,'git',['fast-import','--quiet'],Buffer.concat(parts.map(p=>Buffer.from(p))))).trim();
+}
 export const lastLine=output=>output.trim().split(/\r?\n/).at(-1);
 // The setup log as the setup AI writes it: the installer's last output line under Events.
 export const record=(r,...outputs)=>write(r,log,'# Test setup\n\n## Events\n\n'+outputs.map(o=>'- '+lastLine(o)+'\n').join(''));

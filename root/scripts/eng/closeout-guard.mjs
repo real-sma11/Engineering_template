@@ -357,11 +357,10 @@ if (mode === '--may-push') {
   }
 }
 
+for (const l of notes) console.log(shown(l));
 if (reasons.length > 0) {
-  for (const l of notes) console.log(shown(l));
   for (const r of reasons) console.log(`NOT ALLOWED: ${shown(r)}`);
   process.exit(1);
 }
-for (const l of notes) console.log(shown(l));
 console.log(`closeout-guard: OK (${mode} ${shown(value)})`);
 process.exit(0);
