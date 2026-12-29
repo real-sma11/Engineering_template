@@ -108,16 +108,28 @@ changed, and merges the kit's changes into one it did. Where the two disagree, t
 merged text goes beside it as `<file>.new`. It never deletes, never commits, and never writes a rules document.
 
 An update is a numbered plan on its own branch and worktree, like adding a part. Run it at the top of that worktree,
-with everything committed, the plan file too: with uncommitted changes it refuses.
+with everything committed, the plan file too: with uncommitted changes it refuses. The owner starts it with
+`/update-ekit` (`$update-ekit` in Codex) or asks for it in words. A project whose kit is older than that command gets
+it with its first update. The plan says that its merge waits for the owner's yes, because an update changes the rules
+and checks the AI itself works by. Ask when the checks are green and the verifier has passed, while the pull request is
+still a draft.
 
-1. **Get the kit.** `git clone <address>` into a scratch folder outside the project: this is `<kit>` below. The
-   address stands in the setup log's Decisions, or is what
-   `git -C <main checkout>/engineering_template remote get-url origin` prints when that folder has a `.git` of its own;
-   otherwise ask the owner. Do not use or pull the `engineering_template/` folder from the setup: its filled files make
-   git refuse. No `--depth`: the command needs the kit's history.
-2. **Look, then update.** `node <kit>/install.mjs --update --dry-run` prints what would happen and writes nothing. Read
-   it, then run `node <kit>/install.mjs --update`. If the run is stopped, or says "the update stopped at" a file, put
-   right what it names and run the same command again. If it refuses, nothing was written; the message says what to do.
+1. **Get the kit.** `git clone <address>` into a scratch folder outside the project: this is `<kit>` below. The address
+   stands in the setup log's Decisions, or is what `git -C <main checkout>/engineering_template remote get-url origin`
+   prints when that folder has a `.git` of its own; otherwise ask the owner. Take it from nowhere else, because the
+   kit's programs run on this machine. If the Decisions do not hold it yet, write it there with this plan, without a
+   password or token that stands in it, or the name before it (the `git@` of an SSH address stays). Do not use or pull
+   the `engineering_template/` folder from the setup: its filled files make git refuse. No `--depth`: the command needs
+   the kit's history.
+2. **Look, then update.** `node <kit>/install.mjs --update --dry-run` prints what would happen and writes nothing. Run
+   it first in the main checkout, on the default branch, clean and pulled, before there is a plan. Where
+   Codex is active and that pull would change `.codex/`, `.claude/`, `scripts/eng/` or `CLAUDE.md`, do not pull: give the
+   owner the order of step 9 first. The project is current when it says `update: nothing to do`, or says
+   `update: only the record differs` and gives no list but `deleted by the project, left out`. Where Codex is active, `node <kit>/enable-codex.mjs --upgrade --dry-run` must
+   also print `0 change(s)`: the first command does not compare Codex's own files. If the project is current, make no
+   plan and do only steps 8 and 9. Otherwise read the list, make the plan and, in its worktree, run
+   `node <kit>/install.mjs --update`. If the run is stopped, or says "the update stopped at" a file, put right what it
+   names and run the same command again. If it refuses, nothing was written; the message says what to do.
 3. **Settle each `.new`,** `scripts/eng/drift-check.mjs.new` first. The list gives the reason beside each one. Choose the
    text between the marks (`<<<<<<< this project`, `||||||| kit before`, `=======`, `>>>>>>> kit now`) and take the
    marks out. A `.new` without marks has another reason, such as a key named twice: settle that one. Then move the
@@ -125,6 +137,10 @@ with everything committed, the plan file too: with uncommitted changes it refuse
 4. **Read `git diff`** of each replaced or merged file, look for text the project had removed on purpose (it comes back
    when the kit moved it), and take it out again. Go through every other list the command printed:
    - *to fill:* fill these tokens and `SETUP` blocks, as in phase 5.
+   - *a role file with a new `model:` line:* `CLAUDE.md`, `.claude/skills/README.md`, the text of the role files and
+     `summaryModel` in the dashboard's settings name the old model too, because the setup filled it in there. Make them
+     agree. Where Claude Code is used, have the owner check with its `/model` that the new one is offered to them; if
+     not, keep the old one everywhere. A project used only with Codex takes the kit's.
    - *deleted by the project*, *no longer in the kit:* nothing was done. Decide whether the project still needs the file.
      A file in both may have a new name in the kit: look for it under *created*, and delete it if the project wants none.
    - *the old version is a guess:* the project has no record of its version (or you named one with `--from`). More
@@ -132,8 +148,9 @@ with everything committed, the plan file too: with uncommitted changes it refuse
    - *git status hides the change:* run the command printed there, or the file will be missing from your commit.
 5. **Rules documents and records** are only named, and each change only once, so deal with it in this plan. See what the
    kit changed with `git -C <kit> diff <old commit> HEAD -- root/<file>`; the old commit is in the first lines of
-   the output. Rules document: send the owner a decision brief, and change nothing without a ruling. Record, such as
-   `docs/follow_ups.md`: take over a changed heading or rule and keep every entry.
+   the output. Rules document: send the owner a decision brief, and change nothing without a ruling. If the kit changed
+   only a `FILL` comment that the signed document no longer has, there is nothing to decide: tell them so in one line.
+   Record, such as `docs/follow_ups.md`: take over a changed heading or rule and keep every entry.
 6. **Check.** First the kit's own copy, because the project's may be the old one:
    `node <kit>/root/scripts/eng/drift-check.mjs --root . --strict`. Then `node scripts/eng/drift-check.mjs --strict`,
    `node scripts/eng/plan-lint.mjs` and `node .claude/hooks/guard-bash.mjs --self-test`. The check `kit-files` fails
@@ -142,7 +159,24 @@ with everything committed, the plan file too: with uncommitted changes it refuse
 7. **Commit** by file name, with `docs/gate-reports/authority-setup/kit_record.json`, the record of the version. Where
    Codex is active, only `codex-integrity` still fails now. Run `node <kit>/enable-codex.mjs --upgrade --dry-run`, then
    `--upgrade --apply`, commit that too, and check again. Both commits go into one pull request.
-8. Delete the clone. After the merge start a new session: `CLAUDE.md`, the skills and the hooks load only at its start.
+8. **Offer the standing rules the memory lacks.** The update never touches the AI's memory.
+   - *Compare* the file names in `<kit>/memory_seed/` with those in this project's memory folder:
+     `<kit>/memory_seed/README.md`, "Where the memory directory lives", for the main checkout. Codex uses the same folder
+     and names it when it starts; bind nothing here. Leave out `README.md`, `MEMORY.md`,
+     `user_profile.md`, `project_state.md`, and every name on the line "Kit rules the owner declined" in the memory's
+     `MEMORY.md`. If this project has no memory folder on this machine, say so and leave it.
+   - *Ask.* Give the owner one plain line for each missing rule. Say so when the memory already holds the same rule
+     under another name, or one that disagrees, and that a no is noted in the memory so that you do not ask again.
+   - *Add* only those they say yes to: copy the file, fill any `{{…}}` in it, and add its line from the seed's
+     `MEMORY.md`. Put the ones they decline on one line at the end of the memory's `MEMORY.md`:
+     `Kit rules the owner declined: <file>, <file> (<date>)`.
+   - *Change nothing else there,* also when the kit has reworded a rule the memory holds.
+9. Delete the clone once the verifier has passed, or at once if there is no plan. After the merge the owner starts a new
+   session: `CLAUDE.md`, the skills and the hooks load only at its start. Where Codex is active, leave out the
+   close-out's `git pull` in the main checkout, because it would change the hooks under a running client. Give the owner
+   this order together with your question about the merge: after it, close every Codex client, run `git pull` in the main
+   checkout, read the changed scripts, open Codex again and review `/hooks` before any work (`CODEX_SETUP.md`, "Phase 6
+   and returning to work").
 
 `--list-components` says "older than this kit" only when text that a new part needs is missing. It does not notice other
 changes; `--update --dry-run` shows them all.
@@ -843,7 +877,8 @@ plan is PROPOSED with only owner-question markers left, each with a brief sent.
 7. Offer to delete `engineering_template/`. With a yes: `rm -rf engineering_template` from the project root and
    remove its line from `.git/info/exclude`. A later update, or adding a part, does not
    need this folder: it uses a fresh clone ("Updating an older install"). If the folder has a `.git` of its own, first
-   note its `git remote get-url origin` in the setup log's Decisions, so that the address is known then.
+   note its `git remote get-url origin` in the setup log's Decisions, without a password or token in it, or the name
+   before it (the `git@` of an SSH address stays), so that the address is known then.
 
 **Ask the owner:** the live dashboard (step 5); the deletion; whether to start building plan 001 now.
 
