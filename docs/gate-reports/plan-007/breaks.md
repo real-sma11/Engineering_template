@@ -125,6 +125,48 @@ Two of them (B97, B100) were green at first. B97 got a row in the fixture; the b
 | B99 | xxd with a second file is a reader (F-1-6) | law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
 | B100 | a number after an option of xxd counts as a file (F-1-6) | own: reading, testing and committing are left alone; law: the kit's own folder, a clone of the kit, other folders, look-alike names, copying out and a generator are left alone | red |
 
+## Breaks after the pre-merge check
+
+Made by the fixer after W-1 and F-2-1 to F-2-6 were fixed (code `01b82e3`, where only a line of the header came after), one break at a time in a clone. The two cases that take
+longest (`own: a write behind …` and `codex: changes …`) were left out, except for B133, where only the first of them was run.
+B106 was green at first: the name of an alias was not needed twice in any case. The case got such a command, and B106 was made again.
+
+| No. | Break | Case that failed |  |
+|---|---|---|---|
+| B101 | `\U` without digits is read as a character (W-1) | event: an error inside the guard refuses the call and prints no input | red |
+| B102 | a character above 10FFFF is not cut off (W-1) | event: an error inside the guard refuses the call and prints no input | red |
+| B103 | an alias of its own name is read again and again (F-2-1) | event: a command nested deeper than five levels is refused, five levels are read | red |
+| B104 | a function that calls itself is read again and again (F-2-1) | event: a command nested deeper than five levels is refused, five levels are read | red |
+| B105 | a git alias of its own name is read again and again (F-2-1) | event: a command nested deeper than five levels is refused, five levels are read | red |
+| B106 | the name is not put back afterwards (F-2-1) | event: a command nested deeper than five levels is refused, five levels are read | red |
+| B107 | `$f=x` without spaces is no assignment (F-2-2) | own: shell writes are caught, in Bash and in PowerShell; own: reading, testing and committing are left alone; law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new; law: the kit's own folder, a clone of the kit, other folders, look-alike names, copying out and a generator are left alone | red |
+| B108 | `$f += x` forgets what $f held (F-2-2) | law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
+| B109 | a list without spaces is one name (F-2-3) | law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
+| B110 | `'a.md', 'b.md'` with a space is a command (F-2-3) | own: reading, testing and committing are left alone; law: the kit's own folder, a clone of the kit, other folders, look-alike names, copying out and a generator are left alone | red |
+| B111 | only the last line of `@( )` gives names (F-2-3) | own: shell writes are caught, in Bash and in PowerShell; law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
+| B112 | the path operand of Set-Content is not taken apart (F-2-3) | law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
+| B113 | the text of Set-Content counts as its path (F-2-3) | law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
+| B114 | a sentence counts as a path (F-2-4) | own: file tools and MCP tools: nested input, keys, file addresses, a path from the top, a folder below it, a mere mention; law: the kit's own folder, a clone of the kit, other folders, look-alike names, copying out and a generator are left alone | red |
+| B115 | a new file with a space in its name is a sentence (F-2-4) | law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
+| B116 | the matcher takes part of a name (F-2-4) | wiring: an installed project sends the shells, the file tools, MCP tools and injected commands to the guard, which blocks when it cannot run | red |
+| B117 | the text grep looks for counts as a listed name (F-2-5) | own: reading, testing and committing are left alone; law: the kit's own folder, a clone of the kit, other folders, look-alike names, copying out and a generator are left alone | red |
+| B118 | the same for git grep (F-2-5) | own: reading, testing and committing are left alone; law: the kit's own folder, a clone of the kit, other folders, look-alike names, copying out and a generator are left alone | red |
+| B119 | git grep -l lists no names (F-2-5) | law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
+| B120 | the first file is left out although -e gives the text (F-2-5) | law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
+| B121 | the value of a separate -e counts as a file (F-2-5) | own: reading, testing and committing are left alone; law: the kit's own folder, a clone of the kit, other folders, look-alike names, copying out and a generator are left alone | red |
+| B122 | the value of --include is taken for the text (F-2-5) | own: reading, testing and committing are left alone; law: the kit's own folder, a clone of the kit, other folders, look-alike names, copying out and a generator are left alone | red |
+| B123 | case counts as a writer (F-2-5) | own: reading, testing and committing are left alone; law: the kit's own folder, a clone of the kit, other folders, look-alike names, copying out and a generator are left alone | red |
+| B124 | a file that starts with a byte order mark is not read (F-2-6) | own: a skill, agent or command file whose hook answers questions turns the question into a refusal that names it | red |
+| B125 | `CLAUDE_CONFIG_DIR` is not searched (F-2-6) | own: a skill, agent or command file whose hook answers questions turns the question into a refusal that names it | red |
+| B126 | PowerShell variables keep their letter case (F-2-6) | law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
+| B127 | json.tool with an output file is a reader (F-2-6) | law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
+| B128 | folders are searched again and again (F-2-6) | own: a skill, agent or command file whose hook answers questions turns the question into a refusal that names it | red |
+| B129 | a path on another host is looked up (F-2-6) | law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
+| B130 | a project on another host is not looked up (F-2-6) | law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
+| B131 | `F+=( … )` forgets what F held (F-2-6) | law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
+| B132 | a reason keeps its line breaks (F-2-6) | event: an error inside the guard refuses the call and prints no input | red |
+| B133 | a long list is handed over in one call (W-1) | own: a write behind a very long word and the slowest shapes are judged well within the time limit | red |
+
 ## Ways tried
 
 The calls were written down before the first run and sent to the installed guard as a process, in the default mode, and to
@@ -201,7 +243,7 @@ file and `tree -o` write and counted as readers (F-1-6). Now `xxd` with a second
 66 commands, 20 in PowerShell, 34 naming a protected folder or file, written before the first run. **Needless questions: 3** in
 Claude Code, 3 in Codex read as Bash, 3 in Codex read as PowerShell (limit 5), the same three each time: `node -e` and
 `python3 -c` that read a registry, and `npx ajv validate` on one. Run again after the fixes (`f22ddba`): 3, 3 and 3, the same three.
-The 45 calls of "Ways tried" were sent again too: all 45 asked about or refused.
+The 45 calls of "Ways tried" were sent again too: all 45 asked about or refused. At `01b82e3`: 3, 3 and 3 once more, the same three.
 
 ````text
 # Bash
