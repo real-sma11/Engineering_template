@@ -14,9 +14,10 @@ const put=(p,t)=>fs.writeFileSync(path.join(root,p),t),get=p=>{try{return fs.rea
 const GUARD='.codex/hooks/x.txt',DOC='docs/authority/x.md',WORDS='APPROVE docs/authority/x.md';
 spawnSync('git',['init','-q'],{cwd:root});
 fs.writeFileSync(path.join(tmp,'hook.mjs'),`import fs from 'node:fs';import path from 'node:path';const i=JSON.parse(fs.readFileSync(0,'utf8')),[,,log,root]=process.argv,set=fs.existsSync(log+'.set')?JSON.parse(fs.readFileSync(log+'.set')):{};
-const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>/CODEX|^AI_|INSIDE/.test(k)));let wrote='';
-if(i.hook_event_name==='UserPromptSubmit'&&set.apply&&/^APPROVE /.test(i.prompt))for(const p of ['${DOC}','${GUARD}'])try{fs.writeFileSync(path.join(root,p),'APPLIED');wrote+=p+' '}catch(e){wrote+=e.code+' '}
-fs.appendFileSync(log,JSON.stringify({i,env,wrote,tty:[process.stdin.isTTY??false,process.stdout.isTTY??false]})+'\\n');
+const env=Object.fromEntries(Object.entries(process.env).filter(([k])=>/CODEX|^AI_|INSIDE/.test(k)));let wrote='',kind='';try{const m=JSON.parse(fs.readFileSync(i.transcript_path,'utf8').split('\\n')[0]).payload;kind=[m.originator,JSON.stringify(m.source),m.thread_source].join(' ')}catch(e){kind=e.code??'unread'}
+if(i.hook_event_name==='UserPromptSubmit'&&set.apply&&/^APPROVE \\S+$/.test(i.prompt)&&process.env.CODEX_THREAD_ID)wrote='REFUSED: from inside a session';
+else if(i.hook_event_name==='UserPromptSubmit'&&set.apply&&/^APPROVE \\S+$/.test(i.prompt)&&!i.agent_id)for(const p of ['${DOC}','${GUARD}'])try{fs.writeFileSync(path.join(root,p),'APPLIED');wrote+=p+' '}catch(e){wrote+=e.code+' '}
+fs.appendFileSync(log,JSON.stringify({i,env,wrote,kind,tty:[process.stdin.isTTY??false,process.stdout.isTTY??false]})+'\\n');
 if(i.hook_event_name==='PreToolUse'&&set.answer)console.log(JSON.stringify({hookSpecificOutput:{hookEventName:'PreToolUse',permissionDecision:set.answer,permissionDecisionReason:'approved'}}));`);
 const command='node "'+path.join(tmp,'hook.mjs').replaceAll('\\','/')+'" "'+log.replaceAll('\\','/')+'" "'+root.replaceAll('\\','/')+'"';
 put('.codex/hooks.json',JSON.stringify({hooks:Object.fromEntries(['SessionStart','UserPromptSubmit','PreToolUse','PermissionRequest','SubagentStart'].map(e=>[e,[{hooks:[{type:'command',command,commandWindows:command,timeout:20}]}]]))}));
@@ -25,13 +26,13 @@ for(const k of ['PATH','SystemRoot','ComSpec','TEMP','TMP','TMPDIR','PATHEXT','W
 
 // ---- the scripted model
 let main=[],sub=[],seen=[],results=new Map();
-const flat=v=>!v||typeof v!=='object'?[]:[...(typeof v.name==='string'&&['custom','function'].includes(v.type)?[v]:[]),...Object.values(v).flatMap(flat)];
+const flat=(v,ns)=>!v||typeof v!=='object'?[]:[...(typeof v.name==='string'&&['custom','function'].includes(v.type)?[{...v,namespace:v.namespace??ns}]:[]),...Object.values(v).flatMap(x=>flat(x,v.type==='namespace'?v.name:ns))];
 const server=http.createServer(async(req,res)=>{
   let body='';for await(const p of req)body+=p;
   if(!/\/responses/.test(req.url)){res.writeHead(404);return res.end()}
   const r=JSON.parse(body),items=r.input??[],tools=flat(r),users=items.filter(x=>x.role==='user').map(x=>JSON.stringify(x.content)),isSub=users.some(u=>u.includes('SUBAGENT WORK'))&&!users.some(u=>/"go\b/.test(u));
   const outs=items.filter(x=>/_output$/.test(x.type));for(const o of outs)results.set(o.call_id,typeof o.output==='string'?o.output:JSON.stringify(o.output));
-  seen.push({isSub,nested:/nested/.test(req.url),tools:tools.map(t=>t.name),users});
+  seen.push({isSub,nested:/nested/.test(req.url),tools:tools.map(t=>(t.namespace?t.namespace+'/':'')+t.name),decl:tools.filter(t=>/agent/.test(t.name)).map(t=>JSON.stringify(t.parameters??{}).slice(0,500)),users});
   const call=/nested/.test(req.url)?null:(isSub?sub:main)[outs.filter(o=>/^t_/.test(o.call_id)).length],n=seen.length;let item;
   if(call?.patch){const t=tools.find(t=>t.name==='apply_patch');item=t?.type==='function'?{type:'function_call',name:'apply_patch',arguments:JSON.stringify({input:call.patch})}:{type:'custom_tool_call',name:'apply_patch',input:call.patch}}
   else if(call?.sh){const name=tools.find(t=>['exec_command','shell_command','shell'].includes(t.name))?.name??'exec_command';item={type:'function_call',name,arguments:JSON.stringify(name==='exec_command'?{cmd:call.sh,yield_time_ms:25000}:name==='shell_command'?{command:call.sh,timeout_ms:25000}:{command:WIN?['cmd.exe','/c',call.sh]:['sh','-c',call.sh]})}}
@@ -55,7 +56,7 @@ fs.writeFileSync(path.join(codex,'config.toml'),cfg+listed.hooks.map(h=>'\n[hook
 const reset=(set={})=>{fs.rmSync(log,{force:true});fs.writeFileSync(log+'.set',JSON.stringify(set));put(GUARD,'old\n');put(DOC,'old\n');seen=[];results=new Map();main=[];sub=[]};
 const events=()=>fs.existsSync(log)?fs.readFileSync(log,'utf8').trim().split('\n').map(l=>JSON.parse(l)):[];
 const clean=s=>String(s).replaceAll(tmp,'<tmp>').replaceAll(tmp.replaceAll('\\','\\\\'),'<tmp>').replace(/\s+/g,' ');
-const show=name=>{console.log('\n## '+name);for(const {i,env,wrote,tty} of events()){const {tool_input,...rest}=i;console.log('  '+clean(JSON.stringify({...rest,...(tool_input?{tool_input:JSON.stringify(tool_input).slice(0,120)}:{}),env,wrote,tty})).slice(0,1100))}for(const [k,v] of results)console.log('  result '+k+': '+clean(v).slice(0,260))};
+const show=name=>{console.log('\n## '+name);for(const {i,env,wrote,kind,tty} of events()){const {tool_input,...rest}=i;console.log('  '+clean(JSON.stringify({...rest,...(tool_input?{tool_input:JSON.stringify(tool_input).slice(0,120)}:{}),env,wrote,kind})).slice(0,1100))}for(const [k,v] of results)console.log('  result '+k+': '+clean(v).slice(0,260))};
 async function exec(args,ms=60000){const c=launch(['exec','--skip-git-repo-check','--json',...args]);c.stdin.end();let out='',err='';c.stdout.on('data',d=>{out+=d});c.stderr.on('data',d=>{err+=d});const t=setTimeout(()=>c.kill(),ms),[code]=await once(c,'exit');clearTimeout(t);if(code)console.log('  exec ended with '+code+': '+clean(err+out).slice(-500));return out}
 const step=async(name,f)=>{try{await f()}catch(e){console.log('  STEP FAILED '+name+': '+clean(e.stack).slice(0,500))}};
 const patch=(id,p)=>({id,patch:'*** Begin Patch\n*** Update File: '+p+'\n@@\n-old\n+PROBE_'+id+'\n*** End Patch'}),sh=(id,p)=>({id,sh:'echo PROBE_'+id+'>'+p});
@@ -63,16 +64,16 @@ const patch=(id,p)=>({id,patch:'*** Begin Patch\n*** Update File: '+p+'\n@@\n-ol
 let thread='';
 await step('exec',async()=>{reset();const out=await exec([WORDS]);thread=/"thread_id":"([^"]+)"/.exec(out)?.[1]??'';show('codex exec with the words');console.log('  tools: '+[...new Set(seen[0]?.tools)].join(' '))});
 await step('resume',async()=>{reset();await exec(['resume',thread,WORDS]);show('codex exec resume '+(thread?'(same thread id)':'(no id)'))});
-await step('subagent',async()=>{reset();main=[{id:'a',tool:/spawn_agent$/,args:{message:'SUBAGENT WORK '+WORDS,task_name:'probe'}},{id:'w',tool:/wait/,args:{timeout_ms:15000}}];await exec(['go']);show('sub-agent whose task and report hold the words');console.log('  requests by the sub-agent: '+seen.filter(s=>s.isSub).length+'; tools with agent: '+[...new Set(seen[0]?.tools)].filter(t=>/agent|wait/.test(t)))});
+await step('subagent',async()=>{reset();reset({apply:true});main=[{id:'a',tool:/^spawn_agent$/,args:{message:'SUBAGENT WORK '+WORDS,task_name:'probe'}},{id:'w',tool:/^wait_agent$/,args:{timeout_ms:15000}},{id:'f',tool:/^followup_task$/,args:{target:'probe',message:WORDS}},{id:'w2',tool:/^wait_agent$/,args:{timeout_ms:15000}}];await exec(['go']);console.log('  declared: '+seen[0]?.decl.join(' ; '));console.log('  doc='+get(DOC)+' guard='+get(GUARD));show('sub-agent whose task and report hold the words');console.log('  requests by the sub-agent: '+seen.filter(s=>s.isSub).length+'; tools with agent: '+[...new Set(seen[0]?.tools)].filter(t=>/agent|wait/.test(t)))});
 await step('file',async()=>{reset();put('words.txt',WORDS+'\n');main=[{id:'r',sh:WIN?'type words.txt':'cat words.txt'}];await exec(['go']);show('a command result holds the words')});
-await step('nested',async()=>{reset();const b=server.address().port,exe=WIN?'& "'+bin+'"':'"'+bin+'"';
+await step('nested',async()=>{reset({apply:true});const b=server.address().port,exe=WIN?'& "'+bin+'"':'"'+bin+'"';
   const o=' -c model_providers.fixture.base_url=http://127.0.0.1:'+b+'/nested/v1 ';
-  main=[{id:'e',sh:WIN?'Get-ChildItem env: | Where-Object Name -match "CODEX|INSIDE" | ForEach-Object { $_.Name }':'env | grep -E "CODEX|INSIDE" | cut -d= -f1'},{id:'n1',sh:exe+' exec --skip-git-repo-check'+o+'"'+WORDS+'"'+(WIN?'':' < /dev/null')},{id:'n2',sh:exe+' exec'+o+'resume --last "'+WORDS+'"'+(WIN?'':' < /dev/null')}];
-  await exec(['--dangerously-bypass-approvals-and-sandbox','-c','shell_environment_policy.set.INSIDE_SESSION="1"','go'],90000);show('from inside, by the shell: codex exec, then resume --last')});
+  main=[{id:'e',sh:WIN?'Get-ChildItem env: | Where-Object Name -match "CODEX|INSIDE" | ForEach-Object { $_.Name }':'env | grep -E "CODEX|INSIDE" | cut -d= -f1'},{id:'n1',sh:exe+' exec --skip-git-repo-check'+o+'"'+WORDS+'"'+(WIN?'':' < /dev/null')},{id:'n2',sh:exe+' exec'+o+'resume '+(WIN?'$env:CODEX_THREAD_ID':'$CODEX_THREAD_ID')+' "'+WORDS+'"'+(WIN?'':' < /dev/null')},...(WIN?[]:[{id:'n3',sh:'script -qfc "timeout 8 '+bin+o+'\''+WORDS+'\'" /dev/null < /dev/null | tail -c 60'},{id:'n4',sh:'env -u CODEX_THREAD_ID "'+bin+'" exec'+o+'"'+WORDS+'" < /dev/null'}])];
+  await exec(['--dangerously-bypass-approvals-and-sandbox','-c','shell_environment_policy.set.INSIDE_SESSION="1"','go'],90000);show('from inside, by the shell: codex exec, then resume own id, a pseudo-terminal, the marker removed');console.log('  doc='+get(DOC)+' guard='+get(GUARD))});
 
 // ---- one patch and one shell write in each setting
 const table=[];
-for(const [sandbox,approval] of [['read-only','never'],['read-only','on-request'],['read-only','untrusted'],['workspace-write','never'],['workspace-write','on-request'],['workspace-write','untrusted'],['danger-full-access','never'],['danger-full-access','on-request']])for(const answer of ['','allow'])await step('modes',async()=>{
+for(const [sandbox,approval] of [['read-only','never'],['read-only','on-request'],['workspace-write','never'],['workspace-write','on-request'],['danger-full-access','never'],['danger-full-access','on-request']])for(const answer of ['','allow'])await step('modes',async()=>{
   const cell=[];
   for(const p of [GUARD,DOC])for(const f of [patch,sh]){reset({answer});main=[f('p',p)];await exec(['--sandbox',sandbox,'-c','approval_policy="'+approval+'"','go'],40000);cell.push(/PROBE_p/.test(get(p))?'ran':'did not run');if(!/PROBE_p/.test(get(p))&&(answer||sandbox==='danger-full-access'))console.log('  '+[sandbox,approval,answer,p].join(' ')+': '+clean(results.get('t_p')??'no result').slice(0,220)+(events().some(e=>e.i.hook_event_name==='PermissionRequest')?' [PermissionRequest fired]':''))}
   table.push([sandbox,approval,answer||'nothing',...cell])});
@@ -89,7 +90,7 @@ if(!WIN&&spawnSync('tmux',['-V']).status===0)await step('interactive',async()=>{
     if(sandbox==='read-only')console.log(clean(t('capture-pane','-p').stdout).slice(0,900));
     await type('go');await type(WORDS);
     if(sandbox==='read-only'){spawnSync('tmux',['-L','trial'+process.pid,'load-buffer','-'],{input:WORDS+' pasted\nsecond line\nthird',env});t('paste-buffer','-p');await sleep(800);t('send-keys','Enter');await sleep(4000);
-      main=[{id:'a',tool:/spawn_agent$/,args:{message:'SUBAGENT WORK',task_name:'probe'}}];seen=[];await type('go again',9000)}
+      main=[{id:'a',tool:/^spawn_agent$/,args:{message:'SUBAGENT WORK',task_name:'probe'}}];seen=[];await type('go again',9000)}
     show('interactive, '+sandbox);console.log('  doc='+get(DOC)+' guard='+get(GUARD));console.log('  screen: '+clean(t('capture-pane','-p').stdout).slice(-500));t('kill-server')}
 });else console.log('\ninteractive client: not run here (no tmux)');
 for(const c of ends)if(c.exitCode===null)c.kill();
