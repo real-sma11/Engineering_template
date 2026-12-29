@@ -77,13 +77,14 @@ export const statusOf = (text) => {
 };
 
 // Every task box of section 6, however its bullet is written: { line, open, readable, id, body }. `readable` is the
-// form the checks below count ("- [ ] **"); `id` is null for a box without an id such as ABC-001.
+// form the checks below count ("- [ ] **"); `id` is null for a box without an id such as ABC-001. An empty box or one with
+// another mark (~ - / or a no-break space) is open; followed by "(" it is a link.
 export const taskBoxes = (lines) => {
   const from = lines.findIndex((l) => /^## 6\.\s/.test(l));
   const boxes = [];
   for (let i = from + 1; from >= 0 && i < lines.length && !/^## 7\.\s/.test(lines[i]); i++) {
-    const m = /^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\]\s*(.*)$/.exec(lines[i]);
-    if (m) boxes.push({ line: i + 1, open: m[1] === ' ', readable: /^\s*- \[[ xX]\] \*\*/.test(lines[i]), id: /\b[A-Z][A-Z0-9]*-\d+/.exec(m[2])?.[0] ?? null, body: lines[i] });
+    const m = /^\s*(?:[-*+]|\d+[.)])\s+\[(?:([ xX])\]|[~/\u00a0-]?\](?!\())\s*(.*)$/.exec(lines[i]);
+    if (m) boxes.push({ line: i + 1, open: !/[xX]/.test(m[1] ?? ''), readable: /^\s*- \[[ xX]\] \*\*/.test(lines[i]), id: /\b[A-Z][A-Z0-9]*-\d+/.exec(m[2])?.[0] ?? null, body: lines[i] });
     else if (/^#{1,6} /.test(lines[i])) boxes.push(null); // a heading ends the task before it
     else if (boxes.at(-1)) boxes.at(-1).body += `\n${lines[i]}`;
   }

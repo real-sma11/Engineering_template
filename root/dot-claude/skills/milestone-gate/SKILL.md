@@ -112,6 +112,10 @@ The plan cannot be marked ready if any of these holds:
 - that line says FAIL, names a commit that is not on this branch, or names one after which code changed;
 - a task was removed from §6 after the PASS, or the plan file was removed.
 
+A revert keeps the records: `git revert` brings the plan's old text back too, so run
+`git checkout <default branch> -- docs/plans docs/gate-reports` on the revert's branch and commit. Never write a false
+Status to get a revert through.
+
 The guard also refuses without a complete green run of this code. Each refusal says what to do. The scripts catch
 forgetting: they cannot tell whether a result is true or who wrote a line.
 

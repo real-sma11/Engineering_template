@@ -122,6 +122,8 @@ const isCode = (file) => !RECORD.test(file);
 // ---- The plan is closed and its code was checked (plan 009 of the kit, §4.1, §4.2 and §4.5).
 const CHECK_AGAIN = 'have the head checked, then write its hash in "Last check"';
 const OPEN_LINE = /^\*\*Merge with open tasks:\*\* "([^"]*[^"\s][^"]*)" \((\d{4}-\d{2}-\d{2})\)$/;
+// "✅ Done", also in bold, with an emoji mark or with a no-break space.
+const RESULT = /✅\ufe0f?(?:[^\S\r\n]|\*)+Done/;
 const isDate = (d) => {
   const t = new Date(`${d}T00:00:00Z`);
   return !Number.isNaN(t.getTime()) && t.toISOString().startsWith(d);
@@ -174,7 +176,7 @@ const judgePlan = (head, base, number, file, plan) => {
   const name = (b) => b.id ?? `line ${b.line}`;
   const open = plan.boxes.filter((b) => b.open);
   if (open.length > 0) (mayBeOpen ? notes : reasons).push(`${file}: ${open.length} of ${plan.boxes.length} tasks are open: ${five(open.map(name))}`);
-  const bare = plan.boxes.filter((b) => !b.open && !b.body.includes('✅ Done'));
+  const bare = plan.boxes.filter((b) => !b.open && !RESULT.test(b.body));
   if (bare.length > 0) no(`${file}: ${five(bare.map(name))} ticked without "✅ Done" and a result`);
   if (!plan.boxes.some((b) => b.readable)) no(`${file}: no task in section 6 can be read`);
   for (const f of lintText(file, plan.text)) if (f.level === 'FAIL') no(`${file}: ${f.message}`);
@@ -216,21 +218,26 @@ const planClosed = (head, base, branch) => {
     return;
   }
   const before = touched.length > 0 ? plansAt(fork) : [];
+  // A revert of a merged plan brings the plan's old text back too, and then it reads as unfinished.
+  let undone = false;
   for (const n of touched) {
     const [file] = numbered(now, n);
     const [oldFile] = numbered(before, n);
+    const old = oldFile ? readPlan(fork, oldFile) : null;
     if (!file) {
+      undone ||= old.status === 'DONE';
       reasons.push(`${oldFile} was removed: set its Status to SUPERSEDED instead`);
       continue;
     }
     if (twice(n)) continue;
     const plan = readPlan(head, file);
-    const old = oldFile ? readPlan(fork, oldFile) : null;
+    undone ||= old?.status === 'DONE' && !['DONE', 'SUPERSEDED'].includes(plan.status);
     if (plan.status === 'SUPERSEDED') notes.push(`${file} is changed here but not judged: it is SUPERSEDED`);
     else if (plan.status === 'DONE' && old?.status === 'DONE') notes.push(`${file} is changed here but not judged: it was DONE before`);
     else if (plan.status === 'PROPOSED' && old?.status === 'PROPOSED' && plan.boxes.every((b) => b.open)) notes.push(`${file} is changed here but not judged: it is still PROPOSED`);
     else judgePlan(head, base, n, file, plan);
   }
+  if (undone) notes.push('if this is a revert, keep the records as they are on the default branch: git checkout <default branch> -- docs/plans docs/gate-reports');
   if (touched.length === 0) notes.push('no plan found for this branch (a plan branch is named plan/NNN_…): the plan checks do not apply');
 };
 

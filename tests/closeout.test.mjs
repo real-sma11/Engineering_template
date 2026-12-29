@@ -90,18 +90,29 @@ test('plan: a closed plan passes and the answer names its commits, from a subfol
     assert.equal(node(r,script,...args).status,2,args.join(' '));
 });
 test('plan: a Status, a box, a tick, unreadable tasks and an open question are each refused by name',async t=>{
-  const {r,close}=begin(t);
+  const {r,b,close}=begin(t);
   const rows=[
     [plan('IN PROGRESS',one+'\n'+two),P+': Status is "IN PROGRESS", not DONE'],
     [plan('DONE (2026-12-28)',one+'\n'+open),P+': 1 of 2 tasks are open: ABC-002'],
     [plan('DONE (2026-12-28)',one+'\n* [ ] **ABC-002** — b'),P+': 1 of 2 tasks are open: ABC-002'],
+    // A mark other than x is no tick, whatever it means to its author.
+    ...['~','-','/','','\u00a0'].map(c=>[plan('DONE (2026-12-28)',one+'\n- ['+c+'] **ABC-002** — b'),P+': 1 of 2 tasks are open: ABC-002']),
+    [plan('DONE (2026-12-28)',one+'\n- [ ](https://example.com) **ABC-002** — b'),P+': 1 of 2 tasks are open: ABC-002'],
     [plan('DONE (2026-12-28)',one+'\n2. [ ] **ABC-002** — b'),P+': 1 of 2 tasks are open: ABC-002'],
     [plan('DONE (2026-12-28)',one+'\n'+two+'\n'+[3,4,5,6,7,8].map(n=>'- [ ] **ABC-00'+n+'** — c').join('\n')),P+': 6 of 8 tasks are open: ABC-003, ABC-004, ABC-005, ABC-006, ABC-007 and 1 more'],
     [plan('DONE (2026-12-28)',one+'\n- [x] **ABC-002** — b'),P+': ABC-002 ticked without "✅ Done" and a result'],
+    ...[' ✅',' ✅ passed',' ✅\n  * Done when it passes'].map(s=>[plan('DONE (2026-12-28)',one+'\n- [x] **ABC-002** — b'+s),P+': ABC-002 ticked without "✅ Done" and a result']),
+    [plan('DONE (2026-12-28)',one+'\n'+two+'\n  - [x] a step without an id'),P+': line 34 ticked without "✅ Done" and a result'],
     [plan('DONE (2026-12-28)',one.replace('**ABC-001**','✅ **ABC-001**')+'\n'+two.replace('**ABC-002**','✅ **ABC-002**')),P+': no task in section 6 can be read'],
     [done.replace('## 1. S\n\nx','## 1. S\n\n[NEEDS CLARIFICATION: which?]'),P+': unresolved [NEEDS CLARIFICATION: ...] marker at line 12 while Status is DONE (resolve it or move the plan back to PROPOSED)'],
   ];
   await Promise.all(rows.map(async([text,why])=>refused(await closed(r,close({[P]:text})),why)));
+  // The checker saw the odd mark too, so nothing counts as removed.
+  {const text=plan('DONE (2026-12-28)',one+'\n- [~] **ABC-002** — b'), c=commit(r,{...code,[P]:text},b);
+    refused(await closed(r,commit(r,{...code,[P]:text,[G]:header(last(c))},c)),P+': 1 of 2 tasks are open: ABC-002');}
+  // The same words in bold, with an emoji mark or with a no-break space; a link in a list is no task.
+  for(const s of ['✅ **Done**','✅\ufe0f Done','✅\u00a0Done'])passes(await closed(r,close({[P]:plan('DONE (2026-12-28)',one+'\n'+two.replace('✅ Done',s))})));
+  passes(await closed(r,close({[P]:plan('DONE (2026-12-28)',one+'\n'+two+'\n- [-](https://example.com)\n- [](https://example.com)')})));
   // A box in a comment or in fenced code is no task.
   passes(await closed(r,close({[P]:plan('DONE (2026-12-28)',one+'\n'+two+'\n<!-- '+open+' -->\n```\n'+open+'\n```')})));
 });
@@ -185,6 +196,9 @@ test('plan: a clean merge keeps the PASS and a resolved conflict does not, whate
   refused(await closed(r,late,'plan/006_x',{cwd}),after);
   refused(await closed(r,moved,'plan/006_x',{cwd}),after.replace('src/b.mjs','lib'));
   refused(await closed(r,'1234567890123456789012345678901234567890'),'1234567890123456789012345678901234567890 is not in this repository: git fetch origin');
+  const alone=commit(r,base);
+  point(r,'refs/heads/alone',alone);
+  refused(await closed(r,h,'plan/006_x',{base:['--base','alone']}),short(h)+' and the default branch have no common commit here: git fetch origin (in a shallow clone: git fetch --unshallow)');
   refused(await closed(r,h,'plan/006_x',{base:['--base','gone']}),'gone is not in this repository: git fetch origin');
 });
 test('plan: which plan is judged on a plan branch, on another branch, with records only and without a plan',async t=>{
@@ -207,6 +221,11 @@ test('plan: which plan is judged on a plan branch, on another branch, with recor
   refused(await go(proposed,proposed.replace('- [ ] **ABC-001** — a.',one)),notDone('PROPOSED'),P+': 1 of 2 tasks are open: ABC-002',noRecord);
   refused(await go(building,done),noRecord);
   refused(await go(building,null),P+' was removed: set its Status to SUPERSEDED instead');
+  // A revert of a merged plan brings its old text back. The refusal names the way out, and that way is accepted.
+  const kept='if this is a revert, keep the records as they are on the default branch: git checkout <default branch> -- docs/plans docs/gate-reports';
+  for(const after of [proposed,null]){const res=await go(old,after);assert.equal(res.status,1);assert.equal(res.lines.filter(l=>l===kept).length,1,res.stdout)}
+  for(const [before,after] of [[building,null],[proposed,building],[null,proposed]])assert.ok(!(await go(before,after)).lines.includes(kept));
+  passes(await go(old,undefined),none);
   passes(await go(old,old+'\ncorrected\n'),aside('it was DONE before'));
   passes(await go(building,plan('SUPERSEDED by plan 007',open)),aside('it is SUPERSEDED'));
   passes(await go(proposed,proposed+'\nreworded\n'),aside('it is still PROPOSED'));
@@ -315,6 +334,7 @@ test('ci: the newest run that says something decides, on recorded and made-up an
   add([g,dead],draft,failed(dead.id,h,'it did not start',draft));
   const bare=ran('pull_request','success',{quick:'success'});
   add([bare],ready,'run '+bare.id+' has no job "CI gate": see the drift check ci-gate (at '+short(h)+')');
+  add([ran('pull_request','success',{quick:'success','CI gate':'skipped'})],ready,noReady(h));
   const lenient=ran('pull_request','success',{deploy:'skipped','CI gate':'success'});
   add([lenient],ready,lenient.id);
   const red=ran('pull_request','failure',{quick:'failure',linux:'timed_out','CI gate':'failure'});
