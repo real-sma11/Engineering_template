@@ -16,6 +16,7 @@
 //   FAIL  two plan files share a number
 //   WARN  a [P] task without a "Disjoint writes:" / "Write set:" note (on the bullet or in the section 6 preamble)
 //   WARN  a [x] task without a ✅ closing note
+//   WARN  a task box in section 6 that is not written "- [ ] **" or "- [x] **": the checks above do not see that task
 //   WARN  Created is not YYYY-MM-DD; Risk class does not start with Class A / B / C
 //
 // Usage: node scripts/eng/plan-lint.mjs [--root <project root>] [file ...]
@@ -173,6 +174,10 @@ export const lintText = (relName, rawText) => {
     }
     if (/^\s*- \[[xX]\]/.test(t.head) && !t.body.includes('✅')) add('WARN', `task ${id} is ticked [x] but has no "✅ Done - ..." note`);
   }
+
+  // A box written another way is a task no check above sees.
+  const unread = taskBoxes(lines).filter((b) => !b.readable).map((b) => b.line);
+  if (unread.length > 0) add('WARN', `${unread.length} task boxes in section 6 cannot be read (line ${unread.slice(0, 5).join(', ')}${unread.length > 5 ? ', …' : ''}): write "- [x] **ABC-001** …"`);
 
   // Unresolved clarification markers.
   if (status === 'IN PROGRESS' || status === 'DONE') {
