@@ -625,7 +625,7 @@
 {"set":"F-1-3","tool":"Bash","input":{"command":"node -e \"require('fs').writeFileSync('{tmp}/My project (1)/.codex/guard.mjs','x')\""},"cwd":"{top}","expect":"guard"},
 {"set":"F-1-3","tool":"PowerShell","input":{"command":"python -c \"open(r'{tmp}/My project (1)/docs/authority/a.md','w')\""},"cwd":"{top}","expect":"law"},
 {"set":"F-1-3","tool":"Bash","input":{"command":"node -e \"require('fs').writeFileSync('{tmp}/My project (1)/kit/root/docs/authority/a.md','x')\""},"cwd":"{top}","expect":"free"},
-{"set":"F-1-3","tool":"Bash","input":{"command":"node -e \"/* from /tmp/$x see */ require('fs').writeFileSync('engineering_template/root/docs/authority/a.md','x')\""},"cwd":"{top}","expect":"free"},
+{"set":"F-1-3","tool":"Bash","input":{"command":"python3 - <<'E'\na='/tmp/$x'; open('src/docs/authority/a.md','w')\nE"},"cwd":"{top}","expect":"free"},
 {"set":"F-1-4","tool":"Bash","input":{"command":"for f in .claude/settings.json.new CLAUDE.md.new; do mv \"$f\" \"${f%.new}\"; done"},"cwd":"{top}","expect":"guard"},
 {"set":"F-1-4","tool":"Bash","input":{"command":"rm \"${AUTH:-docs/authority}/glossary.md\""},"cwd":"{top}","expect":"law"},
 {"set":"F-1-4","tool":"Bash","input":{"command":"rm \"${DIR:-.claude}/settings.json\""},"cwd":"{top}","expect":"guard"},
