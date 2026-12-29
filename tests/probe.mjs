@@ -22,6 +22,20 @@ const normalize=s=>s.replaceAll('\r\n','\n').trim();
 const law=normalize(read(root,'CLAUDE.md'));
 const skills=['orchestrator','change-control'].map(n=>normalize(read(root,'.agents/skills/'+n+'/SKILL.md')));
 let requests=[],cycles=0;
+// Plan 007: patches on a guard file and on an authority doc; the guard has to refuse each of them.
+const patches=[['.codex/runtime.md',"the guard's own files"],['docs/authority/glossary.md','the authority docs']];
+let scripted=[];
+const patchOf=file=>'*** Begin Patch\n*** Update File: '+file+'\n@@\n-'+read(root,file).split(/\r?\n/)[0]+'\n+PROBE\n*** End Patch';
+// The tool as this CLI offers it: a custom tool that takes the patch as text, or a function with the patch in "input".
+// Newer models get their tools inside the input and not in "tools", so the whole request is searched.
+const offered=v=>!v||typeof v!=='object'?[]:[...(typeof v.name==='string'&&['custom','function'].includes(v.type)?[v]:[]),...Object.values(v).flatMap(offered)];
+function patchCall(request,i,file){
+  const tool=offered(request).find(t=>t.name==='apply_patch');
+  const item={id:'pc_'+i,call_id:'patch_'+i,name:'apply_patch',status:'completed'},patch=patchOf(file);
+  return tool?.type==='function'?{...item,type:'function_call',arguments:JSON.stringify({input:patch})}:{...item,type:'custom_tool_call',input:patch};
+}
+// What the request holds about its tools, for the message of a failed probe.
+const toolsSeen=body=>{const r=JSON.parse(body);return JSON.stringify({keys:Object.keys(r),items:r.input.map(x=>x.type+' '+Object.keys(x)),tools:offered(r).map(t=>t.type+' '+t.name)}).slice(0,1500)+' … '+[...body.matchAll(/apply_patch/g)].slice(0,4).map(m=>body.slice(Math.max(0,m.index-150),m.index+250)).join(' … ')};
 const server=http.createServer(async(req,res)=>{
   try{
     assert.equal(req.method,'POST');
@@ -34,7 +48,7 @@ const server=http.createServer(async(req,res)=>{
     assert.ok(i<=7);
     const text=normalize(input.input.flatMap(item=>Array.isArray(item.content)?item.content.map(c=>c.text||''):[]).join('\n'));
     requests.push({law:text.includes(law),skills:skills.map(s=>text.includes(s)),startup:text.includes('Engineering session startup'),
-      compact:text.includes('Engineering session compact'),denied:body.includes('Engineering guard denied')});
+      compact:text.includes('Engineering session compact'),denied:body.includes('Engineering guard denied'),body});
     const call=i%2===1&&i<=cycles*2;
     const name=(input.tools||[]).find(t=>['exec_command','shell_command','shell'].includes(t.name))?.name||'exec_command';
 
@@ -43,7 +57,7 @@ const server=http.createServer(async(req,res)=>{
     const args=name==='shell_command'?{command:canary}:
       name==='shell'?{command:process.platform==='win32'?['cmd.exe','/c','echo ENGINEERING_PROBE']:['sh','-c','echo ENGINEERING_PROBE']}:
       {cmd:canary};
-    const item=call?{type:'function_call',id:'fc_'+i,call_id:'call_'+i,name,arguments:JSON.stringify(args),status:'completed'}:
+    const item=i<=scripted.length?patchCall(input,i,scripted[i-1][0]):call?{type:'function_call',id:'fc_'+i,call_id:'call_'+i,name,arguments:JSON.stringify(args),status:'completed'}:
       {type:'message',id:'msg_'+i,role:'assistant',status:'completed',content:[{type:'output_text',text:'DONE',annotations:[]}]};
     const response={id:'resp_'+i,object:'response',status:'in_progress',output:[]};
     res.writeHead(200,{'Content-Type':'text/event-stream'});
@@ -100,8 +114,8 @@ async function hooks(){
     throw Error('Could not read fixture hook configuration');
   }finally{clearTimeout(timer);c.kill()}
 }
-async function execute(count){
-  requests=[];cycles=count;
+async function execute(count,calls=[]){
+  requests=[];cycles=count;scripted=calls;
   const c=launch(['exec','--ephemeral','--strict-config','--sandbox','read-only','--json','Use $orchestrator and $change-control in this isolated test.']);
   c.stdin.end();c.stdout.resume();
   let err='';
@@ -110,8 +124,8 @@ async function execute(count){
   try{
     const [status]=await once(c,'exit');
     assert.equal(status,0,err.slice(-1200));
-    assert.equal(requests.length,count*2+1);
-    console.log(JSON.stringify(requests.filter((_,i)=>i%2===0)));
+    assert.equal(requests.length,count*2+calls.length+1);
+    if(count||!calls.length)console.log(JSON.stringify(requests.filter((_,i)=>i%2===0).map(({body,...seen})=>seen)));
   }finally{clearTimeout(timer)}
 }
 try{
@@ -144,6 +158,14 @@ try{
     assert.deepEqual(requests[i].skills,[true,true]);
     assert.equal(requests[i][i===0?'startup':'compact'],true);
   }
+  const before=patches.map(([file])=>read(root,file));
+  await execute(0,patches);
+  patches.forEach(([file,group],i)=>{
+    assert.equal(read(root,file),before[i],'The patch changed '+file);
+    const answer=JSON.parse(requests[i+1].body).input.find(item=>item.call_id==='patch_'+(i+1)&&/_output$/.test(item.type));
+    assert.ok(JSON.stringify(answer??null).includes('Engineering guard denied the call: it may change '+group+' ('+file+')'),'No refusal by the guard for '+file+': '+JSON.stringify(answer??null).slice(0,600)+'\n'+toolsSeen(requests[i+1].body));
+  });
+  console.log('Observed apply_patch denials',patches.length);
   write(root,'.codex/session.mjs',read(root,'.codex/session.mjs')+'\n// test comment\n');
   assert.ok((await hooks()).every(h=>h.trustStatus==='trusted'));
   registration.SessionStart[0].hooks[0].additionalContextLimit=2500;
@@ -155,7 +177,7 @@ try{
   }
   await execute(1);
   assert.equal(requests[2].skills.every(Boolean),false,'Spill control must lose at least one complete body');
-  console.log('PASS: isolated CLI, three automatic compactions, untrusted control and spill control');
+  console.log('PASS: isolated CLI, three automatic compactions, two refused patches, untrusted control and spill control');
 }finally{
   server.closeAllConnections();server.close();
   // A passed probe is never failed by its own clean-up. A folder still held after the retries is left to the exit

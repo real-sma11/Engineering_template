@@ -57,7 +57,7 @@ proof.
 | git | Version history | `git --version` |
 | GitHub CLI (`gh`), signed in with a fine-grained token for this one repository | The AI opens and merges pull requests | `gh auth status` shows your account |
 | Node.js (current LTS) | The kit's scripts run on it, whatever language the product uses | `node --version` |
-| Claude Code, signed in with your account | The AI itself | `claude --version`; you type `/model` to list models |
+| Claude Code 2.1.332 or newer, signed in with your account | The AI itself | `claude --version`; you type `/model` to list models |
 | A choice of CI runner: GitHub's (default) or your own machine | Where the automatic checks run | The first pull request's checks start |
 
 `engineering_template/global/GLOBAL_SETUP.md` has the details. Do these three things in this order.
@@ -120,7 +120,7 @@ Never paste a token into the chat.
 | 3 | The AI reads what exists | It reads your code (if any): stack, commands, CI, repository; it connects the folder to the GitHub repository. In an existing project it also writes an as-built survey: what the code does, the rules it already enforces, and your existing documents | Confirm or correct its "Repository facts" list and survey summary; confirm public or private; say yes to the first push | 5–15 min (longer for a large existing project) | You said yes to the facts |
 | 4 | Interview: fill the authority documents | Batches of up to four questions. What the survey or your documents already answer comes as "what I found" for you to confirm or correct | Answer each batch; choose, per existing document, adopt, merge or archive | 2–4 hours, over one or more sittings (less when much is found) | No required question left open |
 | 5 | Read-back and sign-off | One plain summary per document, each part marked with where it came from (you, an old document, the code). In an existing project, then a list of where your code differs from what you signed | Reply "approved" or say what to change; for each difference, "fix the code" or "change the rule" | 30–60 min | Every document approved; the AI says they are now read-only |
-| 6 | Install the operating system | The AI runs the installer, fills every blank, sets up checks and hooks | Decide on hooks (recommended: on); restart the session when asked | 30–90 min of AI work | The AI reports the drift check with 0 failures and the hook test passed |
+| 6 | Install the operating system | The AI runs the installer, fills every blank, sets up checks and hooks | Decide on hooks (recommended: on); use the default mode; answer the guard's questions, which the AI announces (section 11); restart the session when asked | 30–90 min of AI work | The AI reports the drift check with 0 failures and the hook test passed |
 | 7 | Seed memory and global skills | The AI writes its standing rules into its memory for this project | Say yes to writing the memory folder; yes or no to optional helpers | 10–20 min | The AI confirms the memory is loaded |
 | 8 | Protect the default branch | The setup itself goes through a draft pull request; its first checks run | Set branch protection (section 6) when the AI says the checks exist | 10 min of clicking, plus CI time | The AI has confirmed the protection (or recorded choice (c)) |
 | 9 | Rule the work order, draft plan 001 | The AI proposes the order of the first plans. Your ruling, the setup log and the first handoff are added to the setup pull request, which then merges; after the merge the AI drafts and reviews plan 001 on its own branch | Rule the order; answer any brief | 1–3 hours of AI work | You receive the "setup finished" summary |
@@ -338,12 +338,57 @@ usage.
   change the plan to fit the law. Either is fine; the point is that you choose.
 - **Something is wrong in production.** You deploy the previous version (the procedure is in the architecture
   document); the AI writes a plan for the fix.
+- **The command guard asks you something, or everything is blocked.** See the two parts below.
+
+### When the command guard asks you
+
+The *command guard* is a small program that checks what the AI is about to do. It stops the best-known commands that lose
+work. It also protects two groups of files, and asks you before the AI may change one:
+
+| The question says | What it is about | Say Yes when | Say No when |
+|---|---|---|---|
+| `this may change the guard's own files` | The guard and the settings that start it. An AI that changes them could switch the guard off | The AI told you before what it changes and why: during setup, in an update of the kit, or in a plan about the guard | It comes as a surprise, or you do not understand the reason |
+| `this may change your authority docs` | The written law of the project (section 12) | You ruled exactly this change | You made no such ruling, or the change shown is more than you ruled |
+
+If the AI only wants to read the file, Yes is safe. A Yes counts for that one call. If you are unsure, say No and ask the
+AI to explain: nothing is lost. For the guard's own files Claude Code may show its own words instead of these.
+
+**Sometimes the guard refuses and you see no question.** That depends on the mode Claude Code is in:
+
+- **Default and accept edits:** it asks you about both groups.
+- **Auto:** it asks you about the authority docs. It refuses changes of its own files.
+- **Plan, don't ask, and permission prompts off (bypass permissions):** it refuses both.
+- **Codex:** it refuses both, because Codex cannot show the question.
+
+The AI then asks you to switch to the default mode, or to make the change yourself. A call that names both groups at once
+is refused in every mode; the AI makes two calls instead.
+
+**What the guard does not notice.** It keeps an honest AI from changing these files unseen. It is not a lock. A program
+that writes the file gets past it. So does a rename or a formatter run over the whole `docs/` folder. The AI is told to
+leave your authority docs out of those. Such a change still shows in git, and the verifier compares every change of the
+law with your ruling.
+
+### When the guard cannot run
+
+If the guard is broken, or Node.js is missing, Claude Code blocks every command and every edit of the AI, and shows the
+reason. This is on purpose: the AI stops until the guard works again. You can repair it in one of these ways:
+
+1. **Restore what the message names.** Install Node.js again if it is missing. If a file of the guard is missing or
+   damaged, open a terminal in the project folder and type `git checkout HEAD -- .claude/hooks`. This brings back the
+   last committed version. If that one is broken too, use way 2.
+2. **Let the AI repair it.** Close Claude Code, type `claude --safe-mode` in a terminal in the project folder, and tell
+   the AI what the message said. This one session runs without the guard and without the project's rules, so use it
+   only for the repair. Then close it and start Claude Code as usual.
+
+The guard needs Claude Code 2.1.332 or newer. With an older version, warnings appear at each start: update Claude Code.
 
 ## 12. Changing the law later
 
 Tell the AI in plain words what you want to change. It writes a brief showing the exact change and what it affects.
 Your "yes" is the approval for exactly that change, nothing more. The edit goes through a plan and a pull request,
 the verifier checks the edit matches your words, and the document's change log records the date and your ruling.
+When the AI makes the edit, the command guard asks you once more on screen (section 11). Say Yes if it is the change you
+ruled. A larger change comes as one question, after the AI has shown you the difference.
 
 ---
 
@@ -351,7 +396,7 @@ the verifier checks the edit matches your words, and the document's change log r
 
 | Word | Meaning |
 |---|---|
-| Authority documents | The written law of the project, in `docs/authority/`. Read-only after your sign-off. |
+| Authority documents | The written law of the project, in `docs/authority/`. Read-only after your sign-off: the AI changes them only after your ruling, and the command guard asks you before each such edit. Also called authority docs. |
 | Invariant | A rule a machine can check every time (for example "one customer never sees another's data"). |
 | Registry | A file of exact values the law refers to: limits, error messages, invariants. Code reads them; nobody retypes them. |
 | Plan | A numbered file describing one piece of work, with a checklist; each item says how to prove it is done. |
@@ -405,8 +450,7 @@ removes the parts of the kit that do not apply. The law, the plans, the separate
 **Can I stop halfway through setup?** Yes. Progress is saved after every step; use the resume prompt.
 
 **Where is `engineering_template/` after setup?** The AI offers to delete it; nothing that is installed depends on it.
-Adding a part later needs the folder back, because its installer does that. Keep a copy elsewhere for that and to start
-another project.
+To update the kit (`/update-ekit`), add a part or start another project, a fresh copy of the kit is downloaded.
 
 ---
 
@@ -416,6 +460,30 @@ The kit is four parts: the **rules documents** (the authority documents from the
 (instructions, agents, checks, plans and records), the **live dashboard**, and **Codex**. A normal setup installs the
 first three. You can leave parts out, keep what you already have, and add a part later. The AI runs the commands below;
 you only answer its questions.
+
+### Get a newer version of the kit
+
+The kit improves over time, and your project can follow:
+
+1. Type `/update-ekit` (in Codex `$update-ekit`), or say "Update the engineering kit in this project." The AI downloads
+   a fresh copy of the kit to a folder outside your project (`<kit>` here). It may ask you for the address, and tells
+   you which one it uses.
+2. It looks first with `node <kit>/install.mjs --update --dry-run`, which changes nothing, then runs
+   `node <kit>/install.mjs --update` as a plan, like any other work. If you already have the newest version, it says so
+   and stops. Files you never changed are replaced. In files you did change, the kit's changes are added and yours stay.
+3. Where your text and the kit's disagree, your file is left as it is, and a proposal is put beside it with `.new` at
+   the end of its name. The AI settles each one and removes it. The checks fail while one is left.
+4. Your rules documents are never touched. If the kit has a better wording for one, the AI asks you, and you decide.
+   It also lists standing rules that are new in the kit, and adds to its memory only the ones you say yes to. It notes
+   there which ones you did not want, so that it does not ask again.
+5. You get the result as a pull request, checked like every other change. It is merged only after your yes. Afterwards,
+   start a new session.
+
+This works for every project this kit set up, also an older one. A project from before `/update-ekit` existed gets the
+command with its first update. Its AI does not know the steps yet, so say this once: "Update the engineering kit in this
+project. Clone <the kit's address> into a folder outside the project, and follow 'Updating an older install' in the
+AI_SETUP_GUIDE.md of that clone, not of `engineering_template/`." If the AI changed one of the kit's own scripts for
+your project, the checks show a warning about it, not a failure: ask the AI why it was changed.
 
 ### I already have rules documents
 
@@ -434,17 +502,16 @@ you only answer its questions.
 ### I already have rules documents and Claude, and only need Codex
 
 1. The AI looks at what you have with `node engineering_template/install.mjs --list-components`.
-2. If the Claude Code kit reads "not installed", your Claude setup did not come from this kit. Follow the first example,
-   then come back: your own instructions are merged in and kept.
-3. If it reads "older than this kit", the AI first merges the few files it names, keeps your changes, and commits.
+2. If the Claude Code kit reads "not installed", your Claude setup did not come from this kit. Follow "I already
+   have rules documents", then come back: your own instructions are merged in and kept.
+3. If it reads "older than this kit", the AI first updates the kit in your project, as above. Your changes are kept.
 4. Close Claude Code and Codex. The preview is `node engineering_template/enable-codex.mjs --dry-run`, and the
    installation is `node engineering_template/enable-codex.mjs --apply`. `CODEX_SETUP.md` has the checks around it.
 
 ### Add a part later
 
-1. If the `engineering_template/` folder is gone, put your copy of it back first. The AI runs
-   `node engineering_template/install.mjs --list-components` and brings older files up to date first, as
-   above.
-2. For the dashboard it previews `node engineering_template/install.mjs --only dashboard --dry-run`, then runs
-   `node engineering_template/install.mjs --only dashboard`. Files of the other parts are not touched.
+1. The AI downloads a fresh copy of the kit to a folder outside your project (`<kit>` here), and may ask you for the
+   address. It runs `node <kit>/install.mjs --list-components`, and updates your project first if it is older, as above.
+2. For the dashboard it previews `node <kit>/install.mjs --only dashboard --dry-run`, then runs
+   `node <kit>/install.mjs --only dashboard`. Files of the other parts are not touched.
 3. It adds the last line the installer prints to the setup log, and runs the steps that part needs.

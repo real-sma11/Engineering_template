@@ -35,3 +35,10 @@ Keep a private per-project JSON Lines resume file beyond the worktree. Supply it
 ## Guard behavior
 
 Both Bash and PowerShell must allow a command. The original test corpus contains eight conservative rejections. For the three file-writing heredocs use the approved editor and inspect the resulting file before any separate command. For the two Invoke-Expression variants and the stdin Bash invocation use direct `git status`. Use plain `git stash list` for the escaped spelling. For temporary cleanup use a reviewed fixture helper with a verified temporary path. Never use an alternate tool to bypass a denied operation.
+
+The hook also reads `apply_patch` and every MCP tool. It refuses a patch in which it finds no file line. It refuses each call that may change the guard's own files (`.claude/hooks/`, `.claude/settings.json`, `.claude/settings.local.json`, `.codex/`) or the authority docs (`docs/authority/`, or the folder that `ENG_AUTHORITY_DIR` names in `.claude/settings.json`). Claude Code would ask the owner in most of these cases. Codex cannot show that question, so the answer here is always no.
+
+- **The guard's own files:** the owner changes them with all clients closed.
+- **The authority docs, after an owner's ruling:** copy the files to the scratch folder and edit them there. Show the owner the difference with `git diff --no-index`. Then give the owner one copy command to type in a terminal, for example `cp <scratch>/system_constitution.md <scratch>/README.md docs/authority/` (in PowerShell with a comma between the files). Check the result with `git diff` and commit it; both are allowed.
+- **Reading is allowed** with `cat`, `grep`, `jq`, `git diff` or a script file. `node -e`, `python3 -c`, a checker such as `prettier --check` and an MCP tool that names such a file are refused, even when they only read.
+- **Not noticed:** a script or program that writes the file, and a rename or a formatter run over all of `docs/`. Leave `docs/authority/` out of it.

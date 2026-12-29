@@ -8,7 +8,7 @@
 | codex/version.txt | Source version for the lifecycle record. |
 | codex/.codex/config.toml, hooks.json, runtime.md | Corresponding project .codex files. Discovery, hook registration and operating guide. |
 | codex/.codex/agents/*.toml | Eight native roles beneath .codex/agents. |
-| codex/.codex/files.mjs, guard.mjs, session.mjs, skills.mjs, watch.mjs | Corresponding .codex programs for file checks, shell guard, startup, refresh and supervision. |
+| codex/.codex/files.mjs, guard.mjs, session.mjs, skills.mjs, watch.mjs | Corresponding .codex programs for file checks, the guard (shell, patches, MCP tools), startup, refresh and supervision. |
 | Filled .claude/skills tree | Generated .agents/skills mirror. Edit originals only. |
 | Generated .codex/inventory.json | Project-specific managed paths, canonical hashes, type and adoption metadata. |
 | tests/ (tests/README.md: how to run them; tests/fixtures/base-install/: the recorded default install and how to regenerate it) and .github/workflows/ci.yml | Kit-only checks. Outside the installation payload. |
@@ -33,7 +33,7 @@ project has.
 
 | Template path | Installed path | Purpose |
 |---|---|---|
-| `components.json` | stays in the template | The parts, what each needs and writes, and how the text files name the owner's own rules documents. Read by `install.mjs` and the tests |
+| `components.json` | stays in the template | The parts, what each needs and writes, and how the text files name the owner's own rules documents. Also which files are records and which the setup fills in the kit folder. Read by `install.mjs`, `update.mjs` and the tests |
 | `keep_authority/invariant_registry.json`, `keep_authority/registries/*.json` | `<kept folder>/` under the same names, only with `--keep-authority` and only the ones the owner lacks | Empty, signed-off lists that the kit's rules read |
 | `keep_authority/invariant_registry.md` | `<kept folder>/invariant_registry.md`, under the same condition | How to read and change the invariant registry |
 
@@ -52,7 +52,8 @@ project has.
 | `infographic.html` | stays in the template | One-page picture of the roles, the nine setup steps, the authority stack and the loop. `README.md` carries the same text: change both together |
 | `grok_implement.md` | stays in the template | Reference only, not used by setup: a comparison of what would have to change for the installed kit to run under Grok instead of Claude Code. Nothing in it has been applied to the kit |
 | `grok_implement.html` | stays in the template | A readable copy of `grok_implement.md` for a browser. The `.md` is the source |
-| `install.mjs` | stays in the template | Copies `root/` into the project; never overwrites (writes `<name>.new` instead); appends missing `.gitignore` lines; prints an `installer-run:` line for the setup log and refuses a second run of the same parts once that line is there (unless `--force`, which refuses to overwrite a file with uncommitted changes). `--list-components` shows the parts and what a project has; `--only` / `--skip` choose parts; `--keep-authority <folder>` keeps the owner's rules documents; `--show <path>` prints one file as it would be written |
+| `install.mjs` | stays in the template | Copies `root/` into the project; never overwrites (writes `<name>.new` instead); appends missing `.gitignore` lines; prints an `installer-run:` line for the setup log and refuses a second run of the same parts once that line is there (unless `--force`, which refuses to overwrite a file with uncommitted changes). `--list-components` shows the parts and what a project has; `--only` / `--skip` choose parts; `--keep-authority <folder>` keeps the owner's rules documents; `--show <path>` prints one file as it would be written; `--update` brings an installed project to this version (`update.mjs`) |
+| `update.mjs` | stays in the template | The code behind `install.mjs --update [--from <commit>] [--dry-run]`: replaces what the project never changed, merges what it did, writes `<name>.new` where the two disagree, and only names rules documents and records. Never commits. Needs the kit's git history, so it runs from a fresh clone |
 
 ## `authority_interview/`
 
@@ -129,8 +130,8 @@ Copied by the setup AI (phase 6, with the owner's yes) into Claude Code's memory
 | `root/docs/templates/verifier_brief.md` | `docs/templates/verifier_brief.md` | Brief for the pre-merge verifier |
 | `root/docs/templates/review_findings.md` | `docs/templates/review_findings.md` | Findings file for a review round, fix-check or verification |
 | `root/docs/templates/gate_report.md` | `docs/templates/gate_report.md` | Per-plan gate record (`gates.md`) |
-| `root/dot-claude/settings.template.json` | `.claude/settings.json` | Registers the two hooks; sets `ENG_DEFAULT_BRANCH` and the database settings the drift check reads (`ENG_DB_MIGRATIONS_DIR`, `ENG_DB_SETUP_SCRIPT`, `ENG_DB_REQUIRE_RLS`) |
-| `root/dot-claude/hooks/guard-bash.mjs` | `.claude/hooks/guard-bash.mjs` | Blocks commands that lose work or bypass checks; `--self-test` |
+| `root/dot-claude/settings.template.json` | `.claude/settings.json` | Registers the two hooks: the guard for commands, edits, MCP tools and commands a skill runs while it loads (a call is blocked when the guard cannot run), and the session start; sets `ENG_DEFAULT_BRANCH` and the database settings the drift check reads (`ENG_DB_MIGRATIONS_DIR`, `ENG_DB_SETUP_SCRIPT`, `ENG_DB_REQUIRE_RLS`) |
+| `root/dot-claude/hooks/guard-bash.mjs` | `.claude/hooks/guard-bash.mjs` | Blocks commands that lose work or bypass checks; asks the owner before a change of the guard's own files or the authority docs, or refuses it where it cannot ask; `--self-test` |
 | `root/dot-claude/hooks/session-start.mjs` | `.claude/hooks/session-start.mjs` | Points each new session at the handoff, memory and work order |
 | `root/dot-claude/agents/planner.md` | `.claude/agents/planner.md` | Drafts and revises plans |
 | `root/dot-claude/agents/design-reviewer.md` | `.claude/agents/design-reviewer.md` | Design lens of a review round |
@@ -144,6 +145,7 @@ Copied by the setup AI (phase 6, with the owner's yes) into Claude Code's memory
 | `root/dot-claude/skills/orchestrator/SKILL.md` | `.claude/skills/orchestrator/SKILL.md` | Running a session: delegate, verify, merge, report |
 | `root/dot-claude/skills/change-control/SKILL.md` | `.claude/skills/change-control/SKILL.md` | Risk class, numbering, branch and PR law, sign-offs, records |
 | `root/dot-claude/skills/feature/SKILL.md` | `.claude/skills/feature/SKILL.md` | `/feature`: guided questions that turn the owner's idea into an approved note and a plan |
+| `root/dot-claude/skills/update-ekit/SKILL.md` | `.claude/skills/update-ekit/SKILL.md` | `/update-ekit`: fetches the newest kit and follows its update steps, up to a pull request the owner approves |
 | `root/dot-claude/skills/plan-authoring/SKILL.md` | `.claude/skills/plan-authoring/SKILL.md` | Writing a plan to the format |
 | `root/dot-claude/skills/spec-extraction/SKILL.md` | `.claude/skills/spec-extraction/SKILL.md` | Turning a spec into design and tasks |
 | `root/dot-claude/skills/design-review/SKILL.md` | `.claude/skills/design-review/SKILL.md` | Running a design-review round |
@@ -163,7 +165,7 @@ Copied by the setup AI (phase 6, with the owner's yes) into Claude Code's memory
 | `root/scripts/eng/plan-lint.mjs` | `scripts/eng/plan-lint.mjs` | Checks plan files against the format |
 | `root/scripts/eng/next-plan-number.mjs` | `scripts/eng/next-plan-number.mjs` | Prints the next plan or handoff number across this checkout, every branch, every worktree and the names of `plan/NNN_*` (or `handoff/NNN_*`) branches (`--kind handoff`, `--explain`; run `git fetch --prune` first) |
 | `root/scripts/eng/closeout-guard.mjs` | `scripts/eng/closeout-guard.mjs` | `--may-ready-or-merge <N>`: one ready PR, up to date; `--may-push <dir>`: not on the default branch, clean tree |
-| `root/scripts/eng/drift-check.mjs` | `scripts/eng/drift-check.mjs` | Documents-agree-with-code checks (nine, including every CI job under the gate, the setup script mirroring the migrations, row-level security on every table); `--strict` after setup |
+| `root/scripts/eng/drift-check.mjs` | `scripts/eng/drift-check.mjs` | Documents-agree-with-code checks (twelve, including the kit files against the kit record, every CI job under the gate, the setup script mirroring the migrations, row-level security on every table); `--strict` after setup |
 | `root/scripts/dashboard/collect.mjs` | `scripts/dashboard/collect.mjs` | Collects the facts (plan files, git, `gh`, the hand-kept config) and writes the live dashboard `.project-map/dashboard/index.html`, `publish.html` and `data.json`; `--init` creates the config folder from `config.example/`; `--repo` / `--out` / `--config` |
 | `root/scripts/dashboard/common.mjs` | `scripts/dashboard/common.mjs` | Shared by the dashboard scripts: options, folders, settings and their defaults, running a command, finding the Claude Code CLI |
 | `root/scripts/dashboard/tokens.mjs` | `scripts/dashboard/tokens.mjs` | Token counts from the local Claude Code session logs of this project and its plan worktrees (numbers only; never message text) |
@@ -191,6 +193,7 @@ Copied by the setup AI (phase 6, with the owner's yes) into Claude Code's memory
 | Path | Written in | Purpose |
 |---|---|---|
 | `docs/gate-reports/authority-setup/setup_log.md` | phase 0 onward | Setup progress, token values, decisions; read on resume |
+| `docs/gate-reports/authority-setup/kit_record.json` | phase 5, by `install.mjs`; again by each `--update` | Which kit version each part came from, and a digest of each kit file as installed. Committed, never edited; read by `--update` and the drift check |
 | `docs/gate-reports/authority-setup/interview_record.md` | phase 3 | Every question and answer; the audit trail of the sign-off |
 | `docs/gate-reports/authority-setup/product_brief.md` | phase 3 | The one-page product brief the owner approved, unless it was skipped |
 | `docs/gate-reports/authority-setup/as_built_survey.md` | phase 2 (existing projects) | What the code does, the rules it enforces, the documents inventory, contradictions |

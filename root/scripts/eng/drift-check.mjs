@@ -4,6 +4,10 @@
 // Built-in checks (each is one entry of the CHECKS array below; add your own entries to the array):
 //   plan-lint            runs scripts/eng/plan-lint.mjs over docs/plans
 //   authority-json       every docs/authority/**/*.json parses
+//   kit-files            only when the setup log records an installation or docs/gate-reports/authority-setup/kit_record.json
+//                        exists. FAIL: the record is missing or damaged; "<path>.new" stands beside a file of the kit; a
+//                        file of the kit has a line that starts with a conflict mark (seven <, | or > and a space).
+//                        WARN, with --strict too: a program (.mjs) of the kit is missing or differs from the kit's text
 //   authority-map        only when the owner keeps their own rules documents: ENG_AUTHORITY_DIR is set in
 //                        .claude/settings.json ("env"), or the setup log records a kept folder; a project without
 //                        either never sees this check. <folder>/authority_map.json lists the documents, their roles and
@@ -721,11 +725,12 @@ const AUTHORITY_ROLES = new Set(['constitution', 'architecture', 'build_sequence
 // The rule for every stored path (install.mjs and .claude/hooks/session-start.mjs carry the same one): no empty, ".",
 // ".." or ".git" name, no \, : or control character, no dot or space at the end of a name, no link. Returns null when
 // the path is safe, else "name" or "link".
+const safeName = (name) => Boolean(name) && !/^(?:\.{1,2}|\.git)$/i.test(name) && !/[\\:\0-\x1f\x7f]|[. ]$/.test(name);
 const unsafePart = (root, rel) => {
   if (typeof rel !== 'string') return 'name';
   let p = root;
   for (const name of rel.split('/')) {
-    if (!name || /^(?:\.{1,2}|\.git)$/i.test(name) || /[\\:\0-\x1f\x7f]|[. ]$/.test(name)) return 'name';
+    if (!safeName(name)) return 'name';
     p = path.join(p, name);
     try {
       if (lstatSync(p, { throwIfNoEntry: false })?.isSymbolicLink()) return 'link';
@@ -756,7 +761,7 @@ const textDigest = (bytes) => {
 // Read-only git in the project, without overrides from the environment; null when git fails.
 const gitRead = (root, ...args) => {
   const env = { ...process.env };
-  for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_PREFIX', 'GIT_NAMESPACE']) delete env[k];
+  for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_PREFIX', 'GIT_NAMESPACE', 'GIT_LITERAL_PATHSPECS', 'GIT_GLOB_PATHSPECS', 'GIT_NOGLOB_PATHSPECS', 'GIT_ICASE_PATHSPECS']) delete env[k];
   try {
     return execFileSync('git', ['-C', root, ...args], { env, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28, timeout: 30000, windowsHide: true }).toString();
   } catch {
@@ -1032,8 +1037,60 @@ function codexIntegrity(ctx) {
   return [];
 }
 
+// The files the kit installed: kit_record.json holds the kit commit of each part and a digest of each file as installed.
+// install.mjs writes it and carries the same rules for what it may hold.
+const KIT_RECORD = 'docs/gate-reports/authority-setup/kit_record.json';
+const INSTALLED = /installer-run: \S+ files-created=\d+ written-as-new=\d+ overwritten=\d+\s*$/;
+const KIT_PARTS = new Set(['authority', 'claude', 'dashboard']);
+const hasKitFiles = (ctx) => ctx.exists(KIT_RECORD) || (ctx.exists(SETUP_LOG) && ctx.read(SETUP_LOG).split(/\r?\n/).some((l) => INSTALLED.test(l)));
+// Why the record cannot be used, or null.
+const kitRecordFault = (r) => {
+  if (!isRecord(r) || r.schema !== 1 || !isRecord(r.parts) || !isRecord(r.files)) return 'it must be an object with "schema": 1, "parts" and "files"';
+  for (const [id, commit] of Object.entries(r.parts)) {
+    if (!KIT_PARTS.has(id)) return `unknown part ${JSON.stringify(id)}`;
+    if (commit !== null && !(typeof commit === 'string' && /^[0-9a-f]{40}$/.test(commit))) return `the commit of "${id}" is ${JSON.stringify(commit)}, not 40 hexadecimal characters or null`;
+  }
+  for (const [p, sum] of Object.entries(r.files)) {
+    if (!p.split('/').every(safeName)) return `unsafe path ${JSON.stringify(p)}`;
+    if (sum !== null && !(typeof sum === 'string' && /^[0-9a-f]{64}$/.test(sum))) return `the digest of ${p} is not 64 hexadecimal characters or null`;
+    if (sum === null && p.endsWith('.mjs')) return `the digest of ${p} is null`;
+  }
+  return null;
+};
+function kitFiles(ctx) {
+  const fail = (message) => ({ level: 'FAIL', message });
+  if (!ctx.exists(KIT_RECORD)) return [fail('this project has no kit record. Run install.mjs --update; if the record was deleted, restore it from git')];
+  let record;
+  try {
+    record = JSON.parse(ctx.read(KIT_RECORD).replace(/^\uFEFF/, ''));
+  } catch (e) {
+    return [fail(`${KIT_RECORD} is damaged: it is not valid JSON: ${e.message}`)];
+  }
+  const fault = kitRecordFault(record);
+  if (fault) return [fail(`${KIT_RECORD} is damaged: ${fault}`)];
+  const out = [];
+  for (const [p, sum] of Object.entries(record.files)) {
+    if (present(path.join(ctx.root, `${p}.new`))) out.push(fail(`${p}.new waits beside ${p}: merge it, then delete it`));
+    let bytes = null;
+    try {
+      bytes = readFileSync(path.join(ctx.root, p));
+    } catch {
+      // deleted by the project
+    }
+    const lines = bytes && !bytes.includes(0) ? bytes.toString('utf8').split('\n') : [];
+    const n = lines.findIndex((l) => /^(?:<{7}|\|{7}|>{7}) /.test(l));
+    if (n >= 0) out.push(fail(`${p} has a conflict mark in line ${n + 1}: "${lines[n].slice(0, 7)}"`));
+    // The setup fills the text files and never changes a program, so a difference there is a decision or an accident.
+    if (p.endsWith('.mjs') && !(bytes && textDigest(bytes) === sum)) {
+      out.push({ level: 'WARN', message: `${p} ${bytes ? "differs from the kit's text" : 'is missing'}. Allowed: the plan that changed it says why, and an update merges it` });
+    }
+  }
+  return out;
+}
+
 export const CHECKS = [
   { name: 'codex-integrity', description: 'activated Codex files, lifecycle and skill parity', run: codexIntegrity },
+  { name: 'kit-files', description: 'the kit record, unmerged .new files, conflict marks and changed programs', run: kitFiles },
   { name: 'authority-map', description: "the owner's own rules documents equal the map and approvals the owner gave", run: authorityMap },
   {
     name: 'plan-lint',
@@ -1496,7 +1553,7 @@ export const runChecks = (root, { strict = false, checks = CHECKS } = {}) => {
     exists: (rel) => existsSync(path.join(root, rel)),
     walk: (dir, accept) => walk(path.join(root, dir), accept),
   };
-  return checks.filter(c=>(c.name!=='codex-integrity'||codexTrace(ctx))&&(c.name!=='authority-map'||keptAuthority(ctx)!==null)).map((c) => {
+  return checks.filter(c=>(c.name!=='codex-integrity'||codexTrace(ctx))&&(c.name!=='kit-files'||hasKitFiles(ctx))&&(c.name!=='authority-map'||keptAuthority(ctx)!==null)).map((c) => {
     let findings;
     try {
       findings = c.run(ctx);

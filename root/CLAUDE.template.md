@@ -61,9 +61,12 @@ documents a task must load.
 to the owner. Do not resolve the conflict yourself. Do not assume the code is right and the document is wrong.
 
 **Authority documents are read-only.** No agent edits a file in `docs/authority/` without an explicit owner ruling
-that decides the change. Such a ruling is the sign-off for exactly the edit it describes, no second prompt needed.
-The pre-merge verifier confirms the authority diff matches the ruling word for word; anything beyond it goes back to
-the owner. Implementation specs in `docs/implementation/` are editable by plans.
+that decides the change. Such a ruling is the sign-off for exactly the edit it describes. The command guard still
+asks the owner on screen before each call that may change a file in `docs/authority/`, and refuses it where it cannot
+ask. Get the ruling first; make a larger ruled edit in one call (`change-control` §4). Leave `docs/authority/` out of
+every bulk rename and formatter run: the guard does not see those. The pre-merge verifier confirms the authority diff
+matches the ruling word for word; anything beyond it goes back to the owner. Implementation specs in
+`docs/implementation/` are editable by plans.
 
 ---
 
@@ -374,8 +377,8 @@ Which skills each role loads first is listed in `.claude/skills/README.md`; the 
   `merge`, `rebase`, `pull`, `push`). Read-only `git show`, `git diff`, `git log`, `git status` are allowed. A
   verifier that reset a shared checkout is how uncommitted work gets lost.
 - Never `git stash`, in any checkout or worktree: commit work in progress on a branch instead.
-- The command guard (`.claude/hooks/guard-bash.mjs`, on the Bash and PowerShell tools) is a **backstop, not a
-  guarantee**. It reads options the way git does (`--har` is `--hard`) and applies Bash brace expansion. It blocks: `git
+- The command guard (`.claude/hooks/guard-bash.mjs`) is a **backstop, not a guarantee**. For Bash and PowerShell
+  commands, it reads options the way git does (`--har` is `--hard`) and applies Bash brace expansion. It blocks: `git
   stash` (except `list` / `show`); `git reset --hard`; `git clean -f` or `-i` (a dry run `-n` passes), and `git clean`
   when `clean.requireForce` is off; commands that throw away uncommitted changes — `git checkout -f`, `git checkout .`,
   `git checkout -p`, `git checkout -- <file>` and `git restore <file>` even on a clean file (ask the owner, or use the
@@ -414,6 +417,24 @@ Which skills each role loads first is listed in `.claude/skills/README.md`; the 
   shell profile, git config or hooks written straight into their files, code that assembles a git command from pieces,
   other `gh` commands, deletes of any other folder, deletes by other programs. The script's header is the full
   description of what it blocks and what it does not. A command it lets through is not thereby allowed.
+- **The guard refuses a call it cannot read:** broken input, a command that is not a text, commands nested more than
+  five levels deep, and any call during an error of its own. Write the command more simply. If plain commands fail too,
+  tell the owner. If the guard cannot run at all, Claude Code blocks every command, edit and MCP call until it is
+  repaired.
+- **The guard protects two groups of files,** in every copy of the project: the guard's own files (`.claude/hooks/`,
+  `.claude/settings.json`, `.claude/settings.local.json`, `.codex/`) and the authority docs (everything in
+  `docs/authority/`). It checks commands, the edit tools, MCP tools, and commands that a skill runs while it loads.
+  - In the default and accept-edits modes it asks the owner on screen before each call that may change such a file.
+  - In auto mode it asks about the authority docs and refuses a change of its own files.
+  - In plan, don't-ask and bypass permissions mode, and in Codex, it refuses both.
+  - It always refuses a call that names both groups (make two calls), a command that a skill runs while it loads, and
+    every such call while a skill, agent or command file holds a `PermissionRequest` hook.
+  - After a refusal, ask the owner to switch to the default mode or to make the change by hand. Never look for another
+    way, and never use a script file to get around the question.
+  - Read these files with Read, `cat`, `grep`, `jq` or a script file. `node -e`, `python3 -c`, a checker such as
+    `prettier --check` and an MCP tool count as a change, even when they only read.
+  - **Not noticed:** a script or program that writes the file; a rename or a formatter run over all of `docs/`; a whole
+    folder deleted, copied or unpacked over them. Leave `docs/authority/` out of every such run.
 - Delete a worktree when its work has merged: `git worktree remove --force <path>`, then `git worktree prune`, then
   delete its local branch. Never delete a worktree folder with a recursive shell delete: on Windows it can follow a
   `node_modules` junction into another checkout.
@@ -740,6 +761,7 @@ one should be written.
 | `orchestrator` | Running a session: picking the next work, delegating, verifying, keeping context lean |
 | `change-control` | Starting or changing any plan: risk class, numbering, branch, PR and merge law, what needs owner sign-off |
 | `feature` | The owner wants something new: a few guided questions, an approved note, then a plan (`/feature`) |
+| `update-ekit` | The owner wants the newest version of the engineering kit in this project (`/update-ekit`) |
 | `plan-authoring` | Drafting or revising a plan file to the format above |
 | `spec-extraction` | Turning governing documents into schemas, algorithms, invariants, errors, bounds, tests and tasks |
 | `design-review` | Running a design review round: lenses, evidence bar, severities, review history |

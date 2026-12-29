@@ -1,6 +1,7 @@
 {
   "exit": 1,
   "stdout": [
+    "PASS kit-files",
     "PASS plan-lint",
     "PASS authority-json",
     "PASS invariants",
@@ -70,7 +71,7 @@
     "FAIL db-rls-coverage",
     "    FAIL set ENG_DB_REQUIRE_RLS in .claude/settings.json (\"env\") to \"yes\" (every table has row-level security on: required when clients can reach the database directly) or \"no\" (architecture §8 says why not)",
     "PASS index-paths",
-    "drift-check: PASS 5 / WARN 1 / FAIL 3",
+    "drift-check: PASS 6 / WARN 1 / FAIL 3",
     ""
   ],
   "stderr": [

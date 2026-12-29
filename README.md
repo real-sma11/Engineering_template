@@ -34,13 +34,19 @@ folder and paste the second box from `START_PROMPT.md`. Progress is saved in
 later: `node engineering_template/install.mjs --list-components` shows the four parts and what your project has.
 `HUMAN_GUIDE.md` section 15 has the examples.
 
+**Getting a newer version later.** Type `/update-ekit` (in Codex `$update-ekit`). A project from before that command
+needs one sentence the first time: `HUMAN_GUIDE.md` section 15 has it. The AI fetches a fresh copy of the kit and runs
+`node <kit>/install.mjs --update --dry-run` to show what would change, then the same without `--dry-run`. Your own
+changes are kept. Where your text and the kit's disagree, your file stays as it is and the AI settles the proposal, a file ending in `.new`, beside it. Your
+rules documents are never touched, and the result is a pull request that is merged only after your yes.
+
 ## When setup is finished
 
 The setup ends with its own pull request merged (carrying the ruled work order and the first handoff), then plan 001
 drafted and reviewed on its own branch, with a second handoff that rides plan 001's pull request. After that the
 project no longer needs this folder: everything it installs lives in `CLAUDE.md`, `docs/`, `.claude/`, `.github/`,
-`scripts/eng/` and the AI's memory. The setup AI offers to delete `engineering_template/`; keep a copy elsewhere
-to start another project with it or to add a part to this one later. The folder is never committed to the project's repository.
+`scripts/eng/` and the AI's memory. The setup AI offers to delete `engineering_template/`. A later
+update or an added part uses a fresh copy of the kit instead. The folder is never committed to the project's repository.
 
 ## Start a new project on an AI-run engineering process
 
@@ -125,8 +131,8 @@ The five reviews are numbered in the Review column. A task is ticked only when i
 | `CLAUDE.md` | The project's standing instructions | Loaded every session: the authority stack, plan format, roles, git workflow, forbidden patterns |
 | `docs/authority/` | Constitution, architecture, build sequence, invariant registry, registries, glossary | The law the AI works under and cannot change |
 | `.claude/agents/` | Eight role files | Each agent's job, tools, model tier and hard rules |
-| `.claude/skills/` | Seventeen step-by-step protocols | Orchestration, change control, new features, plan authoring, design review, build stage, verifier, gates, briefs, handoff |
-| `.claude/hooks/` + `settings.json` | A command guard and a session-start reminder | A backstop that blocks the best-known commands that lose work, and points a new session at the handoff. It is not a guarantee. |
+| `.claude/skills/` | Eighteen step-by-step protocols | Orchestration, change control, new features, kit updates, plan authoring, design review, build stage, verifier, gates, briefs, handoff |
+| `.claude/hooks/` + `settings.json` | A command guard and a session-start reminder | A backstop that blocks the best-known commands that lose work, and asks the owner before the AI changes the guard's own files or the authority docs (or refuses, where it cannot ask). It points a new session at the handoff. It is not a guarantee. |
 | `scripts/eng/` | Plan lint, next plan number, close-out guard, drift check | Rules enforced by a script instead of remembered: plan format, every test in CI, the database setup script matching the migrations, access rules on every table |
 | `.github/workflows/ci.yml` | Drift check, build and test, integration tests on a database built from the setup script, a gate job | Every kind of test runs before a merge; a skipped job can never show green |
 | `docs/templates/` and shells | Plan, brief, findings, gate report, handoff; follow-ups, manual checks, launch list, plan sequence | Every record has one place and one shape |
@@ -134,7 +140,8 @@ The five reviews are numbered in the Review column. A task is ticked only when i
 
 ### 6. Rules that keep it safe
 
-- The AI never invents a rule, raises a limit or edits an authority document on its own.
+- The AI never invents a rule, raises a limit or edits an authority document on its own. The command guard asks the owner
+  on screen before such an edit.
 - Every finding from a review is fixed. Nothing is waved through as "minor".
 - The builder never checks its own work: a different agent does.
 - Tests are written first and shown failing for the stated reason. A run that tested nothing is a failure, and every
@@ -184,6 +191,7 @@ Details: `root/scripts/dashboard/README.md` (installed as `scripts/dashboard/REA
 | `grok_implement.md` (+ `.html`) | Reference only: what would change to run the kit under Grok instead of Claude Code. Setup does not use it | Stays in this folder |
 | `authority_interview/` | The question bank, the protocol the AI uses to interview the owner, the forms for the product brief and a client questionnaire, and the survey that scans an existing project to prefill facts and sort its old documents | Stays in this folder |
 | `install.mjs` | The installer: copies `root/`, or chosen parts of it, into the project, never overwriting the owner's files | Stays in this folder |
+| `update.mjs` | The update: `install.mjs --update` brings a project to this version of the kit and keeps the project's own changes | Stays in this folder |
 | `components.json`, `keep_authority/` | The four parts as data, and the empty lists the kit adds beside rules documents the owner keeps | Stay in this folder; an added list goes into the kept folder |
 | `root/CLAUDE.template.md` | The project's standing instructions for the AI | `CLAUDE.md` at the project root |
 | `root/docs/` | The authority documents (the law), templates and record files | `docs/` |

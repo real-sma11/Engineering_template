@@ -1,6 +1,7 @@
 {
   "exit": 1,
   "stdout": [
+    "PASS kit-files",
     "PASS plan-lint",
     "FAIL authority-json",
     "    FAIL docs/authority does not exist",
@@ -12,7 +13,7 @@
     "PASS db-setup-mirror",
     "PASS db-rls-coverage",
     "PASS index-paths",
-    "drift-check: PASS 7 / WARN 0 / FAIL 2",
+    "drift-check: PASS 8 / WARN 0 / FAIL 2",
     ""
   ],
   "stderr": [

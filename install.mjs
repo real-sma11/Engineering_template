@@ -24,6 +24,9 @@
 //                              kit's text files then name those documents, and the kit adds only the empty lists its rules
 //                              need. Nothing in the folder is ever overwritten, with --force neither
 //   --show <path>              prints one file exactly as it would be written, and writes nothing
+//   --update                   brings an installed project to this kit's last commit and never overwrites the project's own
+//                              changes (update.mjs). --from <commit> names the version to compare with when the command
+//                              asks for it; --dry-run prints the same list and writes nothing
 //
 // Everything is checked before the first write: a refused run changes nothing, and a stopped run is finished by running
 // the same command again. Only the one file it was writing when it stopped can be cut short. If the run was creating it,
@@ -35,7 +38,9 @@
 //   installer-run: <UTC date and time, e.g. 2026-01-31T09:15:00Z> files-created=<n> written-as-new=<n> overwritten=<n>
 // and with chosen parts or a kept folder the same line behind its parts:
 //   installer-components: <part>,<part> [authority=kept:<folder>] installer-run: ...
-// It is recorded in docs/gate-reports/authority-setup/setup_log.md, on its own or inside an Events entry such as
+// It also writes, as its last file, docs/gate-reports/authority-setup/kit_record.json: the kit commit of each part and a
+// digest of each kit file as installed. It is committed with the project; --update and the drift check read it.
+// The line is recorded in docs/gate-reports/authority-setup/setup_log.md, on its own or inside an Events entry such as
 // "- <date> phase 5: installer-run: ...". A part that file records is REFUSED on a later run (exit 1), dry runs included,
 // because a second run after the documents were filled writes a ".new" copy of every filled file. --force overrides the
 // refusal and overwrites changed files; it refuses, before any write, when one of them is untracked or has uncommitted
@@ -44,7 +49,7 @@
 //
 // Usage (from the project's root, which must be a git repository):
 //   node engineering_template/install.mjs [--list-components] [--only a,b | --skip a,b] [--keep-authority <folder>]
-//                                         [--show <path>] [--dry-run] [--force]
+//                                         [--show <path>] [--dry-run] [--force] [--update [--from <commit>]]
 //
 // Exit codes: 0 = done (or dry run done), 1 = refused: the setup log records these parts or another choice of rules
 // documents, 2 = usage error or precondition not met (no root/ folder, not a git repo, a part that lacks what it needs, a
@@ -58,7 +63,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const USAGE =
-  'Usage: node engineering_template/install.mjs [--list-components] [--only a,b | --skip a,b] [--keep-authority <folder>] [--show <path>] [--dry-run] [--force]';
+  'Usage: node engineering_template/install.mjs [--list-components] [--only a,b | --skip a,b] [--keep-authority <folder>] [--show <path>] [--dry-run] [--force] [--update [--from <commit>]]';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const srcRoot = path.join(here, 'root');
@@ -82,8 +87,9 @@ const VALUES = {
   '--skip': 'needs a list of parts, for example --skip dashboard.',
   '--keep-authority': 'needs the folder that holds your rules documents.',
   '--show': 'needs a path.',
+  '--from': 'needs a commit of the kit.',
 };
-const FLAGS = new Set(['--dry-run', '--force', '--help', '-h', '--list-components']);
+const FLAGS = new Set(['--dry-run', '--force', '--help', '-h', '--list-components', '--update']);
 const parseArguments = (args) => {
   const o = {};
   for (let i = 0; i < args.length; i++) {
@@ -99,6 +105,8 @@ const parseArguments = (args) => {
   }
   const others = (...allowed) => Object.keys(o).some((k) => !allowed.includes(k));
   if (!o['--help'] && !o['-h']) {
+    if (o['--update'] && others('--update', '--from', '--dry-run')) refuse(`--update takes no other option than --from and --dry-run. ${USAGE}`);
+    if ('--from' in o && !o['--update']) refuse(`--from works only with --update. ${USAGE}`);
     if (o['--list-components'] && others('--list-components')) refuse(`--list-components takes no other option. ${USAGE}`);
     if ('--show' in o && others('--show', '--keep-authority')) refuse(`--show takes no other option than --keep-authority. ${USAGE}`);
     if ('--only' in o && '--skip' in o) refuse(`--only and --skip cannot be combined. ${USAGE}`);
@@ -109,7 +117,12 @@ const parseArguments = (args) => {
 // ---- The parts (components.json) ----
 
 const kitData = () => JSON.parse(readFileSync(path.join(here, 'components.json'), 'utf8'));
-const inPart = (part, rel) => part.paths.some((p) => (p.endsWith('/') ? rel.startsWith(p) : rel === p));
+const under = (paths, rel) => paths.some((p) => (p.endsWith('/') ? rel.startsWith(p) : rel === p));
+const inPart = (part, rel) => under(part.paths, rel);
+// The part of an installed path, also of a path that only an earlier kit had.
+const partOf = (parts, rel) => parts.find((p) => under(p.paths.map(installedPath), rel))?.id;
+// The setup fills these files inside the kit folder, before the installation: their text there is the owner's.
+const filledInKit = (kit, rel) => partOf(kit.components, rel) === 'authority' || kit.records.includes(rel) || kit.filledInKit.includes(rel);
 
 // The ids this run installs, in the order of components.json.
 const selectParts = (parts, o) => {
@@ -174,12 +187,13 @@ const readProject = (rel) => {
 
 // { installed: Map(id -> the line that records it), kept: the kept folder or null }. A line without part names comes
 // from a run that installed everything the kit had then. Prose that only mentions the words is not a record.
-const readRecord = (parts) => {
+// `read` gives the text of a path of the project, or null: today's file, or for --update that of the last commit.
+const readRecord = (parts, read = readProject) => {
   const record = { installed: new Map(), kept: null };
   const add = (id, line) => {
     if (!record.installed.has(id)) record.installed.set(id, line);
   };
-  for (const raw of (readProject(SETUP_LOG) ?? '').split(/\r?\n/)) {
+  for (const raw of (read(SETUP_LOG) ?? '').split(/\r?\n/)) {
     const line = raw.trim();
     if (raw.includes('installer-components:')) {
       const m = RECORD_LINE.exec(raw);
@@ -198,7 +212,7 @@ const readRecord = (parts) => {
     } else if (raw.includes('installer-run:')) {
       add('authority', line);
       add('claude', line);
-      if (existsSync(path.join(dstRoot, 'scripts', 'dashboard', 'collect.mjs'))) add('dashboard', line);
+      if (read('scripts/dashboard/collect.mjs') !== null) add('dashboard', line);
     }
   }
   return record;
@@ -231,7 +245,7 @@ const checkRecord = (chosen, record, keepOption, force) => {
     refuse(
       `refused. ${SETUP_LOG} records that the installer already ran:\n  ${record.installed.get(again[0])}\n` +
         `The part(s) ${again.join(', ')} are already installed. To add another part: --list-components, then --only <part>. ` +
-        'To bring one file up to date: --show <path>, then merge it by hand. Only if you really mean to overwrite the installed files with the template again: add --force.',
+        'To bring the project up to this kit: --update. Only if you really mean to overwrite the installed files with the template again: add --force.',
       1,
     );
   }
@@ -269,6 +283,8 @@ const mapSegment = (seg, isLast) => {
   return seg;
 };
 
+const installedPath = (source) => source.split('/').map((seg, i, all) => mapSegment(seg, i === all.length - 1)).join('/');
+
 const walk = (dir, rel = []) => {
   const out = [];
   for (const name of readdirSync(dir).sort()) {
@@ -287,8 +303,7 @@ const kitFiles = (parts) =>
     .filter((f) => !(f.rel.length === 1 && f.rel[0] === GITIGNORE_APPEND))
     .map((f) => {
       const source = f.rel.join('/');
-      const rel = f.rel.map((seg, i) => mapSegment(seg, i === f.rel.length - 1)).join('/');
-      return { full: f.full, source, rel, part: parts.find((p) => inPart(p, source))?.id };
+      return { full: f.full, source, rel: installedPath(source), part: parts.find((p) => inPart(p, source))?.id };
     });
 
 const at = (rel) => path.join(dstRoot, ...rel.split('/'));
@@ -308,14 +323,19 @@ const contentOf = (rel) => {
   }
 };
 
-// Git in the project, without any override from the environment. git() returns stdout, or null when git fails.
-const runGit = (args, dir = dstRoot) => {
-  const env = { ...process.env };
-  for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_PREFIX', 'GIT_NAMESPACE']) delete env[k];
-  return spawnSync('git', ['-C', dir, ...args], { env, maxBuffer: 1 << 28, windowsHide: true });
+// The environment without git's overrides; what the caller adds comes after. GIT_OPTIONAL_LOCKS=0: a look with git status
+// does not write the index.
+const GIT_OVERRIDES = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_PREFIX', 'GIT_NAMESPACE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_LITERAL_PATHSPECS', 'GIT_GLOB_PATHSPECS', 'GIT_NOGLOB_PATHSPECS', 'GIT_ICASE_PATHSPECS'];
+const cleanEnv = (extra = {}) => {
+  const env = { ...process.env, GIT_OPTIONAL_LOCKS: '0' };
+  for (const k of GIT_OVERRIDES) delete env[k];
+  return { ...env, ...extra };
 };
-const git = (args, dir) => {
-  const res = runGit(['--literal-pathspecs', ...args], dir);
+// Git in the project, without any override from the environment. git() returns stdout, or null when git fails.
+const runGit = (args, dir = dstRoot, { env, input } = {}) =>
+  spawnSync('git', ['-C', dir, ...args], { env: cleanEnv(env), input, maxBuffer: 1 << 28, windowsHide: true });
+const git = (args, dir, more) => {
+  const res = runGit(['--literal-pathspecs', ...args], dir, more);
   return res.status === 0 ? res.stdout : null;
 };
 const gitIgnores = (rel) => {
@@ -326,11 +346,11 @@ const gitIgnores = (rel) => {
 
 // Of these files of a repository, the ones whose current text is not in its last commit: untracked, ignored, staged or
 // changed. A file of a repository inside this one (a submodule) is looked up there.
-const uncommitted = (files, repository = dstRoot) => {
+const uncommitted = (files, repository = dstRoot, option = '--force') => {
   if (files.length === 0) return [];
   const status = git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignored=matching', '--no-renames', '--ignore-submodules=none', '--', ...files], repository);
   const flags = git(['ls-files', '-v', '-z', '--', ...files], repository);
-  if (status === null || flags === null) refuse('--force needs git to check that no uncommitted text would be lost, and git could not read this project.');
+  if (status === null || flags === null) refuse(`${option} needs git to check that no uncommitted text would be lost, and git could not read this project.`);
   const changed = new Set(status.toString().split('\0').filter(Boolean).map((l) => l.slice(3)));
   const tracked = new Map(flags.toString().split('\0').filter(Boolean).map((l) => [l.slice(2), l[0]]));
   return files.filter((file) => {
@@ -446,17 +466,69 @@ const checkWay = (rel) => {
   }
 };
 
+// ---- The kit record: which kit each part came from, and the text of each kit file as installed ----
+
+const KIT_RECORD = 'docs/gate-reports/authority-setup/kit_record.json';
+const KIT_SOURCES = ['root', 'keep_authority', 'install.mjs', 'components.json'];
+
+// What git says about the kit folder: { head: its commit, or null when it has no history of its own (a zip download, also
+// one inside the project's repository), changed: kit files that differ from it, stray(source): git does not track this }.
+const kitState = (kit) => {
+  const none = { head: null, changed: [], stray: () => false };
+  const line = (...args) => git(['rev-parse', ...args], here)?.toString().replace(/\r?\n$/, '');
+  const top = line('--show-toplevel');
+  if (!top || key(realpathSync.native(top)) !== key(realpathSync.native(here))) return none;
+  const head = line('--verify', 'HEAD^{commit}');
+  const status = git(['status', '--porcelain=v1', '-z', '--untracked-files=all', '--ignored=matching', '--no-renames', '--', ...KIT_SOURCES], here);
+  if (!/^[0-9a-f]{40}$/.test(head ?? '') || status === null) return none;
+  const lines = status.toString().split('\0').filter(Boolean);
+  const strays = lines.filter((l) => /^(?:\?\?|!!)/.test(l)).map((l) => l.slice(3));
+  const changed = lines.filter((l) => !/^(?:\?\?|!!)/.test(l)).map((l) => l.slice(3));
+  return {
+    head,
+    changed: changed.filter((p) => !p.startsWith('root/') || !filledInKit(kit, installedPath(p.slice(5)))),
+    stray: (source) => under(strays, `root/${source}`),
+  };
+};
+
+// The record's text, always in the same order, and what it holds: { parts, files }.
+const recordText = (kit, { parts, files }) =>
+  `${JSON.stringify({ schema: 1, parts: Object.fromEntries(kit.components.filter((p) => p.id in parts).map((p) => [p.id, parts[p.id]])), files: Object.fromEntries(Object.keys(files).sort().map((p) => [p, files[p]])) }, null, 2)}\n`;
+// A commit from the record reaches git, and a path is joined to the project, so each value is checked first
+// (scripts/eng/drift-check.mjs carries the same rules).
+const parseRecord = (bytes, kit) => {
+  const wrong = (reason) => refuse(`${KIT_RECORD} is damaged: ${reason}. Restore it from git, then run again.`);
+  let r;
+  try {
+    r = parseJson(bytes);
+  } catch (e) {
+    wrong(`it is not valid JSON: ${e.message}`);
+  }
+  if (!isObject(r) || r.schema !== 1 || !isObject(r.parts) || !isObject(r.files)) wrong('it must be an object with "schema": 1, "parts" and "files"');
+  for (const [id, commit] of Object.entries(r.parts)) {
+    if (!kit.components.some((p) => p.id === id && p.installer === 'install.mjs')) wrong(`unknown part ${JSON.stringify(id)}`);
+    if (commit !== null && !(typeof commit === 'string' && /^[0-9a-f]{40}$/.test(commit))) wrong(`the commit of "${id}" is ${JSON.stringify(commit)}, not 40 hexadecimal characters or null`);
+  }
+  for (const [p, sum] of Object.entries(r.files)) {
+    if (!p.split('/').every(safeName)) wrong(`unsafe path ${JSON.stringify(p)}`);
+    if (sum !== null && !(typeof sum === 'string' && /^[0-9a-f]{64}$/.test(sum))) wrong(`the digest of ${p} is not 64 hexadecimal characters or null`);
+    if (sum === null && p.endsWith('.mjs')) wrong(`the digest of ${p} is null`);
+  }
+  return { parts: r.parts, files: r.files };
+};
+
 // ---- The owner's own rules documents: the folder and its map ----
 
 const MAP = 'authority_map.json';
 
 // The rule for every stored path (scripts/eng/drift-check.mjs and .claude/hooks/session-start.mjs carry the same one):
 // no empty, "." , ".." or ".git" name, no \, : or control character, no dot or space at the end of a name, no link.
+const safeName = (name) => Boolean(name) && !/^(?:\.{1,2}|\.git)$/i.test(name) && !/[\\:\0-\x1f\x7f]|[. ]$/.test(name);
 const safeRel = (root, rel) => {
   if (typeof rel !== 'string') return false;
   let p = root;
   for (const name of rel.split('/')) {
-    if (!name || /^(?:\.{1,2}|\.git)$/i.test(name) || /[\\:\0-\x1f\x7f]|[. ]$/.test(name)) return false;
+    if (!safeName(name)) return false;
     p = path.join(p, name);
     try {
       if (lstatSync(p, { throwIfNoEntry: false })?.isSymbolicLink()) return false;
@@ -469,10 +541,8 @@ const safeRel = (root, rel) => {
 
 // SHA-256 with CRLF read as LF, so that a checkout with other line endings has the same digest; a file with a NUL
 // byte is not text and is hashed as it is.
-const digest = (bytes) => {
-  const text = bytes.includes(0) ? bytes : Buffer.from(bytes.toString('latin1').replaceAll('\r\n', '\n'), 'latin1');
-  return createHash('sha256').update(text).digest('hex');
-};
+const foldLines = (bytes) => (bytes.includes(0) ? bytes : Buffer.from(bytes.toString('latin1').replaceAll('\r\n', '\n'), 'latin1'));
+const digest = (bytes) => createHash('sha256').update(foldLines(bytes)).digest('hex');
 
 const slashed = (p) => p.split(path.sep).join('/');
 const insideOf = (root, target) => {
@@ -735,13 +805,14 @@ const TEMPORARY = '.engineering-template.tmp';
 // another file on the disk (a hard link) becomes a file of its own; the other one keeps its text. With `atomic`, the text
 // is written beside the target and moved into place, so a stopped run never leaves half a file; with `inPlace` too, a
 // target with a second name, or that is no ordinary file, is written as it stands, and its other name shows the same text.
-const writeOne = (rel, data, { atomic = false, inPlace = false } = {}) => {
+const writeOne = (rel, data, { atomic = false, inPlace = false, like = rel } = {}) => {
   const target = landing(rel);
   mkdirSync(path.dirname(target), { recursive: true });
   const there = statSync(target, { throwIfNoEntry: false });
   if (atomic && !(inPlace && there && (there.nlink > 1 || !there.isFile()))) {
     writeFileSync(target + TEMPORARY, data);
-    if (there) chmodSync(target + TEMPORARY, there.mode);
+    const model = there ?? statSync(at(like), { throwIfNoEntry: false }); // a ".new" is moved over the file it is like
+    if (model) chmodSync(target + TEMPORARY, model.mode);
     renameSync(target + TEMPORARY, target);
   } else {
     if (there?.nlink > 1 && !inPlace) unlinkSync(target);
@@ -753,7 +824,7 @@ const writeOne = (rel, data, { atomic = false, inPlace = false } = {}) => {
 
 // ---- The run ----
 
-const main = () => {
+const main = async () => {
   const o = parseArguments(process.argv.slice(2));
   if (o['--help'] || o['-h']) {
     console.log(USAGE);
@@ -763,6 +834,14 @@ const main = () => {
   const force = Boolean(o['--force']);
   if (!existsSync(srcRoot) || !statSync(srcRoot).isDirectory()) {
     refuse(`"${srcRoot}" is missing. Run this from the project root as: node engineering_template/install.mjs`);
+  }
+  if (o['--update']) {
+    const { update } = await import('./update.mjs');
+    update(o, {
+      here, dstRoot, kitData, refuse, git, runGit, cleanEnv, uncommitted, checkWay, safeRel, safeName, foldLines, digest, writeOne, contentOf, present, at, key, insideOf, slashed, walk,
+      readRecord, codexActive, partOf, filledInKit, kitState, parseRecord, recordText, KIT_RECORD, KIT_SOURCES, SETUP_LOG, TEMPORARY,
+    });
+    return;
   }
   const kit = kitData();
   const parts = kit.components;
@@ -868,11 +947,27 @@ const main = () => {
     }
   }
 
+  // The record: the chosen parts are new in it, the others stay as they are.
+  const recorded = contentOf(KIT_RECORD);
+  const old = recorded === null ? { parts: {}, files: {} } : parseRecord(recorded, kit);
+  const state = kitState(kit);
+  const commit = state.changed.length > 0 ? null : state.head;
+  const now = recordText(kit, {
+    parts: { ...old.parts, ...Object.fromEntries(chosen.map((id) => [id, commit])) },
+    files: {
+      ...Object.fromEntries(Object.entries(old.files).filter(([p]) => !chosen.includes(partOf(parts, p)))),
+      ...Object.fromEntries(files.filter((f) => chosen.includes(f.part) && !state.stray(f.source)).map((f) => [f.rel, filledInKit(kit, f.rel) ? null : digest(rewritten(f))])),
+    },
+  });
+  const crlf = readFileSync(path.join(here, 'components.json')).includes('\r\n'); // as the files copied beside it
+  const kitRecord = Buffer.from(crlf ? now.replaceAll('\n', '\r\n') : now);
+  plan(KIT_RECORD, kitRecord);
+
   // Every write lands inside the project and outside the kept folder. A default installation without --force creates files
   // and adds .gitignore lines, and keeps following the owner's links as it always did.
   const root = realpathSync.native(dstRoot);
   const lands = new Map(); // path of the kit -> where its text really goes, relative to the project
-  for (const w of [...writes, ...(gitignore ? [{ rel: '.gitignore', bytes: gitignore, atomic: true }] : [])]) {
+  for (const w of [...writes, ...(gitignore ? [{ rel: '.gitignore', bytes: gitignore, atomic: true }] : []), { rel: KIT_RECORD, bytes: kitRecord, atomic: true }]) {
     const full = landing(w.rel);
     if (force || selected) {
       const real = insideOf(root, full);
@@ -902,6 +997,7 @@ const main = () => {
   if (!dryRun) {
     for (const w of writes) writeOne(w.rel, w.data, { atomic: w.atomic });
     if (gitignore) writeOne('.gitignore', gitignore, { atomic: true, inPlace: !selected });
+    writeOne(KIT_RECORD, kitRecord, { atomic: true }); // last: a stopped run leaves no record of what it did not write
   }
 
   const label = dryRun ? 'would be ' : '';
@@ -953,6 +1049,7 @@ const main = () => {
       (dryRun ? ' (dry run: nothing was written)' : ''),
   );
   if (sidecar.length > 0) console.log('install: merge each .new file into its original, then delete the .new file.');
+  console.log(`install: ${dryRun ? 'would write' : 'wrote'} the kit record ${KIT_RECORD}`);
   if (!dryRun) {
     const when = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
     console.log('install: record this exact line in docs/gate-reports/authority-setup/setup_log.md (it stops a second run):');
@@ -961,7 +1058,7 @@ const main = () => {
 };
 
 try {
-  main();
+  await main();
 } catch (e) {
   if (!(e instanceof Refusal)) throw e;
   console.error(`install: ${e.message}`);

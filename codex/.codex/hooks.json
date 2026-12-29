@@ -15,7 +15,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "^(Bash|PowerShell)$",
+        "matcher": "^(Bash|PowerShell|apply_patch|mcp__.*)$",
         "hooks": [
           {
             "type": "command",

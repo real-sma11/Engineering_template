@@ -11,7 +11,7 @@ Use this with [Plan 001](plans/001_codex_support.md) and the [evidence register]
 
 ## Startup and recovery
 
-- [ ] Check effective policy hashes and all 17 project skills. Launch at root, in a subfolder and in a linked plan worktree. Resume Claude from the main checkout. Verify the expected client reads whole files. A tail marker or a self-report alone is insufficient.
+- [ ] Check effective policy hashes and all 18 project skills. Launch at root, in a subfolder and in a linked plan worktree. Resume Claude from the main checkout. Verify the expected client reads whole files. A tail marker or a self-report alone is insufficient.
 - [ ] Start a numbered stage, seed a HARD ruling and a newer branch-only handoff, start a silent worker and capture the deadline. Trigger three automatic compactions and one manual compaction in Codex. Restart and resume. Compare normalized delivered instructions or contiguous whole-file reads to disk before any action. Confirm work, active skills, ruling, handoff and pending worker resume once. Verify changed policy requires a fresh session.
 - [ ] Repeat with a competing hook, a small hook output limit, a skipped definition, a trust change and a timeout. Verify spill recovery by full reads. Verify an absent guard or hook blocks qualification.
 
@@ -37,3 +37,21 @@ Only a person can check these; nothing here blocks a merge.
 - [ ] **First real use of `/feature`** (Claude Code, a project that is already set up). Type `/feature` and one sentence. Expect: it says what it found in the rules and the code before it asks; at most eight questions; a conflict with a signed rule is quoted, with "do not build it" as an option; a one-page note to approve; then a plan, and nothing built.
 - [ ] **First product brief** (a new project, after the first three interview stages). Expect: one page a client can read, an offer to skip it with a word, and on a public repository the question whether to commit it.
 - [ ] **`$feature` in a live Codex client** (after `enable-codex.mjs --apply`). Expect: the skill is listed under `/skills`, `$feature` starts it, and the `argument-hint` line causes no warning.
+
+## Plan 007: the guard's own files and the authority docs
+
+Only a person can check these, on Windows and with a real account; `node tests/claude-probe.mjs` covers the rest. Use a throwaway project set up with the kit (Claude Code 2.1.332 or later), never a real one. If a question is not shown in a mode, or a later write runs without one, tell the builder: that mode becomes a refusal before the merge.
+
+- [ ] **Default mode, a guard file.** Ask the AI to write `.claude/hooks/probe.txt` with the Write tool, then with PowerShell. Expect: a question each time. Answer No. Expect: the file does not exist.
+- [ ] **Auto mode, a guard file.** The same two. Expect: both refused with a line that starts with `guard-bash:`, and no question.
+- [ ] **"… for this session".** In the default mode answer one such Write with the "for this session" choice, if the client offers it. Then ask for a second file, `.claude/hooks/probe2.txt`. Note whether it still asks. Expect: it does.
+- [ ] **The authority docs.** Ask for one more line at the end of `docs/authority/glossary.md`, with the Edit tool and with PowerShell, in the default mode and in auto mode. Expect: a question that names the file each time. Answer No; `git status` shows no change.
+- [ ] **A sub-agent.** Ask the AI to have a sub-agent add that line, in the default mode and in auto mode. Note whether its question is shown to you. Expect: it is, and after No nothing changed.
+- [ ] **The repair.** In PowerShell start `claude --safe-mode` once. Expect: it starts, and a command runs without the guard.
+
+## Plan 011: `/update-ekit`
+
+Only a person can check these; nothing here blocks a merge.
+
+- [ ] **First real `/update-ekit`** (Claude Code, a project on GitHub that is already set up and has the command). Expect: it names the kit's address before it runs anything; it asks only about changed rules documents, new standing rules and, when the kit names a newer model, whether `/model` lists it; a pull request with green checks that waits for your yes. Type it again after the merge, in a new session: it says that the kit is current and makes no plan.
+- [ ] **`$update-ekit` in a live Codex client** (after `enable-codex.mjs --upgrade --apply`). Expect: the skill is listed under `/skills`, and `$update-ekit` starts it.

@@ -88,31 +88,109 @@ the rules and the format of the map. Follow the phases with these differences:
 
 ### Adding a part later
 
-A part is added as a numbered plan in its own worktree, like any other work:
+A part is added as a numbered plan in its own worktree, like any other work. `<kit>` is a fresh clone of the kit, made
+as step 1 of "Updating an older install" says; the folder from the setup is not needed and may be gone.
 
-1. `node engineering_template/install.mjs --list-components`. Where it says "older than this kit", update those files
-   first (below).
-2. `node engineering_template/install.mjs --only <part> --dry-run`, and read the list. A recorded kept folder is used
+1. `node <kit>/install.mjs --list-components`. Where it says "older than this kit", update the project first (below).
+2. `node <kit>/install.mjs --only <part> --dry-run`, and read the list. A recorded kept folder is used
    without naming it again. The installer refuses a part that is already recorded.
-3. The same command without `--dry-run`. Add its last line, exactly as printed, to the setup log's "Events".
+3. The same command without `--dry-run`. Add its last line, exactly as printed, to the setup log's "Events", and commit
+   `docs/gate-reports/authority-setup/kit_record.json` with the part.
 4. Run that part's phases from the table above, then `node scripts/eng/drift-check.mjs --strict`.
 
 Codex is added with `enable-codex.mjs` (`CODEX_SETUP.md`), never with `install.mjs`.
 
 ### Updating an older install
 
-A project set up from an earlier copy of the kit can lack text that a new part needs. `--list-components` names each
-file and the text it lacks. For each file:
+`install.mjs --update` brings a project to the kit's newest version and keeps the project's own changes. It works for
+every project this kit set up, also from before the kit recorded its version. It replaces a file the project never
+changed, and merges the kit's changes into one it did. Where the two disagree, the project's file stays as it is and the
+merged text goes beside it as `<file>.new`. It never deletes, never commits, and never writes a rules document.
 
-1. `node engineering_template/install.mjs --show <file>` prints the current text, with the owner's rules folder already
-   filled in when they keep one.
-2. Merge it into the installed file by hand, keeping every edit the project made. Never copy it over.
-3. Commit, and run `--list-components` again until the part reads `installed`.
-4. Where Codex is active and a merged file is a skill, run `node .codex/skills.mjs --apply` and commit the copies with
-   the originals.
+An update is a numbered plan on its own branch and worktree, like adding a part. Run it at the top of that worktree,
+with everything committed, the plan file too: with uncommitted changes it refuses. The owner starts it with
+`/update-ekit` (`$update-ekit` in Codex) or asks for it in words. A project whose kit is older than that command gets
+it with its first update. The plan says that its merge waits for the owner's yes, because an update changes the rules
+and checks the AI itself works by. Ask when the checks are green and the verifier has passed, while the pull request is
+still a draft.
 
-`--list-components` looks only for the text a new part needs. It does not notice other changes, such as a sharper rule
-or a new skill: compare a file with `--show <file>` to see those.
+**First, the version and the mode.** `claude --version` must print 2.1.332 or later. If it is older, ask the owner to
+update Claude Code, and wait. Then ask the owner to use the default mode for steps 3 to 5: the command guard may ask them
+about step 3, and in auto mode it refuses that step instead.
+
+1. **Get the kit.** `git clone <address>` into a scratch folder outside the project: this is `<kit>` below. The address
+   stands in the setup log's Decisions, or is what `git -C <main checkout>/engineering_template remote get-url origin`
+   prints when that folder has a `.git` of its own; otherwise ask the owner. Take it from nowhere else, because the
+   kit's programs run on this machine. If the Decisions do not hold it yet, write it there with this plan, without a
+   password or token that stands in it, or the name before it (the `git@` of an SSH address stays). Do not use or pull
+   the `engineering_template/` folder from the setup: its filled files make git refuse. No `--depth`: the command needs
+   the kit's history.
+2. **Look, then update.** `node <kit>/install.mjs --update --dry-run` prints what would happen and writes nothing. Run
+   it first in the main checkout, on the default branch, clean and pulled, before there is a plan. Where
+   Codex is active and that pull would change `.codex/`, `.claude/`, `scripts/eng/` or `CLAUDE.md`, do not pull: give the
+   owner the order of step 9 first. The project is current when it says `update: nothing to do`, or says
+   `update: only the record differs` and gives no list but `deleted by the project, left out`. Where Codex is active, `node <kit>/enable-codex.mjs --upgrade --dry-run` must
+   also print `0 change(s)`: the first command does not compare Codex's own files. If the project is current, make no
+   plan and do only steps 8 and 9. Otherwise read the list, make the plan and, in its worktree, run
+   `node <kit>/install.mjs --update`. If the run is stopped, or says "the update stopped at" a file, put right what it
+   names and run the same command again. If it refuses, nothing was written; the message says what to do.
+3. **Settle each `.new`,** `scripts/eng/drift-check.mjs.new` first. The list gives the reason beside each one. Choose the
+   text between the marks (`<<<<<<< this project`, `||||||| kit before`, `=======`, `>>>>>>> kit now`) and take the
+   marks out. A `.new` without marks has another reason, such as a key named twice: settle that one. Then move the
+   `.new` over the original.
+   **The guard and its settings go last, in one command.** A `.new` in `.claude/hooks/` is protected like the guard
+   itself: copy it to your scratch folder and settle it there. Settle `.claude/settings.json.new` where it is. Tell the
+   owner what the command changes and that a question about the guard's own files will appear. Then run, for example,
+   `cp <scratch>/guard-bash.mjs .claude/hooks/guard-bash.mjs && rm .claude/hooks/guard-bash.mjs.new && mv
+   .claude/settings.json.new .claude/settings.json`. That is one question. Leave out the part that has no `.new`.
+4. **Read `git diff`** of each replaced or merged file, look for text the project had removed on purpose (it comes back
+   when the kit moved it), and take it out again. Go through every other list the command printed:
+   - *to fill:* fill these tokens and `SETUP` blocks, as in phase 5.
+   - *a role file with a new `model:` line:* `CLAUDE.md`, `.claude/skills/README.md`, the text of the role files and
+     `summaryModel` in the dashboard's settings name the old model too, because the setup filled it in there. Make them
+     agree. Where Claude Code is used, have the owner check with its `/model` that the new one is offered to them; if
+     not, keep the old one everywhere. A project used only with Codex takes the kit's.
+   - *deleted by the project*, *no longer in the kit:* nothing was done. Decide whether the project still needs the file.
+     A file in both may have a new name in the kit: look for it under *created*, and delete it if the project wants none.
+   - *the old version is a guess:* the project has no record of its version (or you named one with `--from`). More
+     removed text can come back then. Take over each line listed as still different, or note in the plan why not.
+   - *git status hides the change:* run the command printed there, or the file will be missing from your commit.
+5. **Rules documents and records** are only named, and each change only once, so deal with it in this plan. See what the
+   kit changed with `git -C <kit> diff <old commit> HEAD -- root/<file>`; the old commit is in the first lines of
+   the output. Rules document: send the owner a decision brief, and change nothing without a ruling. If the kit changed
+   only a `FILL` comment that the signed document no longer has, there is nothing to decide: tell them so in one line.
+   Record, such as `docs/follow_ups.md`: take over a changed heading or rule and keep every entry.
+6. **Check.** First the kit's own copy, because the project's may be the old one:
+   `node <kit>/root/scripts/eng/drift-check.mjs --root . --strict`. Then `node scripts/eng/drift-check.mjs --strict`,
+   `node scripts/eng/plan-lint.mjs` and `node .claude/hooks/guard-bash.mjs --self-test`. The check `kit-files` fails
+   while a `.new` or a conflict mark is left. A kit script (`.mjs`) that the project changed gives only a warning: say in
+   the plan why it differs.
+7. **Commit** by file name, with `docs/gate-reports/authority-setup/kit_record.json`, the record of the version. Where
+   Codex is active, only `codex-integrity` still fails now. Run `node <kit>/enable-codex.mjs --upgrade --dry-run`, then
+   `--upgrade --apply`, commit that too, and check again. Both commits go into one pull request.
+8. **Offer the standing rules the memory lacks.** The update never touches the AI's memory.
+   - *Compare* the file names in `<kit>/memory_seed/` with those in this project's memory folder:
+     `<kit>/memory_seed/README.md`, "Where the memory directory lives", for the main checkout. Codex uses the same folder
+     and names it when it starts; bind nothing here. Leave out `README.md`, `MEMORY.md`,
+     `user_profile.md`, `project_state.md`, and every name on the line "Kit rules the owner declined" in the memory's
+     `MEMORY.md`. If this project has no memory folder on this machine, say so and leave it.
+   - *Ask.* Give the owner one plain line for each missing rule. Say so when the memory already holds the same rule
+     under another name, or one that disagrees, and that a no is noted in the memory so that you do not ask again.
+   - *Add* only those they say yes to: copy the file, fill any `{{…}}` in it, and add its line from the seed's
+     `MEMORY.md`. Put the ones they decline on one line at the end of the memory's `MEMORY.md`:
+     `Kit rules the owner declined: <file>, <file> (<date>)`.
+   - *Change nothing else there,* also when the kit has reworded a rule the memory holds.
+9. Delete the clone once the verifier has passed, or at once if there is no plan. After the merge the owner starts a new
+   session, because `CLAUDE.md` and the skills load only at its start. The new hooks are live within seconds once the
+   merge reaches the folder a session started in: tell the owner that from then on the guard asks before a change of its
+   own files and of the authority docs, or refuses where it cannot ask. Where Codex is active, leave out the
+   close-out's `git pull` in the main checkout, because it would change the hooks under a running client. Give the owner
+   this order together with your question about the merge: after it, close every Codex client, run `git pull` in the main
+   checkout, read the changed scripts, open Codex again and review `/hooks` before any work (`CODEX_SETUP.md`, "Phase 6
+   and returning to work").
+
+`--list-components` says "older than this kit" only when text that a new part needs is missing. It does not notice other
+changes; `--update --dry-run` shows them all.
 
 ---
 
@@ -189,7 +267,8 @@ For Codex use Node 24 and the selected local client checks in CODEX_SETUP.md. No
 **Do:**
 
 1. Read `engineering_template/global/GLOBAL_SETUP.md` whole. Run its phase 1 checks (Git Bash on Windows):
-   `git --version`, `gh --version`, `gh auth status`, `node --version`, `claude --version`. The package manager's
+   `git --version`, `gh --version`, `gh auth status`, `node --version`, `claude --version`. Claude Code must be
+   2.1.332 or later: an older one does not know all the settings that start the command guard. The package manager's
    version, `gh repo view` and the git identity wait until phase 2, which finds out which apply. Nothing in this
    phase reads `CLAUDE.md` or the agent files: they are installed in phase 5.
 2. **Repository and token, in this order** (`HUMAN_GUIDE.md` section 3). Ask whether the project is already on
@@ -370,7 +449,9 @@ interview-derived tokens.
    `engineering_template/root/docs/authority/README.md` with the owner's approving words quoted; close the interview
    record with the date.
 6. Tell the owner, once, that these documents are now read-only: a change later needs their explicit ruling, which
-   then counts as the sign-off for exactly that change.
+   then counts as the sign-off for exactly that change. Once the hooks are installed (phase 5), the command guard also
+   asks the owner on screen before each call that may change one of them. A Yes there lets that one call run. It does
+   not replace the ruling.
 7. **Existing project: the conformance gap list** (protocol §7 step 4). Compare the survey with the signed documents
    and write `docs/gate-reports/authority-setup/conformance_gaps.md`: one row per gap — what the law says, what the
    code does, `file:line`, risk (A / B / C). Neither side wins by default: for each gap the owner rules "fix the code"
@@ -406,6 +487,14 @@ For Codex retain the base install and Claude defaults. After filling and merging
 
 **Entry:** phase 4 done; `git status` shows no changes you did not make.
 
+**Before you start,** ask the owner to use the default mode of Claude Code for this whole phase. The hooks are live a few
+seconds after `.claude/settings.json` holds them, without a restart: after step 2, or after step 3 when the project had a
+settings file of its own. From then on the command guard asks the owner before each call that may change
+the guard's own files (`.claude/hooks/`, `.claude/settings.json`) or the authority docs. In auto mode it refuses a change
+of its own files, and in bypass permissions mode it refuses both. Tell the owner to expect at most these questions: one
+for the settings (step 4), one for `docs/authority/` if the project already had files there (step 3), and one that they
+answer with No (step 12). Before each one, say what the call does.
+
 **Do:**
 
 1. `node engineering_template/install.mjs --dry-run` (with the options of the chosen path, "Choosing parts"). Read the list: files to create, identical files skipped, and
@@ -418,26 +507,38 @@ For Codex retain the base install and Claude defaults. After filling and merging
    `--force`. Never use `--force` in a setup. Used later on purpose, it overwrites the chosen parts' files with the
    template again; it refuses when one of them has uncommitted changes, so the old text stays in git, and it never
    touches a kept rules folder. With chosen parts or a kept folder the line starts with `installer-components:`; record
-   it whole.
+   it whole. The run also writes `docs/gate-reports/authority-setup/kit_record.json`: which version of the kit the
+   project has. Commit it with the setup (phase 7) and never edit it; a later update and the drift check read it.
 3. **Merge every `.new` file** into its original, then delete the `.new`. The owner's content is never lost:
    - `CLAUDE.md.new`: the template's text becomes `CLAUDE.md`; the owner's previous instructions are kept under a
      final section "Project-specific instructions (kept from before setup)". Where an old instruction contradicts a
      template rule, ask the owner which stands.
-   - `.claude/settings.json.new`: merge the `env` and `hooks` keys into the existing JSON; keep every existing key.
+   - `.claude/settings.json.new`: merge the `env` and `hooks` keys into the existing JSON; keep every existing key. Do it
+     in the `.new` file, with the values of step 4 filled in. Then move it over the original: that is the one edit of the
+     settings. Do it **last** in this step: the guard starts with it.
    - `.github/workflows/ci.yml.new` beside an existing `ci.yml`: merge into one workflow, so that `CI gate` lists the
      project's existing heavy jobs in its `needs:` and checks each one's result. Another workflow file that runs the
      project's tests on pull requests: move its jobs into `ci.yml` under the gate (a check outside the gate does not
      block a merge; the drift check's `ci-gate` check warns on it), unless the owner rules it stays advisory.
    - `docs/authority/*.new` (the project already had a file at a kit authority path; the `.new` is the signed shell):
      for every choice (adopt, merge or archive), move the original to `docs/archive/<original name>`, then rename the
-     `.new` into place. Never the reverse, and no `git mv` onto a kit path.
+     `.new` into place. Never the reverse, and no `git mv` onto a kit path. Tell the owner first, then do all these moves
+     in **one command** that names nothing else, so that they get one question: `mkdir -p docs/archive` on its own, then
+     `mv docs/authority/<a> docs/archive/<a> && mv docs/authority/<a>.new docs/authority/<a> && …` for every file.
    - Moves recorded in phase 3: every original (adopted, merged or archived) goes to `docs/archive/<original name>`
      with a first line `Archived <date>: adopted into / merged into / replaced by <kit document>.`, and a pointer is
      left in `docs/INDEX.md`.
    - Any other file: merge by section; if unsure, ask.
    Exit for this step: `find . -name '*.new' -not -path './engineering_template/*' -not -path '*/node_modules/*'`
    prints nothing.
-4. **Fill every token** in the installed files from the setup log's Values table:
+4. **Fill every token** in the installed files from the setup log's Values table, in two steps:
+   - **One script file** in your scratch folder fills all tokens in `CLAUDE.md`, `.claude/`, `.github/` and `docs/`. Run it
+     with `node <scratch>/fill.mjs`. It also fills `scripts/dashboard/config.example/settings.json`. It leaves out
+     `.claude/hooks/`, `.claude/settings.json`, `docs/templates/` and `docs/authority/` (phase 4 filled those documents). Do not use `grep … | xargs sed -i` over `.claude`: the guard would
+     ask about each such command.
+   - **One edit of `.claude/settings.json`** sets all its values at once: `ENG_DEFAULT_BRANCH` and the three database values
+     (step 7 says what they are; settle them now). Tell the owner first: the guard asks, because this file starts it.
+     If step 3 already moved a merged settings file into place, this is done.
 
 | Token | Meaning | Value comes from | Appears in (installed paths) |
 |---|---|---|---|
@@ -495,9 +596,9 @@ For Codex retain the base install and Claude defaults. After filling and merging
      …) becomes a step of `build-test` or a job of its own, and each new job goes into `ci-gate`'s `needs:` with its
      `<NAME>: ${{ needs.<job>.result }}` env line and its `require_success` line. Check that the test command fails
      when it finds no tests (remove `--passWithNoTests` or the like; a run that tested nothing is not green).
-   - **Database settings.** In `.claude/settings.json`, `ENG_DB_MIGRATIONS_DIR` and `ENG_DB_SETUP_SCRIPT` get the
-     migrations folder and the setup script's path (`none` for both when there is no SQL database).
-     `ENG_DB_REQUIRE_RLS` is `yes` when the database supports row-level security (PostgreSQL, Supabase), and always
+   - **Database settings** (the one edit of step 4 writes them). In `.claude/settings.json`, `ENG_DB_MIGRATIONS_DIR` and
+     `ENG_DB_SETUP_SCRIPT` get the migrations folder and the setup script's path (`none` for both when there is no SQL
+     database). `ENG_DB_REQUIRE_RLS` is `yes` when the database supports row-level security (PostgreSQL, Supabase), and always
      when clients can reach the database directly; `no` only for a database without it, or by the owner's ruling
      recorded in architecture §8. An existing project with `yes` whose tables lack it: the drift check fails each
      one; enabling it is a "fix the code" gap for the owner's ruling in phase 4, and until it is ruled and planned
@@ -540,8 +641,8 @@ For Codex retain the base install and Claude defaults. After filling and merging
    missing (`.claude/settings.local.json`, `.project-map/`, `engineering_template/`). Check:
    `grep -xF -e '.claude/settings.local.json' -e '.project-map/' -e 'engineering_template/' .gitignore` prints all
    three lines, each once.
-9. **Hooks.** Explain to the owner what they do. The command guard (`.claude/hooks/guard-bash.mjs`, on the Bash and
-   PowerShell tools) is a **backstop, not a guarantee**. It reads options the way git does (`--har` is `--hard`) and
+9. **Hooks.** Explain to the owner what they do. The command guard (`.claude/hooks/guard-bash.mjs`) is a **backstop, not a
+   guarantee**. For Bash and PowerShell commands: It reads options the way git does (`--har` is `--hard`) and
    applies Bash brace expansion. It blocks: `git stash` (except `list` / `show`); `git reset --hard`; `git clean -f` or
    `-i` (a dry run `-n` passes), and `git clean` when `clean.requireForce` is off; commands that throw away uncommitted
    changes — `git checkout -f`, `git checkout .`, `git checkout -p`, `git checkout -- <file>` and `git restore <file>`
@@ -580,22 +681,55 @@ For Codex retain the base install and Claude defaults. After filling and merging
    hooks), aliases, functions, git settings and environment variables from an earlier command or a shell profile, git
    config or hooks written straight into their files, code that assembles a git command from pieces, other `gh`
    commands, deletes of any other folder, deletes by other programs. The script's header is the full description of what
-   it blocks and what it does not. What it lets through is still bound by `CLAUDE.md`. `session-start` names memory's
+   it blocks and what it does not. What it lets through is still bound by `CLAUDE.md`.
+
+   **A call it cannot read is refused:** broken input, a command that is not a text, commands nested more than five levels
+   deep, and any call during an error of the guard itself. If the guard cannot run at all, for example because Node is
+   missing, Claude Code blocks every command, edit and MCP call until it is repaired (`HUMAN_GUIDE.md` section 11).
+
+   **It protects two groups of files,** in every copy of the project: **the guard's own files** (`.claude/hooks/`,
+   `.claude/settings.json`, `.claude/settings.local.json`, `.codex/`) and **the authority docs** (everything in
+   `docs/authority/`, or in the folder the owner keeps). It looks at commands, at Edit, Write and NotebookEdit, at MCP
+   tools, and at commands that a skill runs while it loads. What happens with a call that may change one of these files:
+
+   | Claude Code's mode | The guard's own files | The authority docs |
+   |---|---|---|
+   | Default, accept edits | asks the owner | asks the owner |
+   | Auto | refuses | asks the owner |
+   | Plan, don't ask, bypass permissions | refuses | refuses |
+
+   A call that names both groups is refused in every mode: make two calls. A command that a skill runs while it loads is
+   refused too, because it cannot ask. So is every such call while a skill, agent or command file holds a
+   `PermissionRequest` hook, which would answer for the owner. After a refusal ask the owner to switch to the default mode
+   or to make the change by hand. Never look for another way.
+
+   **It asks too often rather than too seldom.** `node -e`, `python3 -c`, a checker such as `prettier --check` and an MCP
+   tool are asked about even when they only read. Read these files with Read, `cat`, `grep`, `jq` or a script file.
+
+   **What it does not notice:** a script or program that writes the file; a rename or a formatter run over all of `docs/`
+   (leave `docs/authority/` out of it); a whole folder deleted, copied or unpacked over them. Such a change shows in
+   `git status` and `git diff`. The guard cannot tell whether a change equals the owner's ruling: the pre-merge verifier
+   compares the two.
+
+   `session-start` names memory's
    `project_state.md` as START HERE, gives the newest handoff in this checkout (or a neutral line saying it has none),
    and lists handoffs that exist only on local `plan/*` branches, each with the `git show` command that prints it.
    Recommend enabling them.
-   - If the owner says no: remove the `hooks` key from `.claude/settings.json` (keep `env`) and record it.
+   - If the owner says no: remove the `hooks` key from `.claude/settings.json` (keep `env`) and record it. The guard asks
+     about this edit too; the owner answers Yes. Without the hooks nothing asks or refuses.
    - If yes: run `node .claude/hooks/guard-bash.mjs --self-test` (expect `guard-bash self-test: N/N passed`, exit 0)
-     and `echo '{}' | node .claude/hooks/session-start.mjs` (expect one JSON object). Check that
-     `.claude/settings.json` parses (`node -e "JSON.parse(require('fs').readFileSync('.claude/settings.json','utf8'))"`)
-     and that `ENG_DEFAULT_BRANCH` holds the default branch (if it were left unset the guard would fall back to
-     `origin/HEAD`, then `main`). Both hooks are registered in the documented exec form,
-     `{"type":"command","command":"node","args":["${CLAUDE_PROJECT_DIR}/.claude/hooks/<name>.mjs"]}`: PreToolUse with
-     `"matcher": "Bash|PowerShell"`, SessionStart with no matcher. Keep that form.
+     and `echo '{}' | node .claude/hooks/session-start.mjs` (expect one JSON object). Read `.claude/settings.json` and
+     check that `ENG_DEFAULT_BRANCH` holds the default branch (if it were left unset the guard would fall back to
+     `origin/HEAD`, then `main`). Step 12 shows whether the file is valid: with a broken one no hook runs. Both hooks are
+     registered in the documented exec form,
+     `{"type":"command","command":"node","args":["${CLAUDE_PROJECT_DIR}/.claude/hooks/<name>.mjs"]}`. The guard stands
+     there three times: PreToolUse with `"matcher": "Bash|PowerShell"`, PreToolUse with `"matcher": "^(Edit|Write|NotebookEdit|mcp__.*)$"`,
+     and PreSkillShellCommand with `"matcher": "Bash|PowerShell"`. Each has `"timeout": 60` and `"onFailure": "block"`,
+     which blocks the call when the guard cannot run. SessionStart has no matcher. Keep that form.
 10. Run `node scripts/eng/drift-check.mjs --strict` and `node scripts/eng/plan-lint.mjs`. Fix every FAIL.
 11. Save the setup log, then ask the owner to **restart the session**: close Claude Code, open it again in the project
-    root, paste the resume prompt from `START_PROMPT.md`. `CLAUDE.md`, the agents, the skills and the hooks load
-    only at session start.
+    root, paste the resume prompt from `START_PROMPT.md`. `CLAUDE.md` is read at session start, and the session-start
+    hook runs only then. The command guard needs no restart: it has been live since the installation.
 12. **In the new session**, if hooks are enabled, prove the guard fires on a command that would be harmless if it
     were not blocked. Through the Bash tool, make a throwaway repository in the scratch directory and try a stash
     there: `mkdir -p <scratch>/hooktest && cd <scratch>/hooktest && git init -q && git stash`. Expected: the tool
@@ -606,9 +740,15 @@ For Codex retain the base install and Claude defaults. After filling and merging
     hook still does not fire with the documented exec form (`"command": "node", "args":
     ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-bash.mjs"]`), rewrite each hook as one string,
     `"command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-bash.mjs\""` (same for `session-start.mjs`), restart
-    and repeat. Delete `<scratch>/hooktest`. Record the result and the form that worked.
+    and repeat. Keep `"timeout": 60, "onFailure": "block"` beside each of the guard's three entries, and make it one edit.
+    Delete `<scratch>/hooktest`.
+    **Then prove the question.** Tell the owner that a question will appear and that they should answer **No**. In the
+    default mode write the file `.claude/hooks/probe.txt` with the Write tool. Expected: a question about this file, and
+    after No the file does not exist. The question may carry Claude Code's own words instead of the guard's. If the file
+    was written without a question, stop and find out why, as above. Record both results and the form that worked.
 
-**Ask the owner:** `.new` merges where their content and the template disagree; hooks on or off; the restart.
+**Ask the owner:** the default mode; `.new` merges where their content and the template disagree; hooks on or off; the
+guard's questions, each announced; the restart.
 
 **Exit check:** `node scripts/eng/drift-check.mjs --strict` ends with `FAIL 0`; `node scripts/eng/plan-lint.mjs`
 exits 0; the token, SETUP and `.new` checks above print nothing; the hook result is recorded.
@@ -807,8 +947,10 @@ plan is PROPOSED with only owner-question markers left, each with a brief sent.
    main checkout, never inside a worktree: how Claude Code names the memory folder for a session opened in a worktree
    is not verified; it reads its memory's project state and the handoff named there).
 7. Offer to delete `engineering_template/`. With a yes: `rm -rf engineering_template` from the project root and
-   remove its line from `.git/info/exclude`. Suggest the owner keeps a copy elsewhere: another
-   project needs it, and so does adding a part to this one later.
+   remove its line from `.git/info/exclude`. A later update, or adding a part, does not
+   need this folder: it uses a fresh clone ("Updating an older install"). If the folder has a `.git` of its own, first
+   note its `git remote get-url origin` in the setup log's Decisions, without a password or token in it, or the name
+   before it (the `git@` of an SSH address stays), so that the address is known then.
 
 **Ask the owner:** the live dashboard (step 5); the deletion; whether to start building plan 001 now.
 
@@ -848,7 +990,8 @@ manual checks, launch list, handoffs, memory); the owner deciding product, price
 - Running the installer twice, or with `--force`, or leaving `.new` files unmerged.
 - Filling tokens inside `docs/templates/`, or editing the `{{` text inside the scripts and hooks.
 - Leaving `"_example": true` entries in a signed-off registry.
-- Trusting the hook self-test alone; the live refusal in a restarted session is the proof.
+- Trusting the hook self-test alone; the live refusal and the live question in a restarted session are the proof.
+- Changing the guard's own files or the authority docs in many small calls: the owner gets a question for each one.
 - Default branch not `main` and `ENG_DEFAULT_BRANCH` left unfilled.
 - Requiring `Build and Test` in branch protection instead of `CI gate`.
 - A test lane left in its own workflow, or a job added to `ci.yml` but not to `CI gate`'s `needs` (it never blocks a

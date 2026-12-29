@@ -53,7 +53,7 @@ Run the checks in a terminal in the project root. On Windows, use Git Bash for t
 
 ### 4. Claude Code
 
-- **Check:** `claude --version`.
+- **Check:** `claude --version` prints 2.1.332 or newer. Older versions do not know two of the kit's guard settings.
 - **Missing:** the owner installs Claude Code per Anthropic's instructions and signs in with their own account.
 - **Models:** the owner types `/model` in a session and reads out the models listed. The setup AI picks a strong
   one and a cheaper capable one, records them in the setup log, and writes them into the agent files' `model:` lines

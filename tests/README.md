@@ -19,11 +19,29 @@ them afterwards.
 `tests/ci-probe.mjs` and `tests/probe.mjs` drive a real Codex CLI with scripted local responses; CI installs the pinned
 CLI for them (`.github/workflows/ci.yml`). They are not part of `run.mjs`.
 
+## The guard's own files and the authority docs
+
+`guard-files.test.mjs` tests how the guard protects these two groups of files. `fixtures/guard-files.json` holds one call
+per row: the tool, its input, the folder, and the expected result. `guard`, `law` and `both` are caught, `free` passes,
+`needless` is caught although it only reads, and `limit` passes although it changes a file (a limit the guides name). Take
+the expected result of a new row from `docs/plans/007_guard_fixes.md` §4, never from what the guard prints.
+
+`claude-probe.mjs` checks the same in a real Claude Code, with a scripted model and no account:
+
+```
+node tests/claude-probe.mjs
+```
+
+It needs Claude Code 2.1.332 or later on this machine and prints `PASS` with the version. It is not part of `run.mjs`,
+because CI has no Claude Code: run it by hand after a change of the guard or of the settings template. What only a person
+can check stands in `docs/manual_smoke_check.md`, "Plan 007".
+
 ## Older installs need the full history
 
 Two cases of `components.test.mjs` install the kit as it was at commits `5dc1280` and `997dc4c`, then bring that
-installation up to date. They read those commits from this clone, so a shallow clone fails them with a message that says
-so. Get the history first:
+installation up to date. Every case of `update.test.mjs` works on throwaway clones of this kit that hold the versions
+`1606e6d`, `5dc1280`, `51f1b22` and `857ee4b`; its `older:` cases install all four and update them. They read those
+commits from this clone, so a shallow clone fails them with a message that says so. Get the history first:
 
 ```
 git fetch --unshallow
@@ -57,9 +75,10 @@ Windows: a link text that Windows cannot follow.
 
 `goldens.test.mjs` runs the installer without options, the drift check and the session-start hook in throwaway projects
 and compares their output, exit code and files with `goldens/default/`. The files were first written from the kit at
-commit `51f1b22`, before parts of the kit could be chosen, and written again in Plan 005 for one added skill, which
-changed only that skill's line and the file counts in four of them. So they still prove that a default installation
-behaves as it did then, apart from that skill. Linux and Windows compare with the same files: `goldens/mask.mjs` takes out the folder names, the timestamps, the
+commit `51f1b22`, before parts of the kit could be chosen, and written again three times: in Plans 005 and 011 for one
+added skill each, which changed only that skill's line and the file counts in four of them, and in Plan 006 for the kit
+record (one output line and one file in the four install goldens) and the line `PASS kit-files` in the drift goldens. So
+they still prove that a default installation behaves as it did then, apart from these. Linux and Windows compare with the same files: `goldens/mask.mjs` takes out the folder names, the timestamps, the
 path separators and the order in which the system lists a folder, and nothing else.
 
 ```
