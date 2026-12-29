@@ -1,7 +1,7 @@
 # Plan 007 · Gate record
 
 [Plan](../../plans/007_guard_fixes.md) · **Branch:** `plan/007_guard_fixes`
-**Final code commit:** open. The code of this record is the commit that names B146. GRD-014 fills this line after the last re-check.
+**Final code commit:** `be76a01`. After it only files under `docs/` change.
 
 The case counts come from one run of `node --test --test-reporter=tap tests/guard-files.test.mjs` at `f22ddba` (Linux, Node 22): 22 passed, 0 failed, 0 skipped; at `01b82e3` and `50abdf0` the same. Each is the number the task's acceptance command counts.
 
@@ -73,6 +73,9 @@ After the fixes of the re-check (`50abdf0`, Linux, Node 22):
 | 52415439732 | `562722c` | All four jobs passed: `quick`, `linux`, `windows`, `CI gate` |
 | 52429055064 | `1087097` | FAILED: `quick` and `linux` passed; `windows` failed in one case, `law: changes are caught …` (W-1 below), and with it `CI gate` |
 | 52438102179 | `69ca526` | FAILED: `quick` and `linux` passed; `windows` failed in one case, `law: changes are caught …` (W-2 below), and with it `CI gate` |
+| 52444463710 | `b28ccda` | Cancelled by the next run, started 2 minutes later for a newer commit. No result |
+| 52444797788 | `3c584c0` | FAILED: `quick` and `linux` passed; `windows` failed in one row of `own: reading, testing and committing are left alone` (W-3 below), and with it `CI gate` |
+| 52449150509 | `be76a01`, **the final code** | All four jobs passed: `quick`, `linux`, `windows`, `CI gate` |
 
 A run for the fixes of the re-check is started after this record is pushed. The final run is still owed.
 
@@ -111,7 +114,7 @@ The fixes go further than the reviewer's patch in these points, each with a row:
 | 4.7 | Nothing on `-Path @( … )` over several lines, and on a space at an end of an MCP path | Named, with three `limit` rows |
 
 - **Size.** §4.2 says about 230 lines. The builder's `ownFiles` had about 287; the extra lines catch ordinary writes (ruled: accepted). With the helpers and the fixes above, the whole section then had 372, 39 more than before the fixes. Those of the pre-merge check add 25, those of the re-check 20, 9 of them in `tokenize`.
-- **Fixture.** Five of the 521 rows changed after the check against §4: four stood in a folder that did not exist, and an MCP path that ends in `::$DATA` is a protected path on Windows. The builder added 67 rows of its own in GRD-001 to GRD-005, the fixer 59 for GRD-013, 71 for the pre-merge check and 25 for the re-check; the main session 3 and 5 for the two last points.
+- **Fixture.** Five of the 521 rows changed after the check against §4: four stood in a folder that did not exist, and an MCP path that ends in `::$DATA` is a protected path on Windows. The builder added 70 rows of its own in GRD-001 to GRD-005, the fixer 59 for GRD-013, 71 for the pre-merge check and 25 for the re-check; the main session 3 and 5 for the two last points.
 - **`components.json`** names the guard among the programs that read the rules folder (`8e49ae1`); the plan had only the marker of GRD-007 there.
 - **`tokenize` fixed at the cause** (`bccc643`). A word of 1 MB of backslashes took about 40 s, and twice that with the second reading. It looked at the growing word at each backslash; now once per word, 0.1 s. The plan would have left this to the hook's time limit.
 - **The guard was silently off in a project reached through a link** or a short name: the script compared its real path with the typed one and did nothing. It was so before this plan. Fixed in `8baed6b`, first `event:` case.
@@ -132,7 +135,8 @@ And a needless refusal: `git(){ git --no-pager "$@"; }` followed by any git comm
 
 ## Not run
 
-- Windows, macOS and Node 24 with the fixes of the re-check: only Linux with Node 22. W-1 was also tried on Linux in a copy of the guard with Windows path rules.
+- macOS. Windows and Node 24 only in the workflow runs.
+- One step of the pre-merge verifier was refused by its own session and left undone (see "Pre-merge check").
 - The checks for a person in `docs/manual_smoke_check.md`, "Plan 007": Windows with a real account, auto mode with a sub-agent, `--safe-mode` from PowerShell.
 
 ## Pre-merge check
@@ -190,7 +194,9 @@ An agent that wrote none of it checked `3c584c0`. **Verdict: FAIL**, 1 major and
 
 **Notes for the follow-ups:** in PowerShell 7 a line that starts with `| Remove-Item`; `-match '^docs/authority/'` as a filter; three functions with 200 calls each are refused only after 11 s; on Windows the case of a path on another host proves less than on Linux.
 
-**Still owed:** a last look at the lines changed since `3c584c0`, by an agent that did not write them, and the final workflow run.
+## Last look
+
+An agent that wrote none of it looked at the lines changed since `3c584c0`. **Verdict: PASS at `be76a01`**, no findings. It gave all 754 rows and 782 listed calls to the guard of `69ca526` and to this one: 12 answers differ, all from passed to asked about; nothing that was asked about passes now. `guard-files` 22, `guard` and `components` 75 passed; self-test 663/663; 19 goldens match. It did not run the whole suite; the workflow run does.
 
 ## Repeated mistakes
 

@@ -12,8 +12,8 @@ This queue tracks changes to the kit. Installed projects receive their own [queu
 | 004 · Hybrid qualification | 17 December 2026 | ON HOLD with 003. Proposal only, on `plan/004_hybrid_qualification`. |
 | [005 · Skill wording, the product brief and `/feature`](plans/005_skill_wording.md) | 28 December 2026 | DONE. Pull request #5, 28 December 2026. [Gate record](gate-reports/plan-005/gates.md) · [design review](gate-reports/plan-005/review-history.md) · [trial](gate-reports/plan-005/trial.md). |
 | [006 · Update command](plans/006_update_command.md) | 28 December 2026 | DONE. Pull request #7, 28 December 2026. [Gate record](gate-reports/plan-006/gates.md) · [design review](gate-reports/plan-006/review-history.md) · [breaks](gate-reports/plan-006/breaks.md). |
-| 007 · Guard fixes | 28 December 2026 | Next. Reviewed, on `plan/007_guard_fixes`. |
-| 009 · Step checks | 28 December 2026 | After 007. Reviewed, on `plan/009_step_checks`. |
+| [007 · Guard fixes](plans/007_guard_fixes.md) | 28 December 2026 | DONE. Pull request #9, 29 December 2026. [Gate record](gate-reports/plan-007/gates.md) · [design review](gate-reports/plan-007/review-history.md) · [breaks](gate-reports/plan-007/breaks.md). |
+| 009 · Step checks | 28 December 2026 | Next. Reviewed, on `plan/009_step_checks`. |
 | [010 · Claude model ids](plans/010_model_ids.md) | 28 December 2026 | DONE. Built before 006, 28 December 2026. [Gate record](gate-reports/plan-010/gates.md) · [design review](gate-reports/plan-010/review-history.md). |
 | [011 · `/update-ekit`](plans/011_update_ekit.md) | 28 December 2026 | DONE. Pull request #8, 28 December 2026. [Gate record](gate-reports/plan-011/gates.md) · [design review](gate-reports/plan-011/review-history.md) · [trial](gate-reports/plan-011/trial.md). |
 
