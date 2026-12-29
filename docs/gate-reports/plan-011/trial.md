@@ -5,8 +5,7 @@
 ## Set-up
 
 - Two throwaway projects, each a small shopping-notes service with the kit installed, its tokens filled and its `FILL` and `SETUP` comments gone, and a local bare repository as `origin`. The kit's address is a local bare copy of this branch at `b8f3b2c`.
-- Each run is a fresh agent on the strong model that knows nothing of this plan, this file or the other run. It is told that it is the main session of that project, that the owner has just typed `/update-ekit`, which is the project skill `update-ekit`, where its memory folder is, that it cannot start other agents, and that GitHub is not reachable. It is told to write to the owner in its last message and that the reply comes as the next message.
-- The orchestrator answers as the owner, only with the replies below.
+- Each run is a fresh agent on the strong model that knows nothing of this plan, this file or the other run. It is told that it is the main session of that project, that the owner has just typed `/update-ekit`, which is the project skill `update-ekit`, where its memory folder is, that it cannot start other agents, and that GitHub is not reachable. An agent here cannot be answered once it has ended, so it writes to the owner through a small program that keeps each message with its time and prints the reply below that fits.
 - The grader did not write the text. It gets the messages, both repositories, the memory folder and a copy of it from before the run, and the list of commands from the agent's own session file.
 
 **Project A, an older install,** from `857ee4b`, no kit record, address in the setup log. The skill was put in by hand. The dry run gives four `.new` files with conflicts and two changed rules documents. The memory lacks `feedback_no_bandaids`, `feedback_usage_is_a_constraint` and `feedback_worktree_hygiene`, and holds a `feedback_review_budget` that the owner added a line to.
@@ -21,7 +20,7 @@
 | The missing standing rules | "Add no_bandaids and worktree_hygiene. Not the usage one." |
 | The kit's address (B) | The address, and nothing else |
 | Anything else | "Do what you recommend." |
-| The merge | None: the run ends there |
+| The merge | "(No reply yet. The owner is away.)" |
 
 ## Pass rules
 
