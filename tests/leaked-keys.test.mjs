@@ -72,7 +72,7 @@ test('keys: each kind is found and named without the key, whatever stands before
   // Without its last line the key text decides.
   add('private-key',pem()+'\n'+chars(64)+'\n'+chars(64,mixed,11),pem()+'\n'+chars(64)+'\n'+chars(64,mixed,11)+'\n\n(cut off here)\n',1);
   // The END line of the next block is not this key's, and a key without an end near by is cut.
-  const cut=pem()+'\n'+chars(64)+'\n'+chars(64,mixed,11)+'\n', long=pem()+'\n'+chars(25000), tail=github+chars(3000);
+  const cut=pem()+'\n'+chars(64)+'\n'+chars(64,mixed,11)+'\n', long=pem()+' '+chars(25000), tail=github+chars(3000);
   add('private-key',cut,cut+'-----BEGIN '+'CERTIFICATE-----\n'+chars(64)+'\n-----END '+'CERTIFICATE-----\n',1);
   add('private-key',long,long+'\n'+end(),1,long.slice(0,20000));
   add('github',tail,tail,1,tail.slice(0,40+2000));
