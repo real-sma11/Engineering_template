@@ -101,7 +101,7 @@ All reading is from git at the head commit of the pull request, never from the w
 - **The default branch.** `--may-ready-or-merge` takes its commit from GitHub. A name given with `--base` is read as `refs/remotes/origin/<name>` first, then `refs/heads/<name>`. Without `--base`: as `--may-push` does today (`ENG_DEFAULT_BRANCH`, `origin/HEAD`, `main`).
 - **A commit that is not here** is refused with `git fetch origin`, for a fork `git fetch origin pull/<N>/head`. A git error is never read as "the file does not exist".
 - **Records** are `docs/plans/`, `docs/gate-reports/plan-NNN/`, `docs/handoff/`, `docs/plan_sequence.md`, `docs/follow_ups.md`, `docs/manual_smoke_check.md` and `docs/operations/things_to_do_at_launch.md`. Everything else counts as code, `docs/authority/` and a kept rules folder included.
-- **Only records changed** since the merge base: no proof is needed.
+- **Only records changed** since the merge base: no proof is needed. **Nothing at all changed:** refused, `<head> has no change against <branch>: name the default branch with --base` (in `--may-ready-or-merge`: `there is nothing to merge, or ENG_DEFAULT_BRANCH names the wrong branch`). A default branch that already holds the head would otherwise pass an open plan.
 
 Which plan is judged, when code changed:
 
@@ -110,7 +110,12 @@ Which plan is judged, when code changed:
 | `plan/NNN_…` | Plan NNN. Without its file: refused |
 | Any other name | Each plan file that the pull request adds or changes, except: DONE before and now (an old record is corrected); SUPERSEDED now; PROPOSED before and now with no box ticked. A new plan that is still PROPOSED beside code is refused as "not DONE". A removed plan file is refused: `set its Status to SUPERSEDED instead` |
 
-When a plan that was DONE is removed or unfinished now, the refusal also names the way out of a revert, which brings the plan's old text back: `git checkout <default branch> -- docs/plans docs/gate-reports`.
+When a plan that was DONE is removed or unfinished now, the refusal also names the way out of a revert, which brings the plan's old text back. Two commands, then a commit; the command guard lets both run (it refuses `git checkout <default branch> -- <folders>`):
+
+```text
+git diff --binary --output=../keep.patch HEAD <default branch> -- docs/plans docs/gate-reports
+git apply --index ../keep.patch
+```
 
 A plan that is touched but not judged is named in the output. With no plan to judge (a dependency update, the setup), it prints `no plan found for this branch (a plan branch is named plan/NNN_…): the plan checks do not apply` and goes on.
 
@@ -247,7 +252,7 @@ Most lengths come from known keys; the vendors rarely publish them. Google's new
 - **Files:** each file git tracks (`git ls-files`), as it is in the working folder. Untracked files and links are left out.
 - **Earlier commits of the branch:** every file version that `git rev-list --objects HEAD --not <default branch>` lists, read with `git cat-file --batch`. A key added in one commit and removed in the next is leaked: GitHub keeps the pull request's commits after a squash merge.
 - **The default branch** is `ENG_DEFAULT_BRANCH`, or `main` where it is not set, on `origin` first.
-- **WARN:** the default branch cannot be read, so only today's files were checked; or tracked files are not there (deleted, or a sparse checkout), with their number. **FAIL:** git cannot list the files.
+- **WARN:** the default branch cannot be read, so only today's files were checked; or tracked files are not there (deleted, or a sparse checkout), with their number; a file that stands where a tracked folder was counts the same way. **FAIL:** git cannot list the files; or a tracked file cannot be read: `<file> could not be read (<code>)`, and the others are still checked.
 - **Not looked at:** what the default branch already held in older commits, commit messages, file names, issues, and text put together at run time.
 
 **Limits.** Binary files are read too. A file with a UTF-16 mark (Windows PowerShell's `>`) is read without its NUL bytes; UTF-16 without the mark is not recognised. Files over 100 MB are left out; GitHub refuses those too.
@@ -301,7 +306,7 @@ Each case is run as `node --test --test-reporter=tap --test-name-pattern='<patte
 - [x] **PRF-009** — The order of §4.8, the new refusals and "final code commit" in every text that describes the close-out. Order: `milestone-gate`, `orchestrator`, `root/CLAUDE.template.md`. Refusals: `milestone-gate` §4 and `root/docs/templates/verifier_brief.md` (the lines of §4.5 and §4.9). Word: `change-control:34,77`, `plan-authoring:80`, `root/docs/templates/plan.md:82-83`, `root/docs/gate-reports/README.md:31`, `root/dot-github/pull_request_template.md:1,31`, `AI_SETUP_GUIDE.md:862-875,1002`, `README.md:123,152`. `root/scripts/dashboard/common.mjs:84` is right as it stands: the ready run tests the last commit of all. Also the rows of the three scripts in `MANIFEST.md`. *depends: PRF-003, PRF-005, PRF-008.* *Acceptance:* `grep -rniE 'final commit' root AI_SETUP_GUIDE.md README.md | grep -vc dashboard/common.mjs` prints 0 (today 26); the order check below exits 0 (today 1); `grep -lF 'Merge with open tasks' root/dot-claude/skills/milestone-gate/SKILL.md root/docs/templates/verifier_brief.md | wc -l` and the same with `allowed_keys.json` print 2 (today 0); `grep -cF -- --plan-closed MANIFEST.md` and `grep -c 'leaked keys' MANIFEST.md` print 1 (today 0). ✅ Done — 0; the order check exits 0; 2 and 2; 1 and 1.
 - [x] **PRF-010** [P] — Put the kit's records right (review, F4 to F6, M3, M5, M6): a dated note in `docs/gate-reports/plan-002/gates.md` with the final code commit, its three runs, and that no other agent checked it; the missing run in Plan 005's `gates.md`; the state of `docs/gate-reports/plan-002/memory.md` and the "Active" note in Plan 002; `docs/follow_ups.md` (the stale sentence closed with a note, the two items owed added). Old rows stay. *depends: PRF-004.* *Disjoint writes:* those five files only. *Acceptance:* `for r in 52162849337 52162856071 52316641137; do grep -q $r docs/gate-reports/plan-002/gates.md || exit 1; done; grep -q 52327685004 docs/gate-reports/plan-005/gates.md && grep -q 'Plan 002' docs/follow_ups.md` exits 0 (today 1). ✅ Done — exits 0; the linter on plan 002 gives 0 FAIL, 0 WARN.
 - [x] **PRF-011** — Write the base-install record again. Then an agent that built nothing works in its own clone: it breaks each of the 53 rules below by hand and records the red case, and tries to get an unchecked change past the guard and a made-up key past the check. *depends: PRF-003 to PRF-010.* *Acceptance:* `for n in $(seq 1 53); do grep -q "^| R$n |" docs/gate-reports/plan-009/breaks.md || exit 1; done` exits 0 (today 1), each row naming the case that failed; `node --test tests/install.test.mjs` exits 0. ✅ Done — exits 0: 53 rules, each caught by at least one break; six findings, fixed but for the second part of F5 (`gates.md`); 28 breaks of the new rules, all caught; `install.test.mjs` 14 of 14.
-- [ ] **PRF-012** — Close-out in the order of §4.8: every §7 gate green at the final code commit, records written (`docs/gate-reports/plan-009/` with the line "Last check", `docs/plan_sequence.md`), the branch pushed and a draft pull request opened. *Acceptance:* `node root/scripts/eng/closeout-guard.mjs --plan-closed HEAD --branch plan/009_step_checks` exits 0 (today 2); the run that GitHub shows for the final code commit has `quick`, `linux`, `windows` and `CI gate` green; the draft pull request is open.
+- [ ] **PRF-012** — Close-out in the order of §4.8: every §7 gate green at the final code commit, records written (`docs/gate-reports/plan-009/` with the line "Last check", `docs/plan_sequence.md`), the branch pushed and a draft pull request opened. *Acceptance:* `node root/scripts/eng/closeout-guard.mjs --plan-closed HEAD --branch plan/009_step_checks --base main` exits 0 (today 2); the run that GitHub shows for the final code commit has `quick`, `linux`, `windows` and `CI gate` green; the draft pull request is open.
 
 **The order check of PRF-009:**
 
@@ -325,13 +330,13 @@ Checked at `1613fb8` on 2026-12-28, and again at `b065026` on 2026-12-29: every 
 
 - `plan:` (8)
   - a closed plan passes and the answer names its commits, from a subfolder too
-  - Status, open box (also behind `*` and a number), tick without a result, no readable task, a marker: each refused by name
+  - Status, open box (also behind `*` and a number), tick without a result (a heading ends the task), no readable task, a marker: each refused by name
   - "Last check": missing, twice, in a comment, FAIL, `FAIL (was PASS at …)`, an unknown commit, the template's own line not filled in, no record: refused; that line filled in passes
   - code after the PASS, `docs/authority/`, a code file moved into records: refused; records are not
   - a task removed after the PASS
   - a clean merge keeps the PASS, a conflict resolved in its text does not; the same answers from a subfolder with `diff.relative` set, and with `log.showSignature` set; `origin` before an older local branch; a commit that is not here
-  - the table of §4.1, row by row, on a branch `claude/…`; records only; no plan
-  - the line of §4.5: accepted, without a date, added after the PASS; a file name and a Status with a line break and `::error::`
+  - the table of §4.1, row by row, on a branch `claude/…`; records only; no plan; no change; a revert walked with the two printed commands; every command that a message names, given to the command guard
+  - the line of §4.5: accepted, without a date, added after the PASS, with another Status; a file name and a Status with a line break and `::error::`
 - `ci:` (4)
   - §4.3 on 13 recorded answers (`d68fe21`, `bc56ff4`, `0f9ebc4`, `5e61180`, `c141d8e`, `b0c9c53`, `cf95d3e`, `04c9f6d`, `d0ae348`, `af5d087`, `cb15709`, `4598040`, `879dc71`), and made-up ones: still going, no jobs, no `CI gate`, a job the gate lets skip, a red run newer than a green one, a cancelled or missing ready run beside a green manual one
   - an earlier commit before "ready": only records differ, also across a merge; the merge brought code; before the merge never; a red ready run of a forgotten record, one commit before the head, refused with its commit and the command, then accepted after a new full run
@@ -344,9 +349,9 @@ Checked at `1613fb8` on 2026-12-28, and again at `b065026` on 2026-12-29: every 
 
 - each kind is found and named by file, line, kind, four characters and fingerprint, and no output holds more; behind each escape, a colour code, an underscore and a rejected match; each kind directly before a ruled line, or a path with `example` in it; an OpenSSH key; an old Slack key
 - near misses and placeholders pass, for each kind: a test key, a public key, a short prefix, AWS's example, a header without key text or in a line of code, `your-api-key-here`, rows of `x`; and by name `sk-ant-` + `api03-YOUR_API_KEY_HERE`, `sk-proj-` + `YourOpenAIApiKeyGoesHere`, `sk_live_` + `YourStripeSecretKeyHere`, `xoxb-` + `1234567890-your_bot_token_here`, `ghp_` + the alphabet in both cases; an empty private-key example before a certificate; invented keys with `fake`, `dummy`, `replace` or a counted row, and a class name `sk-admin-…`
-- UTF-16, CRLF, a binary file, a link (where the system makes them), a tracked file that is gone
-- a key added and removed on the branch, or made in a merge, fails; one the default branch had does not
-- an entry allows one text in one file (two OpenSSH keys with the same first 40 characters have different fingerprints), gives a WARN until the default branch has it or when that cannot be read; a broken list fails
+- UTF-16, CRLF, a binary file, a link (where the system makes them), a tracked file that is gone, a file in the place of a tracked folder, a file that cannot be read
+- a key added and removed on the branch, or made in a merge, fails, also behind the first 50 MB; one the default branch had does not
+- an entry allows one text in one file (two OpenSSH keys with the same first 40 characters have different fingerprints), gives a WARN until the default branch has it or when that cannot be read; a list with a byte order mark is read; a broken list fails
 - the output: 21 hits in one file, the advice for `google` and `private-key`, words with a line break and `::error::`
 - no default branch gives a WARN, no commit yet does not, no git repository fails
 - `--only` runs one check and refuses an unknown name
@@ -368,7 +373,7 @@ Checked at `1613fb8` on 2026-12-28, and again at `b065026` on 2026-12-29: every 
 - **Order: 006, 007, 009**, one after the other. Plan 006 adds `kit-files` (ten checks, this plan makes eleven), changes the same goldens and the skill's count. Plan 007 changes `CLAUDE.template.md`, `change-control` §4 (the same row), `HUMAN_GUIDE.*`, `AI_SETUP_GUIDE.md` and `codex/.codex/guard.mjs`. All write the base-install record, `tests/cases.json` and `MANIFEST.md`.
 - **At the build start**, on the `main` that holds both: merge it, then check again the counts of §7 and PRF-008, the line numbers of §2 and PRF-009, the red state of each acceptance, and that `leaked-keys` still stands right after `kit-files`. Correct this plan before PRF-001.
 
-- **Known limits (tried on 2026-12-29):** the guard does not judge a plan that is still PROPOSED with no box ticked on a branch with another name, does not read sense (`DONE except …`, `✅ Done — NOT RUN`), counts the last of two Status lines, and lets an older green run count when a newer one of the same commit was cancelled after a job had failed. The leaked-keys check does not see a key that is glued to a letter or digit, stands after `\v`, an octal escape or `=3D`, is in base64, cut in two or built line by line with semicolons, or is directly followed by `_example` (Slack: by a short `-word`). In a project that is a subfolder of its repository it names earlier commits by the path from the top.
+- **Known limits (tried on 2026-12-29):** the guard does not judge a plan that is still PROPOSED with no box ticked on a branch with another name, does not read sense (`DONE except …`, `✅ Done — NOT RUN`), counts the last of two Status lines, and lets an older green run count when a newer one of the same commit was cancelled after a job had failed. The leaked-keys check does not see a key that is glued to a letter or digit, stands after `\v`, an octal escape or `=3D`, is in base64, cut in two or built line by line with semicolons, or is directly followed by `_example` (Slack: by a short `-word`). It takes the bare header of a private key in a text for a key when 40 letters or digits in a row, such as a commit hash, follow within 200 characters. In a project that is a subfolder of its repository it names earlier commits by the path from the top.
 
 ## 9. Authority Note
 
