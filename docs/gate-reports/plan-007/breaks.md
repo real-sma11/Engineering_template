@@ -167,6 +167,27 @@ B106 was green at first: the name of an alias was not needed twice in any case. 
 | B132 | a reason keeps its line breaks (F-2-6) | event: an error inside the guard refuses the call and prints no input | red |
 | B133 | a long list is handed over in one call (W-1) | own: a write behind a very long word and the slowest shapes are judged well within the time limit | red |
 
+## Breaks after the re-check
+
+Made by the fixer after F-3-1 to F-3-5 were fixed (code `50abdf0`), one break at a time in a clone. B139 and B140 ran only the case
+`own: a write behind …`; the others left out that case and `codex: changes …`. B135 was green at first: no row had a comma
+inside a line that ends. The fixture got such a row, and B135 was made again.
+
+| No. | Break | Case that failed |  |
+|---|---|---|---|
+| B134 | a PowerShell line that ends with a comma ends the command (F-3-1) | own: shell writes are caught, in Bash and in PowerShell; law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
+| B135 | every line after a comma goes on (F-3-1) | law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
+| B136 | a comment after the comma ends the list (F-3-1) | own: shell writes are caught, in Bash and in PowerShell; law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
+| B137 | an empty line after the comma ends the list (F-3-1) | own: shell writes are caught, in Bash and in PowerShell | red |
+| B138 | no limit for functions that call each other (F-3-2) | event: a command nested deeper than five levels is refused, five levels are read | red |
+| B139 | the names a command prints are handed over in one call (F-3-3) | own: a write behind a very long word and the slowest shapes are judged well within the time limit | red |
+| B140 | the files of Set-Content are handed over in one call (F-3-3) | own: a write behind a very long word and the slowest shapes are judged well within the time limit | red |
+| B141 | a new file below a project with a space in its path is a sentence (F-3-4) | own: file tools and MCP tools: nested input, keys, file addresses, a path from the top, a folder below it, a mere mention; law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
+| B142 | the folder before the protected part need not exist (F-3-4) | own: file tools and MCP tools: nested input, keys, file addresses, a path from the top, a folder below it, a mere mention; law: the kit's own folder, a clone of the kit, other folders, look-alike names, copying out and a generator are left alone | red |
+| B143 | a space behind the folder name counts too (F-3-4) | own: reading, testing and committing are left alone; own: file tools and MCP tools: nested input, keys, file addresses, a path from the top, a folder below it, a mere mention; law: the kit's own folder, a clone of the kit, other folders, look-alike names, copying out and a generator are left alone | red |
+| B144 | a PowerShell comparison counts as a writer (F-3-5) | own: reading, testing and committing are left alone; law: the kit's own folder, a clone of the kit, other folders, look-alike names, copying out and a generator are left alone | red |
+| B145 | what a comparison hands on through a pipe is lost (F-3-5) | law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
+
 ## Ways tried
 
 The calls were written down before the first run and sent to the installed guard as a process, in the default mode, and to
@@ -243,7 +264,7 @@ file and `tree -o` write and counted as readers (F-1-6). Now `xxd` with a second
 66 commands, 20 in PowerShell, 34 naming a protected folder or file, written before the first run. **Needless questions: 3** in
 Claude Code, 3 in Codex read as Bash, 3 in Codex read as PowerShell (limit 5), the same three each time: `node -e` and
 `python3 -c` that read a registry, and `npx ajv validate` on one. Run again after the fixes (`f22ddba`): 3, 3 and 3, the same three.
-The 45 calls of "Ways tried" were sent again too: all 45 asked about or refused. At `01b82e3`: 3, 3 and 3 once more, the same three.
+The 45 calls of "Ways tried" were sent again too: all 45 asked about or refused. At `01b82e3` and at `50abdf0`: 3, 3 and 3 once more, the same three.
 
 ````text
 # Bash

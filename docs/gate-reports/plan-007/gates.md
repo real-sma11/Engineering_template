@@ -1,14 +1,14 @@
 # Plan 007 · Gate record
 
 [Plan](../../plans/007_guard_fixes.md) · **Branch:** `plan/007_guard_fixes`
-**Final code commit:** open. The code of this record is `01b82e3`. GRD-014 fills this line after the re-check.
+**Final code commit:** open. The code of this record is `50abdf0`. GRD-014 fills this line after the last re-check.
 
-The case counts come from one run of `node --test --test-reporter=tap tests/guard-files.test.mjs` at `f22ddba` (Linux, Node 22): 22 passed, 0 failed, 0 skipped; at `01b82e3` the same. Each is the number the task's acceptance command counts.
+The case counts come from one run of `node --test --test-reporter=tap tests/guard-files.test.mjs` at `f22ddba` (Linux, Node 22): 22 passed, 0 failed, 0 skipped; at `01b82e3` and `50abdf0` the same. Each is the number the task's acceptance command counts.
 
 | Task | Command | Result |
 |---|---|---|
 | GRD-001 | `node --test --test-reporter=tap tests/guard-files.test.mjs` before the guard changed (`e41ad8b`, by its builder) | `# tests 22`, `# fail 20`, `# skipped 0` |
-| GRD-001 | `grep -c '"tool"' tests/fixtures/guard-files.json` | 721 (573 at `e41ad8b`, 591 at `3112134`, 650 at `f22ddba`) |
+| GRD-001 | `grep -c '"tool"' tests/fixtures/guard-files.json` | 746 (573 at `e41ad8b`, 591 at `3112134`, 650 at `f22ddba`, 721 at `01b82e3`) |
 | GRD-002 | 5 cases `event: (?!an injected)`; guard self-test | 5; `663/663 passed` |
 | GRD-004 | 9 cases `own:`; `grep -c 'every tool other than Bash and PowerShell'` on the guard | 9; 0 |
 | GRD-005 | 4 cases `law:`; 9 cases `own:`; 6 cases `event:`; guard self-test | 4; 9; 6; `663/663 passed` |
@@ -19,7 +19,7 @@ The case counts come from one run of `node --test --test-reporter=tap tests/guar
 | GRD-010 | Its three searches; the components test | 2, 2 and 0; 68 passed |
 | GRD-011 | The searches of its acceptance | Exit 0 |
 | GRD-012 | The searches of its acceptance | Exit 0 |
-| GRD-013 | `grep -cE '^\| B[0-9]+ .*\| red \|' docs/gate-reports/plan-007/breaks.md` | 133: B1 to B80 by an agent that built nothing, B81 to B133 by the fixer. No row without `red` |
+| GRD-013 | `grep -cE '^\| B[0-9]+ .*\| red \|' docs/gate-reports/plan-007/breaks.md` | 145: B1 to B80 by an agent that built nothing, B81 to B145 by the fixer. No row without `red` |
 | GRD-013 | The ordinary hour, 66 commands, at `84e88f7` and again at `f22ddba` | 3 needless questions in Claude Code, 3 and 3 in Codex's two parsers, both times |
 | GRD-013 | The 45 calls of "Ways tried", at `84e88f7` and again at `f22ddba` | All asked about or refused, both times |
 | GRD-013 | Setup walk, phases 3 to 8 | Authority docs: 0 questions in a new project, 1 in an existing one, as §4.8 says |
@@ -37,6 +37,17 @@ After the fixes of the pre-merge check, with Plan 011 merged in (`01b82e3`, Linu
 | Guard self-test; goldens `--check`; `plan-lint` on Plans 007 and 011 | 663/663; 19 match; 0 FAIL, 0 WARN |
 | `node tests/claude-probe.mjs`, with the new matcher | `PASS: 20 sessions, 127 calls, Claude Code 2.1.358` |
 | The ordinary hour; the 45 calls of "Ways tried" | 3, 3 and 3 needless questions, the same three; all 45 asked about or refused |
+
+After the fixes of the re-check (`50abdf0`, Linux, Node 22):
+
+| Command | Result |
+|---|---|
+| `node tests/run.mjs`, whole, alone | 159 passed, 0 skipped, 0 temporary folders left |
+| `guard-files` and `guard` with `core.autocrlf=true` at system level | 28 passed, 0 failed, 0 skipped |
+| Guard self-test; goldens `--check`; `plan-lint` on Plans 007 and 011 | 663/663; 19 match; 0 FAIL, 0 WARN |
+| `node tests/claude-probe.mjs` | `PASS: 20 sessions, 127 calls, Claude Code 2.1.358` |
+| The ordinary hour of 66; the 45 calls of "Ways tried" | 3, 3 and 3 needless questions, the same three; all 45 asked about or refused |
+| The ordinary hour of 40 of the re-check, 15 in PowerShell | 5 needless (4 questions, 1 refusal); 6 before the fixes |
 
 ## Claude Code, by mode
 
@@ -61,8 +72,9 @@ After the fixes of the pre-merge check, with Plan 011 merged in (`01b82e3`, Linu
 | 52410884206 | `8e49ae1` | FAILED, as expected: `wiring:` and `codex:` were not built yet, so `linux`, `windows` and `CI gate` are red. `quick` passed. Started for Windows after GRD-005 |
 | 52415439732 | `562722c` | All four jobs passed: `quick`, `linux`, `windows`, `CI gate` |
 | 52429055064 | `1087097` | FAILED: `quick` and `linux` passed; `windows` failed in one case, `law: changes are caught …` (W-1 below), and with it `CI gate` |
+| 52438102179 | `69ca526` | FAILED: `quick` and `linux` passed; `windows` failed in one case, `law: changes are caught …` (W-2 below), and with it `CI gate` |
 
-The run for the fixes of the pre-merge check is started after this record is pushed. The final run is still owed.
+A run for the fixes of the re-check is started after this record is pushed. The final run is still owed.
 
 ## Findings of GRD-013
 
@@ -92,9 +104,14 @@ The fixes go further than the reviewer's patch in these points, each with a row:
 | 4.2 | Nothing on the text `grep -l` looks for, `case`, and PowerShell lists | Rules 2, 4 and 5 say how each is judged |
 | 4.4 | Matcher `Edit\|Write\|^mcp__` | `^(Edit\|Write\|NotebookEdit\|mcp__.*)$` |
 | 4.7 | Nothing on `$script:f` and `$h.f` in PowerShell | Named, with two `limit` rows |
+| 4.1 | Nothing on functions that call each other many times | More than 5,000 texts of functions or aliases in one call: refused as "nested this deep" |
+| 4.2 | Nothing on which names `$( )` hands on | Rule 4: those of every command in it, not only of the last. `rm $(ls <doc>; echo x)` needs it; it costs the needless question named below |
+| 4.2 | Nothing on PowerShell comparisons, and on a comma at the end of a line | Rules 2 and 4 say how each is judged |
+| 4.2 | A new file with a space in its full path counts only with an extension and a folder that exists | Also when the space stands before the protected part and the folder there exists |
+| 4.7 | Nothing on `-Path @( … )` over several lines, and on a space at an end of an MCP path | Named, with three `limit` rows |
 
-- **Size.** §4.2 says about 230 lines. The builder's `ownFiles` had about 287; the extra lines catch ordinary writes (ruled: accepted). With the helpers and the fixes above, the whole section then had 372, 39 more than before the fixes. Those of the pre-merge check add 25.
-- **Fixture.** Five of the 521 rows changed after the check against §4: four stood in a folder that did not exist, and an MCP path that ends in `::$DATA` is a protected path on Windows. The builder added 67 rows of its own in GRD-001 to GRD-005, the fixer 59 for GRD-013 and 71 for the pre-merge check.
+- **Size.** §4.2 says about 230 lines. The builder's `ownFiles` had about 287; the extra lines catch ordinary writes (ruled: accepted). With the helpers and the fixes above, the whole section then had 372, 39 more than before the fixes. Those of the pre-merge check add 25, those of the re-check 20, 9 of them in `tokenize`.
+- **Fixture.** Five of the 521 rows changed after the check against §4: four stood in a folder that did not exist, and an MCP path that ends in `::$DATA` is a protected path on Windows. The builder added 67 rows of its own in GRD-001 to GRD-005, the fixer 59 for GRD-013 71 for the pre-merge check and 25 for the re-check.
 - **`components.json`** names the guard among the programs that read the rules folder (`8e49ae1`); the plan had only the marker of GRD-007 there.
 - **`tokenize` fixed at the cause** (`bccc643`). A word of 1 MB of backslashes took about 40 s, and twice that with the second reading. It looked at the growing word at each backslash; now once per word, 0.1 s. The plan would have left this to the hook's time limit.
 - **The guard was silently off in a project reached through a link** or a short name: the script compared its real path with the typed one and did nothing. It was so before this plan. Fixed in `8baed6b`, first `event:` case.
@@ -103,11 +120,19 @@ The fixes go further than the reviewer's patch in these points, each with a row:
 
 ## Known needless questions
 
-`node -e` and `python3 -c` that only read such a file; checkers (`ajv validate`, `prettier --check`); `grep '>' <protected file>`; `Add-Content` whose text is exactly such a path; `[IO.File]::WriteAllText('out.md', $body)` when the text in `$body` names one; `find … -exec grep -l <protected path> {} + | xargs <writer>`; `@('<doc>','a.md') | % { Get-Content $_ }`.
+`node -e` and `python3 -c` that only read such a file; checkers (`ajv validate`, `prettier --check`); `grep '>' <protected file>`; `Add-Content` whose text is exactly such a path; `[IO.File]::WriteAllText('out.md', $body)` when the text in `$body` names one; `find … -exec grep -l <protected path> {} + | xargs <writer>`; `@('<doc>','a.md') | % { Get-Content $_ }`. From the re-check:
+
+- an own function or alias given such a path: `show(){ cat "$1"; }; show <doc>`; `Set-Alias ll Get-ChildItem; ll docs\authority`;
+- a PowerShell text list that names one and is written elsewhere: `$body = @(…'<doc>'…) -join …; Set-Content pr.md $body`;
+- `rg -l -t md <doc> docs/plans | xargs sed …`: the value of `-t` is taken for the text that `rg` looks for;
+- a variable filled by `$( )` whose first command names one: `V=$(grep -l x docs/authority/*.md >/dev/null && echo yes || echo no); npm run gen -- "$V"`;
+- a PowerShell comparison that does not start with a variable, or whose result goes on: `(git diff --name-only) -notlike 'docs/authority/*'`; `$rest = $files -notlike 'docs/authority/*'; $rest | % { npx prettier --write $_ }`.
+
+And a needless refusal: `git(){ git --no-pager "$@"; }` followed by any git command. An older rule refuses `git $@`, because it cannot read which git command that runs.
 
 ## Not run
 
-- Windows, macOS and Node 24 with the fixes of the pre-merge check: only Linux with Node 22. W-1 was also tried on Linux in a copy of the guard with Windows path rules.
+- Windows, macOS and Node 24 with the fixes of the re-check: only Linux with Node 22. W-1 was also tried on Linux in a copy of the guard with Windows path rules.
 - The checks for a person in `docs/manual_smoke_check.md`, "Plan 007": Windows with a real account, auto mode with a sub-agent, `--safe-mode` from PowerShell.
 
 ## Pre-merge check
@@ -128,9 +153,30 @@ An agent that wrote none of the change checked `1087097` in its own clones. **Ve
 
 **Left undone by the verifier.** Its session refused one command that held about 290 write strings as input for the guard. So its own search covers PowerShell and ordinary Bash commands, not Bash writes; those were tried by the reviewer of GRD-013.
 
-**Still owed:** the re-check of these fixes by an agent that wrote none of them, and the final workflow run.
-
 **Plan 011 (`/update-ekit`) was merged in** at `f114352`, after the check. "Updating an older install" and the skill were then read once as a whole against each other and the guard: version 2.1.332, the default mode for steps 3 to 5, one command for the guard and its settings, hooks live once the merge reaches the folder. They agree; nothing was changed.
+
+## Re-check
+
+An agent that wrote none of it checked `69ca526`. **Verdict: FAIL**, 1 major and 6 minors; W-1 and F-2-1 to F-2-6 are closed for all their own examples. Each finding with a change of behaviour was reproduced and red before its fix.
+
+| Id | Finding | Fixed | Case that was red first |
+|---|---|---|---|
+| F-3-1, major | A PowerShell list that goes on after a comma at the end of a line passed | `50abdf0` | `own: shell writes`, `law: changes are caught` (rows `F-3-1`) |
+| F-3-2, minor | Four functions that call each other 20 times took 17 s | `50abdf0` | `event: a command nested deeper than five levels …` |
+| F-3-3, minor | A list of 200,000 names was refused as an error (`ls`, `Set-Content`) | `50abdf0` | `own: a write behind a very long word …` |
+| F-3-4, minor | An MCP write into a new folder passed in a project whose path has a space | `50abdf0` | `own: file tools and MCP tools`, `law: changes are caught` (rows `F-3-4`) |
+| F-3-5, minor | PowerShell comparisons counted as writers | `50abdf0` | `own: reading`, `law: the kit's own folder` (rows `F-3-5`) |
+| F-3-6, minor | That `$( )` hands on every name was not written down | `50abdf0` (§4.2) and this record | None: no behaviour changed |
+| F-3-7, minor | Needless questions missing from this record | This record | None |
+| W-2 | The run at `69ca526` was red on Windows | `50abdf0` | The case itself, on Windows only |
+
+**W-2, the cause.** The test was wrong, not the guard. The row for a path on another host put `//` before the project's path. On Windows that gives `//D:/…`, which names no host, and the guard rightly read `D:/…` in it. The case now leaves the drive out. Tried on Linux with a copy of the guard that has Windows path rules; the workflow run has to prove it.
+
+**The reviewer's patch** was taken over in part. Three of its parts were changed, each with a row: a comment that ends in a comma hid the command below it (`# tidy the list,`); `$files -like 'docs/authority/*' | Remove-Item` passed; the sentence `/init merges ~/.claude/settings.json` was asked about.
+
+**Open, found while fixing and not fixed:** a pipe at the end of a line. `ls docs/authority/*.md |` with `xargs rm` on the next line passes without a question, in Bash and in PowerShell; on one line it is asked about. This is an ordinary way to write a pipe, so §4.7 does not list it as a limit. It lay outside the order for these fixes. One line in `judgeShell` closes it; tried in a clone, all 22 cases stay green. The main session decides.
+
+**Still owed:** the last re-check, by an agent that wrote none of these fixes, and the final workflow run.
 
 ## Repeated mistakes
 
