@@ -116,6 +116,12 @@ test('event: an error inside the guard refuses the call and prints no input',t=>
   const message=refused(g.bash('echo zz-secret'),/^guard-bash: the guard failed on this command \(TypeError\)\. Write it more simply\. If plain commands fail too, tell the owner\.\n$/);
   assert.doesNotMatch(message,/zz-secret|failed on echo/);
   passes(g.bash('git status'));
+  // an escape without its digits, or above the last character, is no error: a Windows path in program text holds \U
+  for(const code of ["f('C:\\\\Users\\\\a\\\\uz\\\\xz')","f('\\Uffffffff')","f('\\U')"])passes(g.bash('node -e "'+code+'"'),code);
+  passes(g.bash("echo $'\\Uffffffff \\Users \\x'"));
+  refused(g.bash("$'\\x67it' stash"),/git stash/);
+  // a reason that repeats a line break of the command still is one line
+  refused(g.bash('git "$A\nb"'),/^guard-bash: "git \$A b" is blocked/);
 });
 test('event: a command nested deeper than five levels is refused, five levels are read',t=>{
   const g=installed(t),deep=/^guard-bash: commands nested this deep are not read\. Run the inner command on its own first\.\n$/;
@@ -123,6 +129,11 @@ test('event: a command nested deeper than five levels is refused, five levels ar
   refused(g.bash(nested(6,'git status')),deep);
   refused(g.bash(nested(5,'git stash')),/git stash/);
   passes(g.bash(nested(5,'git status')));
+  // while an alias or a function is read, its name means the command behind it
+  for(const command of ["alias ls='ls --color'; ls","alias git='git --no-pager'\ngit status","git config alias.log 'log --oneline'; git log",'retry(){ "$@" || { sleep 1; retry "$@"; }; }; retry npm test',
+    'walk(){ for d in "$1"/*; do [ -d "$d" ] && walk "$d"; done; }; walk .','cd(){ builtin cd "$@"; }; cd src','a(){ b; }; b(){ a; }; a; b','f(){ echo x; }; f; f; f; f; f; f; f'])passes(g.bash(command),command);
+  for(const command of ["alias git='git --no-pager'\ngit stash",'alias g=git; g status; g stash','f(){ git stash; f; }; f','a(){ b; }; b(){ a; git stash; }; a',"alias ls='git stash; ls'; ls; ls","g(){ echo x; }; g; g(){ git stash; }; g","git config alias.s 'stash'; git s"])refused(g.bash(command),/git stash|"git s"/,command);
+  refused(g.bash('a(){ b; }; b(){ c; }; c(){ d; }; d(){ e; }; e(){ f; }; f(){ git status; }; a'),/nested this deep/);
 });
 test('event: a blank command, a call without a folder and an MCP call without a path still pass',t=>{
   const g=installed(t);

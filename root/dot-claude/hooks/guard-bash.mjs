@@ -440,8 +440,9 @@ const decodeAnsiC = (raw) =>
   raw.replace(/\\(x[0-9A-Fa-f]{1,2}|u[0-9A-Fa-f]{1,4}|U[0-9A-Fa-f]{1,8}|[0-7]{1,3}|c.|.)/g, (_m, e) => {
     const simple = { n: '\n', t: '\t', r: '\r', a: '\x07', b: '\b', e: '\x1b', E: '\x1b', f: '\f', v: '\v' };
     if (e in simple) return simple[e];
-    if (/^x/.test(e)) return String.fromCharCode(parseInt(e.slice(1), 16));
-    if (/^[uU]/.test(e)) return String.fromCodePoint(parseInt(e.slice(1), 16));
+    // \x, \u or \U without a digit is no escape (C:\Users in program text), and no character lies above 10FFFF
+    if (/^x./.test(e)) return String.fromCharCode(parseInt(e.slice(1), 16));
+    if (/^[uU]./.test(e)) return String.fromCodePoint(Math.min(parseInt(e.slice(1), 16), 0x10ffff));
     if (/^[0-7]/.test(e)) return String.fromCharCode(parseInt(e, 8));
     if (/^c./.test(e)) return String.fromCharCode(e.charCodeAt(1) & 31);
     return e; // \\ \' \" \? and any other character stand for themselves
@@ -1174,6 +1175,15 @@ export const decide = (command, ctx, opts = {}) => {
 
   const sub = (text, m, world, extra = {}) =>
     depth < 5 ? decide(text, { ...ctx, cwd: world.cwd }, { mode: m, depth: depth + 1, funcs, aliases, gitAliases, vars, world, root: rootCmd, rootMode, ...extra }) : block('commands nested this deep are not read. Run the inner command on its own first.');
+  // The text of an alias or a function. While it is read, its name means the real command (alias ls='ls --color') and a
+  // call of itself, whose text is being read already, adds nothing.
+  const open = (map, name, text, m, world) => {
+    const own = map.get(name);
+    map.delete(name);
+    const r = sub(text, m, world);
+    if (!map.has(name)) map.set(name, own);
+    return r;
+  };
 
   // A value git or gh runs as a command (an editor, a pager, rebase --exec, -c diff.external, …): checked as a command.
   // One whose command name is made at run time, or that holds $( ) or a backtick, is blocked.
@@ -2000,11 +2010,11 @@ export const decide = (command, ctx, opts = {}) => {
 
     // aliases and functions defined in this command
     if (aliases.has(head)) {
-      const r = sub(`${aliases.get(head)} ${rest.join(' ')}`, mode, world);
+      const r = open(aliases, head, `${aliases.get(head)} ${rest.join(' ')}`, mode, world);
       return r.block ? r : { worlds: r.worlds ?? [world] };
     }
     if (funcs.has(head) && words.length >= 1 && head !== 'function') {
-      const r = sub(funcs.get(head), mode, world);
+      const r = open(funcs, head, funcs.get(head), mode, world);
       return r.block ? block(`calling "${words[0]}" runs: ${r.reason}`) : { worlds: r.worlds ?? [world] };
     }
 
@@ -2567,7 +2577,7 @@ export const decide = (command, ctx, opts = {}) => {
       const v = gitAliases.get(g.sub.toLowerCase());
       const prefix = g.dirs.map((d) => `-C '${d}'`).join(' ');
       const text = v.startsWith('!') ? `${v.slice(1)} ${args.join(' ')}` : `git ${prefix} ${v} ${args.map((a) => `'${a}'`).join(' ')}`;
-      const r = sub(text, 'bash', world);
+      const r = open(gitAliases, g.sub.toLowerCase(), text, 'bash', world);
       return r.block ? block(`the git alias "${g.sub}" runs: ${r.reason}`) : one();
     }
 
