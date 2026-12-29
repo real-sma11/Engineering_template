@@ -107,8 +107,10 @@
 //      -Recurse and find -L walk into junctions, so they get no exception.
 //  10. approve-change.mjs, which only the owner starts with a line typed after "!": a call that runs it (node, bun, deno,
 //      tsx, also as a module loaded first or from inline code), and one that holds a line that starts it, or its name
-//      with a code (tmux send-keys '! node …/approve-change.mjs bcdfgh'). Naming it passes: cat, grep, git, node --check,
-//      node --test of its tests, a text written with cat <<'E'. A name cut into pieces is not seen.
+//      with a code (tmux send-keys '! node …/approve-change.mjs bcdfgh'). A script named by a pattern (approve*.mjs), a
+//      variable or a computed path counts too, when the command holds the name. Naming it passes: cat, grep, git, node
+//      --check, node --test of its tests, a text written with cat <<'E'. A name cut into pieces, a link or copy of the
+//      file, and a loop over all of .claude/hooks/*.mjs are not seen.
 //
 // LOOKED INSIDE (the commands they run are checked by the same rules): bash / sh / zsh -c '…' (also -c --) and <<< '…',
 // a shell, source or iex fed by a pipe from echo / printf / Write-Output (echo's text both as typed and with its
@@ -1081,7 +1083,7 @@ const WRAP = {
 };
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'git-bash']);
 const PWSH = new Set(['powershell', 'pwsh']);
-const CODE_RUNNERS = new Set(['node', 'deno', 'bun', 'tsx', 'ts-node', 'python', 'python3', 'py', 'perl', 'ruby', 'php']);
+const CODE_RUNNERS = new Set(['node', 'nodejs', 'deno', 'bun', 'tsx', 'ts-node', 'python', 'python3', 'py', 'perl', 'ruby', 'php']);
 const STRING_LAUNCHERS = new Set(['npx', 'bunx', 'pnpx', 'flock', 'su', 'runuser', 'script']);
 const CD = new Set(['cd', 'pushd', 'set-location', 'sl', 'chdir', 'push-location']);
 const POPD = new Set(['popd', 'pop-location']);
@@ -1121,20 +1123,31 @@ const psSwitchOn = (w, full) => {
 const APPROVE = String.raw`(?:approve-change|approv~\d+)\.mjs`;
 const APPROVE_FILE = new RegExp(`(?:^|[\\\\/])${APPROVE}[. ]*$`, 'i');
 const APPROVE_CODE = new RegExp(`${APPROVE}["'\`\\\\]*\\s+["']?[bcdfghjkmnpqrtvw]{6}(?![\\w-])`, 'i');
-const APPROVE_RUN = new RegExp(`(?:^|[\\s;&|("'\`{\\\\/])(?:node|bun|deno|tsx)(?:\\.exe)?["']?\\s(?:[^;&|\\n]*[\\s\\\\/"'=])?${APPROVE}(?![\\w.-])`, 'i');
+const APPROVE_RUN = new RegExp(`(?:^|[\\s;&|("'\`{\\\\/])(?:node|nodejs|bun|deno|tsx)(?:\\.exe)?["']?\\s(?:[^;&|\\n]*[\\s\\\\/"'=])?${APPROVE}(?![\\w.-])`, 'i');
 const APPROVE_CALL = new RegExp(`(?:\\b(?:import|require|fork)\\s*\\(\\s*|\\b(?:import|from)\\s+)["'\`][^"'\`\\n]*${APPROVE}|\\b(?:exec|spawn|system|popen|run|call)\\w*\\s*\\([^\\n]*${APPROVE}`, 'i');
 export const OWNER_STARTS = 'only the owner starts approve-change.mjs, with a line they type after "!". Give them that line (change-control §4). To read the script, use cat.';
-// node [options] <script> [its words]: is approve-change.mjs the script, or a module it loads first?
-const runsApprove = (args) => {
+// A pattern in a command that fits this file's name: approve*.mjs, not approve*.test.mjs.
+const fitsApprove = (w) => /^appr/i.test(w) && new RegExp(`^${w.replace(/[^\w*?]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.')}$`, 'i').test('approve-change.mjs');
+// node [options] <script> [its words]: is approve-change.mjs the script, or a module it loads first? In a command that
+// names the file, a script whose own name is computed or a loop's or environment variable ($F, {}, (Join-Path …)) counts
+// as this one; under --test it does not, since that takes no code.
+const runsApprove = (args, command) => {
+  const named = !args.includes('--test') && (command.match(/appr[\w.*?-]*/gi) ?? []).some((w) => fitsApprove(w.replace(/\.+$/, '')));
+  const hidden = (w) => {
+    const name = w.split(/[\\/]/).pop();
+    return fitsApprove(name) || (named && /[$`(){}]/.test(name));
+  };
   for (let k = 0; k < args.length; k++) {
     const w = args[k];
     if (/^(--check|-c)$/.test(w)) return false; // reads it, runs nothing
     if (/^(-r|--require|--import|--loader|--experimental-loader)$/.test(w)) {
       if (APPROVE_FILE.test(args[++k] ?? '')) return true;
-    } else if (/^(-C|--conditions|--input-type|--env-file|--watch-path|--test-[a-z-]+)$/.test(w)) k++;
+    } else if (/^(-C|--conditions|--input-type|--env-file|--watch-path|--title|--disable-warning|--test-[a-z-]+)$/.test(w)) k++;
     else if (w.startsWith('-')) {
       if (APPROVE_FILE.test(w)) return true; // --import=./approve-change.mjs
     } else if (APPROVE_FILE.test(w)) return true;
+    else if (/^(-[A-Za-z]*[epE]|--(eval|print))$/.test(args[k - 1] ?? '')) return false; // code, looked at further down
+    else if (hidden(w)) return true;
     else if (w !== 'run' && !args.includes('--test')) return false; // another script; the rest are its words
   }
   return false;
@@ -1937,7 +1950,7 @@ export const decide = (command, ctx, opts = {}) => {
       const known = rest.map((w) => w.replace(/\$\{?(\w+)\}?/g, (all, name) => vars.get(ps ? name.toLowerCase() : name) ?? all));
       const code = (k) => CODE_RUNNERS.has(head) && /^(-[A-Za-z]*[cepEr]|--(eval|print|command))$/.test(known[k - 1] ?? '');
       const line = known.filter((w, k) => !code(k)).join(' ');
-      const starts = CODE_RUNNERS.has(head) ? runsApprove(known) || (viaXargs && pipePrev.some((x) => x.words.some((w) => APPROVE_FILE.test(w)))) || known.some((w, k) => !code(k) && /\s/.test(w) && APPROVE_RUN.test(w))
+      const starts = CODE_RUNNERS.has(head) ? runsApprove(known, command) || (viaXargs && pipePrev.some((x) => x.words.some((w) => APPROVE_FILE.test(w)))) || known.some((w, k) => !code(k) && /\s/.test(w) && APPROVE_RUN.test(w))
         : APPROVE_FILE.test(words[0]) || (!SHELL_TEXT.has(head) && !READERS.has(head) && APPROVE_RUN.test(line));
       if (starts || (!SHELL_TEXT.has(head) && !READERS.has(head) && APPROVE_CODE.test(line))) return block(OWNER_STARTS);
     }
@@ -4463,6 +4476,35 @@ export const guardCases = () => {
     ["tmux send-keys -t x '! node C:/shop/hooks/approve-change.mjs' Enter", P, B, true],
     ["tmux send-keys -t x 'approve-change.mjs bcdfgh' Enter", P, B, true],
     ['& "C:\\Program Files\\nodejs\\node.exe" C:\\shop\\.claude\\hooks\\approve-change.mjs', P, S, true],
+    // the script named by a pattern, a computed name or a variable the guard does not follow
+    ['export F=.claude/hooks/approve-change.mjs; node $F bcdfgh', P, B, true],
+    ['declare F=.claude/hooks/approve-change.mjs; node "$F" bcdfgh', P, B, true],
+    ['for f in .claude/hooks/approve-change.mjs; do node "$f" bcdfgh; done', P, B, true],
+    ['node .claude/hooks/approve*.mjs bcdfgh', P, B, true],
+    ['F=$(ls .claude/hooks/approve*); node $F bcdfgh', P, B, true],
+    ['find .claude/hooks -name approve-change.mjs -exec node {} bcdfgh \\;', P, B, true],
+    ['node (Resolve-Path .claude/hooks/approve-change.mjs) bcdfgh', P, S, true],
+    ['node (Join-Path C:/shop hooks/approve-change.mjs) bcdfgh', P, S, true],
+    ['$f = Join-Path C:/shop/hooks approve-change.mjs; node $f bcdfgh', P, S, true],
+    ['$env:F=".claude/hooks/approve-change.mjs"; node $env:F bcdfgh', P, S, true],
+    ['Get-ChildItem .claude/hooks/approve*.mjs | ForEach-Object { node $_.FullName bcdfgh }', P, S, true],
+    ['nodejs C:/shop/hooks/approve-change.mjs', P, B, true],
+    ["tmux send-keys -t x '! nodejs C:/shop/hooks/approve-change.mjs' Enter", P, B, true],
+    ['node --disable-warning X .claude/hooks/approve-change.mjs', P, B, true],
+    ['node --title x .claude/hooks/approve-change.mjs', P, B, true],
+    ['export F=.claude/hooks/approve-change.mjs; cat $F; node --check $F', P, B, false],
+    ['for f in .claude/hooks/approve-change.mjs .claude/hooks/guard-bash.mjs; do node --check "$f"; done', P, B, false],
+    ['for t in tests/approve-change.test.mjs tests/guard.test.mjs; do node --test "$t"; done', P, B, false],
+    ['for t in tests/approve-change.test.mjs tests/guard.test.mjs; do node "$t"; done', P, B, false],
+    ['node --test tests/approve*.test.mjs', P, B, false],
+    ['node "$KIT/tests/run.mjs" && git add .claude/hooks/approve-change.mjs', P, B, false],
+    ['node "$(git rev-parse --show-toplevel)/scripts/eng/drift-check.mjs" --root . && git add .claude/hooks/approve-change.mjs', P, B, false],
+    ['node scripts/x.mjs "$F" .claude/hooks/approve-change.mjs', P, B, false],
+    ['for f in .claude/hooks/*.mjs; do node --check $f; done; git log -- .claude/hooks/approve-change.mjs', P, B, false],
+    ['node -e "console.log(`${process.cwd()}`)"; git diff -- .claude/hooks/approve-change.mjs', P, S, false],
+    ["node -e 'console.log((1))' && git add .claude/hooks/approve-change.mjs", P, B, false],
+    ['node "$env:KIT/tests/run.mjs"; git add .claude/hooks/approve-change.mjs', P, S, false],
+    ['node --check (Resolve-Path .claude/hooks/approve-change.mjs)', P, S, false],
     ['cat .claude/hooks/approve-change.mjs', P, B, false],
     ['grep -rn approve-change.mjs docs', P, S, false],
     ['node --test tests/approve-change.test.mjs', P, B, false],

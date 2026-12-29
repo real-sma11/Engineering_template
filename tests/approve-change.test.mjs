@@ -321,8 +321,10 @@ test('guard: the script and the typed line are refused to the AI in both shells 
   const both=['node '+S,'node '+S+' bcdfgh','node "C:/my shop/'+S+'" bcdfgh','node ./'+S.toUpperCase(),'cd .claude/hooks; node approve-change.mjs','node --no-warnings --require ./x.cjs '+S,
     'node --import ./'+S+' x.mjs','node --test '+S,'node.exe '+S,"tmux send-keys -t x '! node C:/shop/"+S+" bcdfgh' Enter","tmux send-keys -t x '! node C:/shop/"+S+"' Enter","tmux send-keys -t x '"+S+" bcdfgh' Enter",
     "claude -p '! node "+S+"'",'node send.mjs "! node '+S+' bcdfgh"','node -e "import(\'./'+S+'\')"','bash -c "node '+S+'"'];
-  const bash=['timeout 5 node '+S,'X=1 node '+S,'S='+S+'; node "$S" bcdfgh','echo $(node '+S+')','/usr/bin/node '+S,"printf '! node "+S+"\\n' > /tmp/pipe"];
-  const ps=['& "C:\\Program Files\\nodejs\\node.exe" C:\\shop\\.claude\\hooks\\approve-change.mjs','node .claude\\hooks\\approve-change.mjs bcdfgh','$x = node '+S,'Start-Process node -ArgumentList "'+S+'"','$s = "'+S+'"; node $s'];
+  const bash=['timeout 5 node '+S,'X=1 node '+S,'S='+S+'; node "$S" bcdfgh','echo $(node '+S+')','/usr/bin/node '+S,"printf '! node "+S+"\\n' > /tmp/pipe",
+    'export F='+S+'; node "$F" bcdfgh','for f in '+S+'; do node $f bcdfgh; done','node .claude/hooks/approve*.mjs bcdfgh','find .claude/hooks -name approve-change.mjs -exec node {} bcdfgh \\;','nodejs '+S,'node --disable-warning X '+S];
+  const ps=['& "C:\\Program Files\\nodejs\\node.exe" C:\\shop\\.claude\\hooks\\approve-change.mjs','node .claude\\hooks\\approve-change.mjs bcdfgh','$x = node '+S,'Start-Process node -ArgumentList "'+S+'"','$s = "'+S+'"; node $s',
+    'node (Resolve-Path '+S+') bcdfgh','$f = Join-Path .claude/hooks approve-change.mjs; node $f bcdfgh','$env:F="'+S+'"; node $env:F bcdfgh'];
   for(const [list,modes] of [[both,['bash','powershell']],[bash,['bash']],[ps,['powershell']]])for(const command of list)for(const mode of modes){
     const x=guard.decide(command,ctx,{mode});
     assert.equal(x.block,true,'not refused in '+mode+': '+command);
