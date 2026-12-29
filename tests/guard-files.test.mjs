@@ -134,6 +134,10 @@ test('event: a command nested deeper than five levels is refused, five levels ar
     'walk(){ for d in "$1"/*; do [ -d "$d" ] && walk "$d"; done; }; walk .','cd(){ builtin cd "$@"; }; cd src','a(){ b; }; b(){ a; }; a; b','f(){ echo x; }; f; f; f; f; f; f; f'])passes(g.bash(command),command);
   for(const command of ["alias git='git --no-pager'\ngit stash",'alias g=git; g status; g stash','f(){ git stash; f; }; f','a(){ b; }; b(){ a; git stash; }; a',"alias ls='git stash; ls'; ls; ls","g(){ echo x; }; g; g(){ git stash; }; g","git config alias.s 'stash'; git s"])refused(g.bash(command),/git stash|"git s"/,command);
   refused(g.bash('a(){ b; }; b(){ c; }; c(){ d; }; d(){ e; }; e(){ f; }; f(){ git status; }; a'),/nested this deep/);
+  // functions that call each other many times are read so often and no more; without that limit this one takes far over 10 s
+  const names=['a','b','c','d'],mutual=names.map(n=>n+'(){ '+names.map(x=>(x+'; ').repeat(20)).join('')+'}').join('; ')+'; a',start=Date.now();
+  refused(g.bash(mutual),/nested this deep/);
+  assert.ok(Date.now()-start<10000,'took '+(Date.now()-start)+' ms');
 });
 test('event: a blank command, a call without a folder and an MCP call without a path still pass',t=>{
   const g=installed(t);
@@ -276,6 +280,7 @@ test('own: a write behind a very long word and the slowest shapes are judged wel
   for(const [name,command,tool='Bash'] of [
     ['eight cd before 80,000 rm','cd a; cd b; cd c; cd d; cd e; cd f; cd g; cd h; '+list(80000,i=>'rm q/'+i).join(';')+'; cd "$CLAUDE_PROJECT_DIR"'+tail],
     ['a list of 300,000 words','F=('+'a '.repeat(3e5)+')'+tail],
+    ['200,000 names that ls lists','ls '+'docs/authority/a '.repeat(2e5)+tail],
     ['one word of 1 MB','echo '+'QUJD'.repeat(M/4)+tail],
     ['one word of backslashes','echo '+'\\\\'.repeat(M/2)+tail],
     ['one word full of slashes','echo '+'a/'.repeat(M/2)+tail],
@@ -285,6 +290,7 @@ test('own: a write behind a very long word and the slowest shapes are judged wel
     ['a loop over sixteen values','for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do '+'echo $i$i$i$i; '.repeat(3000)+'done'+tail],
     ['a full path before many folder names','printf %s "'+'/a b '.repeat(800)+list(M/20,i=>'x/docs/authority/'+i).join(' ')+'"'+tail],
     ['many changed variables that never end','echo '+'${a-'.repeat(M/4)+tail],
+    ['200,000 files of Set-Content','Set-Content '+'.claude/settings.json,'.repeat(2e5)+'b x','PowerShell'],
     ['many paths in PowerShell','Write-Output '+list(M/12,i=>'a\\b\\'+i).join(' ')+tail,'PowerShell'],
   ]){
     const input=JSON.stringify({hook_event_name:'PreToolUse',permission_mode:'default',cwd:g.r,tool_name:tool,tool_input:{command}});
@@ -310,7 +316,7 @@ test('law: changes are caught, in the project and in a worktree, for a document,
   const full=slash(g.r)+'/docs/authority/a.md';
   for(const command of ["python3 - <<'E'\nopen('"+full+"','w')\nE",...(WIN?["node -e \"require('fs').writeFileSync('"+full.replaceAll('/','\\\\')+"','x')\""]:[]),"node -e \"require('fs').writeFileSync('"+full+"','x')\""])asked(g.bash(command),ASK_LAW,command);
   // a path on another host is not looked up (it could wait for a network), unless the project lies there too
-  const host='//'+slash(place.top).replace(/^\//,''),remote=cwd=>groups(guard.ownFiles('Bash',{command:'rm '+host+'/docs/authority/glossary.md'},{...guard.realCtx(place.top,place.top),cwd,projectRoot:cwd,resolve:(from,to)=>to==='.'?from:to}));
+  const host='//'+slash(place.top).replace(/^(\w:)?\//,''),remote=cwd=>groups(guard.ownFiles('Bash',{command:'rm '+host+'/docs/authority/glossary.md'},{...guard.realCtx(place.top,place.top),cwd,projectRoot:cwd,resolve:(from,to)=>to==='.'?from:to}));
   assert.equal(remote(place.top),'free');
   if(!WIN)assert.equal(remote(host),'law');
   if(WIN){

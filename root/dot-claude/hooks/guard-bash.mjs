@@ -209,7 +209,9 @@
 //     third cd after a step that failed, a rare option that writes (less -o, tree -o), a link named after 2,000 other
 //     paths in one command, names that a search above the folder finds and a loop changes (find . -name '*.new' |
 //     while read f; do mv "$f" "${f%.new}"; done), a computed file name directly in .claude (.claude/$n.json), a
-//     PowerShell name with a scope or a field ($script:f, $h.f), an MCP tool that runs shell commands or takes a patch as text.
+//     PowerShell name with a scope or a field ($script:f, $h.f), a list in @( ) over several lines given straight to -Path,
+//     a path with a space at its start or end given to an MCP tool, an MCP tool that runs shell commands or takes a patch
+//     as text.
 //   - another client: claude --bare, --safe-mode or --settings; user settings in a folder that CLAUDE_CONFIG_DIR or
 //     CODEX_HOME names.
 //   - an answer for the owner: a PermissionRequest hook in the owner's own settings, a plugin, a folder added with
@@ -487,7 +489,8 @@ const printfText = (fmt, args) => {
   return out;
 };
 
-export const tokenize = (cmd, mode = 'bash') => {
+// lists: in PowerShell a line that ends with a comma goes on in the next one ('a.md',<newline>'b.md')
+export const tokenize = (cmd, mode = 'bash', lists = false) => {
   const ps = mode === 'powershell';
   const cm = mode === 'cmd'; // cmd.exe text: " quotes, ^ escapes, a backslash is a path separator; no $( ), ` or heredocs
   const items = [];
@@ -499,6 +502,7 @@ export const tokenize = (cmd, mode = 'bash') => {
   let seg = null; // the last segment pushed, for heredoc bodies
   let drive = null; // the word starts with a drive (C:); null: not asked yet. Asked once: a look at a growing word costs its length
   let brace = false; // the word holds an unquoted "{" (Bash brace expansion: git push origin {main,x})
+  let comma = -1; // lists: where the last comma outside quotes and comments stands, or the line end that followed it
   let callOp = false; // PowerShell: a call operator "&" was just read, so "(" starts the command word
   const endWord = () => {
     if (has) {
@@ -685,7 +689,13 @@ export const tokenize = (cmd, mode = 'bash') => {
     // a redirect glued to the word before it ('git stash'>x.sh, a>b) starts a new word; 2>&1, &>, >> stay whole
     if ((c === '>' || (c === '<' && !ps)) && has && !/^\d*&?[<>]*$/.test(cur) && cmd[i + 1] !== '(') endWord();
     if (c === '\r') continue;
+    if (c === '\n' && ps && lists && comma >= 0 && /^\s*(#[^]*)?$/.test(cmd.slice(comma + 1, i))) {
+      endWord();
+      comma = i;
+      continue;
+    }
     if (c === '\n') {
+      comma = -1;
       flush('\n');
       if (pending.length > 0) {
         const s = skipHeredocBodies(cmd, i + 1, pending);
@@ -754,6 +764,7 @@ export const tokenize = (cmd, mode = 'bash') => {
       continue;
     }
     if (!ps && !cm && c === '{' && cmd[i - 1] !== '$') brace = true;
+    if (c === ',') comma = i;
     cur += c;
     has = true;
   }
@@ -1176,8 +1187,11 @@ export const decide = (command, ctx, opts = {}) => {
   const sub = (text, m, world, extra = {}) =>
     depth < 5 ? decide(text, { ...ctx, cwd: world.cwd }, { mode: m, depth: depth + 1, funcs, aliases, gitAliases, vars, world, root: rootCmd, rootMode, ...extra }) : block('commands nested this deep are not read. Run the inner command on its own first.');
   // The text of an alias or a function. While it is read, its name means the real command (alias ls='ls --color') and a
-  // call of itself, whose text is being read already, adds nothing.
+  // call of itself, whose text is being read already, adds nothing. At most 5,000 texts per call of the guard: functions
+  // that call each other many times would double the work at every step.
   const open = (map, name, text, m, world) => {
+    map.reads = (map.reads ?? 0) + 1;
+    if (map.reads > 5000) return block('commands nested this deep are not read. Run the inner command on its own first.');
     const own = map.get(name);
     map.delete(name);
     const r = sub(text, m, world);
@@ -3483,14 +3497,14 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
       add(P.inText(x, dirs)); // decide refuses what is nested deeper
       return [];
     };
-    const items = tokenize(ps ? text.replace(/\$\((\$\w+(?:\.\w+)*)\)/g, '$1') : text, mode); // "$($f.FullName)" is $f.FullName
+    const items = tokenize(ps ? text.replace(/\$\((\$\w+(?:\.\w+)*)\)/g, '$1') : text, mode, true); // "$($f.FullName)" is $f.FullName
     // done < <(ls x): the names a loop reads stand behind it
     const late = ps ? [] : items.flatMap((it) => (it.t === 'seg' && it.words[0] === 'done' ? it.inner.flatMap((x) => inner(x)) : []));
     // outer: the folders before each open ( . array: the words of F=( … ). fed: the names the pipe hands to this
     // command. last: the names this command prints, all: the commands before it. kept: the names that a PowerShell filter { … } lets through.
     const outer = [];
     let [array, fed, last, kept, all] = [null, [], [], [], []];
-    for (const it of items) {
+    for (const [i, it] of items.entries()) {
       if (array) {
         if (it.t === 'op') {
           if (it.v === ')') set(array.name, array.values);
@@ -3505,7 +3519,7 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
         else if (!ps && it.v === ')') dirs = outer.pop() ?? dirs;
         fed = it.v === '|' ? last : /[(){}]/.test(it.v) && !(ps && it.v === '{') ? fed : []; // in % { … } they are $_
         if (it.v !== '|' && it.v !== ')') {
-          all.push(...last);
+          for (const x of last) all.push(x); // one by one, as above
           last = it.v === '}' ? kept : [];
         }
         continue;
@@ -3564,6 +3578,11 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
       }
       if (ps && (m = /^(?:\$(\w+))?(?:\.\w+)+\$\(/.exec(w[0]))) add(m[1] ? (vars.get(key(m[1])) ?? []).flatMap((x) => P.word(x, dirs)) : last); // $f.Delete()
       if (ps && /^(\.\w+)+$/.test(w[0])) continue; // (Get-Item x).FullName: the names go on
+      // $_ -notlike 'docs/authority/*' only compares; with a pipe behind it, it hands on the names that fit
+      if (ps && /^\$/.test(w[0]) && /^-[ci]?(not)?(like|match|contains|in|eq|ne)$/i.test(w[1] ?? '') && items[i + 1]?.v !== '|') {
+        last = [];
+        continue;
+      }
       last = [];
       const [h, args] = [headOf(w[0]), w.slice(1).flatMap(expand)];
       if (/^(cd|chdir|pushd|set-location|push-location|sl)$/.test(h)) {
@@ -3590,7 +3609,7 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
       const reads = makesNames || TEXT_METHOD.test(w[0]) || onlyReads(h, args, (x) => P.word(x, dirs).length > 0);
       const files = !printsNames(h, args) ? args : /^([ef]?grep|rg)$/.test(h) ? searched(args) : h === 'git' && gitVerb(args) === 'grep' ? searched(args.slice(args.indexOf('grep') + 1)) : args;
       const named = [...(METHOD.test(w[0]) ? expand(w[0]) : /[[(]/.test(w[0]) ? [w[0]] : []), ...included(files)].flatMap((x) => P.word(x, here, whole));
-      if (/^(set-content|sc|add-content|ac)$/.test(h)) named.push(...pathOperand(args).split(',').flatMap((x) => P.at(x, dirs)));
+      if (/^(set-content|sc|add-content|ac)$/.test(h)) for (const x of pathOperand(args).split(',')) for (const y of P.at(x, dirs)) named.push(y);
       if (h === 'sed') add(args.flatMap((x) => [...x.matchAll(SED_WRITE)].flatMap((y) => P.at(y[1], dirs, 'target'))));
       if (printsNames(h, args) && !operands(files).length) named.push(...P.at('.', dirs));
       if (!reads) {
@@ -3625,8 +3644,9 @@ export const ownFiles = (tool, input, ctx) => {
       return found.length || !t.startsWith('/') ? found : P.at(t.slice(1), [top]);
     };
     // Any other tool: every key and value that is one line and such a path. Its name does not prove that it only reads.
-    // With a space in it, it is a path only if it exists, or could be a new file of a folder that exists; else a sentence.
-    const found = FILE_TOOLS.test(tool) ? P.at(filePath(input), [cwd], 'file') : texts(input).filter((s) => s && s.length <= MAX_TEXT && !/[\r\n\0]/.test(s)).flatMap((s) => named(s).filter((x) => !/\s/.test(s) || P.exists(x.at) || (/\.\w+$/.test(x.at) && P.exists(path.dirname(x.at)))));
+    // With a space in it, it is a path only if it exists, or could be a new file of a folder that exists, or if the space
+    // stands in the project's own path and that folder exists; else a sentence.
+    const found = FILE_TOOLS.test(tool) ? P.at(filePath(input), [cwd], 'file') : texts(input).filter((s) => s && s.length <= MAX_TEXT && !/[\r\n\0]/.test(s)).flatMap((s) => named(s).filter((x) => !/\s/.test(s) || P.exists(x.at) || (!/\s/.test(x.path) && P.exists(x.at.slice(0, -x.path.length))) || (/\.\w+$/.test(x.at) && P.exists(path.dirname(x.at)))));
     for (const x of found) hits.set(x.group + x.path, x);
   }
   return [...hits.values()];
