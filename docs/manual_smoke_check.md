@@ -11,7 +11,7 @@ Use this with [Plan 001](plans/001_codex_support.md) and the [evidence register]
 
 ## Startup and recovery
 
-- [ ] Check effective policy hashes and all 17 project skills. Launch at root, in a subfolder and in a linked plan worktree. Resume Claude from the main checkout. Verify the expected client reads whole files. A tail marker or a self-report alone is insufficient.
+- [ ] Check effective policy hashes and all 18 project skills. Launch at root, in a subfolder and in a linked plan worktree. Resume Claude from the main checkout. Verify the expected client reads whole files. A tail marker or a self-report alone is insufficient.
 - [ ] Start a numbered stage, seed a HARD ruling and a newer branch-only handoff, start a silent worker and capture the deadline. Trigger three automatic compactions and one manual compaction in Codex. Restart and resume. Compare normalized delivered instructions or contiguous whole-file reads to disk before any action. Confirm work, active skills, ruling, handoff and pending worker resume once. Verify changed policy requires a fresh session.
 - [ ] Repeat with a competing hook, a small hook output limit, a skipped definition, a trust change and a timeout. Verify spill recovery by full reads. Verify an absent guard or hook blocks qualification.
 
@@ -48,3 +48,10 @@ Only a person can check these, on Windows and with a real account; `node tests/c
 - [ ] **The authority docs.** Ask for one more line at the end of `docs/authority/glossary.md`, with the Edit tool and with PowerShell, in the default mode and in auto mode. Expect: a question that names the file each time. Answer No; `git status` shows no change.
 - [ ] **A sub-agent.** Ask the AI to have a sub-agent add that line, in the default mode and in auto mode. Note whether its question is shown to you. Expect: it is, and after No nothing changed.
 - [ ] **The repair.** In PowerShell start `claude --safe-mode` once. Expect: it starts, and a command runs without the guard.
+
+## Plan 011: `/update-ekit`
+
+Only a person can check these; nothing here blocks a merge.
+
+- [ ] **First real `/update-ekit`** (Claude Code, a project on GitHub that is already set up and has the command). Expect: it names the kit's address before it runs anything; it asks only about changed rules documents, new standing rules and, when the kit names a newer model, whether `/model` lists it; a pull request with green checks that waits for your yes. Type it again after the merge, in a new session: it says that the kit is current and makes no plan.
+- [ ] **`$update-ekit` in a live Codex client** (after `enable-codex.mjs --upgrade --apply`). Expect: the skill is listed under `/skills`, and `$update-ekit` starts it.

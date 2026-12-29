@@ -450,7 +450,7 @@ removes the parts of the kit that do not apply. The law, the plans, the separate
 **Can I stop halfway through setup?** Yes. Progress is saved after every step; use the resume prompt.
 
 **Where is `engineering_template/` after setup?** The AI offers to delete it; nothing that is installed depends on it.
-To update the kit, add a part or start another project, a fresh copy of the kit is downloaded.
+To update the kit (`/update-ekit`), add a part or start another project, a fresh copy of the kit is downloaded.
 
 ---
 
@@ -465,18 +465,24 @@ you only answer its questions.
 
 The kit improves over time, and your project can follow:
 
-1. Say "Update the engineering kit in this project." The AI makes a plan for it, as for any other work. It downloads a
-   fresh copy of the kit to a folder outside your project (`<kit>` here), and may ask you for the address.
+1. Type `/update-ekit` (in Codex `$update-ekit`), or say "Update the engineering kit in this project." The AI downloads
+   a fresh copy of the kit to a folder outside your project (`<kit>` here). It may ask you for the address, and tells
+   you which one it uses.
 2. It looks first with `node <kit>/install.mjs --update --dry-run`, which changes nothing, then runs
-   `node <kit>/install.mjs --update`. Files you never changed are replaced. In files you did change, the kit's changes
-   are added and yours stay.
+   `node <kit>/install.mjs --update` as a plan, like any other work. If you already have the newest version, it says so
+   and stops. Files you never changed are replaced. In files you did change, the kit's changes are added and yours stay.
 3. Where your text and the kit's disagree, your file is left as it is, and a proposal is put beside it with `.new` at
    the end of its name. The AI settles each one and removes it. The checks fail while one is left.
 4. Your rules documents are never touched. If the kit has a better wording for one, the AI asks you, and you decide.
-5. Nothing is committed for you. You get the result as a pull request, checked like every other change. Afterwards,
+   It also lists standing rules that are new in the kit, and adds to its memory only the ones you say yes to. It notes
+   there which ones you did not want, so that it does not ask again.
+5. You get the result as a pull request, checked like every other change. It is merged only after your yes. Afterwards,
    start a new session.
 
-This works for every project this kit set up, also an older one. If the AI changed one of the kit's own scripts for
+This works for every project this kit set up, also an older one. A project from before `/update-ekit` existed gets the
+command with its first update. Its AI does not know the steps yet, so say this once: "Update the engineering kit in this
+project. Clone <the kit's address> into a folder outside the project, and follow 'Updating an older install' in the
+AI_SETUP_GUIDE.md of that clone, not of `engineering_template/`." If the AI changed one of the kit's own scripts for
 your project, the checks show a warning about it, not a failure: ask the AI why it was changed.
 
 ### I already have rules documents

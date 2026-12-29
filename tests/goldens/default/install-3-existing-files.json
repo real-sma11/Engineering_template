@@ -2,7 +2,7 @@
   "exit": 0,
   "stdout": [
     "install: installing into <ROOT>",
-    "created: 80",
+    "created: 81",
     "  docs/INDEX.md",
     "  docs/authority/README.md",
     "  docs/authority/build_sequence.md",
@@ -56,6 +56,7 @@
     "  .claude/skills/pr-diagram/SKILL.md",
     "  .claude/skills/pre-merge-verifier/SKILL.md",
     "  .claude/skills/spec-extraction/SKILL.md",
+    "  .claude/skills/update-ekit/SKILL.md",
     "  .claude/skills/validation-and-qa/SKILL.md",
     "  .github/pull_request_template.md",
     "  .github/workflows/ci.yml",
@@ -138,11 +139,11 @@
     "  {{TEST_CMD}}  x5 in 5 file(s)",
     "  {{TODAY}}  x4 in 4 file(s)",
     "  {{TYPECHECK_CMD}}  x4 in 4 file(s)",
-    "install: 80 created, 1 skipped-existing, 3 written-as-.new, 2 .gitignore line(s) appended",
+    "install: 81 created, 1 skipped-existing, 3 written-as-.new, 2 .gitignore line(s) appended",
     "install: merge each .new file into its original, then delete the .new file.",
     "install: wrote the kit record docs/gate-reports/authority-setup/kit_record.json",
     "install: record this exact line in docs/gate-reports/authority-setup/setup_log.md (it stops a second run):",
-    "installer-run: <UTC> files-created=80 written-as-new=3 overwritten=0",
+    "installer-run: <UTC> files-created=81 written-as-new=3 overwritten=0",
     ""
   ],
   "stderr": [
@@ -178,6 +179,7 @@
     ".claude/skills/pr-diagram/SKILL.md",
     ".claude/skills/pre-merge-verifier/SKILL.md",
     ".claude/skills/spec-extraction/SKILL.md",
+    ".claude/skills/update-ekit/SKILL.md",
     ".claude/skills/validation-and-qa/SKILL.md",
     ".github/pull_request_template.md",
     ".github/workflows/ci.yml",

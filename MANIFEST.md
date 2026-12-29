@@ -145,6 +145,7 @@ Copied by the setup AI (phase 6, with the owner's yes) into Claude Code's memory
 | `root/dot-claude/skills/orchestrator/SKILL.md` | `.claude/skills/orchestrator/SKILL.md` | Running a session: delegate, verify, merge, report |
 | `root/dot-claude/skills/change-control/SKILL.md` | `.claude/skills/change-control/SKILL.md` | Risk class, numbering, branch and PR law, sign-offs, records |
 | `root/dot-claude/skills/feature/SKILL.md` | `.claude/skills/feature/SKILL.md` | `/feature`: guided questions that turn the owner's idea into an approved note and a plan |
+| `root/dot-claude/skills/update-ekit/SKILL.md` | `.claude/skills/update-ekit/SKILL.md` | `/update-ekit`: fetches the newest kit and follows its update steps, up to a pull request the owner approves |
 | `root/dot-claude/skills/plan-authoring/SKILL.md` | `.claude/skills/plan-authoring/SKILL.md` | Writing a plan to the format |
 | `root/dot-claude/skills/spec-extraction/SKILL.md` | `.claude/skills/spec-extraction/SKILL.md` | Turning a spec into design and tasks |
 | `root/dot-claude/skills/design-review/SKILL.md` | `.claude/skills/design-review/SKILL.md` | Running a design-review round |

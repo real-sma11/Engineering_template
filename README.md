@@ -34,10 +34,11 @@ folder and paste the second box from `START_PROMPT.md`. Progress is saved in
 later: `node engineering_template/install.mjs --list-components` shows the four parts and what your project has.
 `HUMAN_GUIDE.md` section 15 has the examples.
 
-**Getting a newer version later.** Ask your AI: "Update the engineering kit in this project." It fetches a fresh copy of
-the kit and runs `node <kit>/install.mjs --update --dry-run` to show what would change, then the same without
-`--dry-run`. Your own changes are kept. Where your text and the kit's disagree, your file stays as it is and the AI
-settles the proposal, a file ending in `.new`, beside it. Your rules documents are never touched, and nothing is committed for you.
+**Getting a newer version later.** Type `/update-ekit` (in Codex `$update-ekit`). A project from before that command
+needs one sentence the first time: `HUMAN_GUIDE.md` section 15 has it. The AI fetches a fresh copy of the kit and runs
+`node <kit>/install.mjs --update --dry-run` to show what would change, then the same without `--dry-run`. Your own
+changes are kept. Where your text and the kit's disagree, your file stays as it is and the AI settles the proposal, a file ending in `.new`, beside it. Your
+rules documents are never touched, and the result is a pull request that is merged only after your yes.
 
 ## When setup is finished
 
@@ -130,7 +131,7 @@ The five reviews are numbered in the Review column. A task is ticked only when i
 | `CLAUDE.md` | The project's standing instructions | Loaded every session: the authority stack, plan format, roles, git workflow, forbidden patterns |
 | `docs/authority/` | Constitution, architecture, build sequence, invariant registry, registries, glossary | The law the AI works under and cannot change |
 | `.claude/agents/` | Eight role files | Each agent's job, tools, model tier and hard rules |
-| `.claude/skills/` | Seventeen step-by-step protocols | Orchestration, change control, new features, plan authoring, design review, build stage, verifier, gates, briefs, handoff |
+| `.claude/skills/` | Eighteen step-by-step protocols | Orchestration, change control, new features, kit updates, plan authoring, design review, build stage, verifier, gates, briefs, handoff |
 | `.claude/hooks/` + `settings.json` | A command guard and a session-start reminder | A backstop that blocks the best-known commands that lose work, and asks the owner before the AI changes the guard's own files or the authority docs (or refuses, where it cannot ask). It points a new session at the handoff. It is not a guarantee. |
 | `scripts/eng/` | Plan lint, next plan number, close-out guard, drift check | Rules enforced by a script instead of remembered: plan format, every test in CI, the database setup script matching the migrations, access rules on every table |
 | `.github/workflows/ci.yml` | Drift check, build and test, integration tests on a database built from the setup script, a gate job | Every kind of test runs before a merge; a skipped job can never show green |

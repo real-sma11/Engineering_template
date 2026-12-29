@@ -21,7 +21,7 @@ test('default kit versus opt-in capability contract',t=>{
   // The default install has none of the Codex capabilities; the opt-in command adds all of them.
   assert.deepEqual(facts(),JSON.parse(read(kit,'tests/fixtures/base-install/capabilities.json')));
   ok(enable(r,'--apply'));
-  assert.deepEqual(facts(),{roles:8,skills:17,hooks:true,watch:true,inventory:true});
+  assert.deepEqual(facts(),{roles:8,skills:18,hooks:true,watch:true,inventory:true});
 });
 test('role routing preserves effort, limits, role source and parent-only decisions',t=>{
   const r=active(t);
