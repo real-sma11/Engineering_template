@@ -12,8 +12,8 @@
 //                        OpenAI, Anthropic, private keys) in a file git tracks or in an earlier commit of this branch.
 //                        Not seen: any other format, a password, AWS's secret key, untracked files, commit messages, and
 //                        what the default branch already held. FAIL: a hit, named by file, line, kind, four characters
-//                        and a fingerprint, never printed; git cannot list the files; scripts/eng/allowed_keys.json is
-//                        damaged. That list holds what the owner allowed: [ { "file", "kind", "fingerprint", "reason",
+//                        and a fingerprint, never printed; a tracked file cannot be read; git cannot list the
+//                        files; scripts/eng/allowed_keys.json is damaged. That list holds what the owner allowed: [ { "file", "kind", "fingerprint", "reason",
 //                        "words", "on" } ], one text in one file per entry. WARN: an entry the default branch does not
 //                        have in the same words, or that cannot be compared; the default branch (ENG_DEFAULT_BRANCH in
 //                        .claude/settings.json, else main) cannot be read, so earlier commits were not checked; tracked
@@ -1203,9 +1203,16 @@ function leakedKeys(ctx) {
   let absent = 0;
   for (const file of new Set(tracked.toString().split('\0').filter(Boolean))) {
     const at = path.join(root, file);
-    const st = lstatSync(at, { throwIfNoEntry: false });
-    if (!st) absent++;
-    else if (st.isFile() && st.size <= MAX_KEY_FILE) note(file, findKeys(readFileSync(at)));
+    let bytes = null;
+    try {
+      const st = lstatSync(at);
+      if (st.isFile() && st.size <= MAX_KEY_FILE) bytes = readFileSync(at);
+    } catch (e) {
+      // ENOTDIR: a file stands where the folder was. Anything else is named, and the other files are still checked.
+      if (e.code === 'ENOENT' || e.code === 'ENOTDIR') absent++;
+      else out.push({ level: 'FAIL', message: `${file} could not be read (${e.code ?? e.name})` });
+    }
+    if (bytes) note(file, findKeys(bytes));
   }
   if (absent > 0) warn(`${absent} tracked file(s) are not in the working folder (deleted, or a sparse checkout) and were not checked`);
 

@@ -119,6 +119,16 @@ test('keys: UTF-16, Windows line endings and binary files are read, links are no
   }
   says(check(r),1,'FAIL',hit('le.txt',2,'github',github),hit('be.txt',2,'github',github),hit('crlf.txt',3,'github',github),hit('crlf.pem',1,'private-key',rsa),
     hit('é b.bin',1,'github',github),hit('away.txt',1,'github',github),hit('fits.bin',1,'github',github),'    WARN 1 tracked file(s) are not in the working folder (deleted, or a sparse checkout) and were not checked');
+  // A folder whose place a file took holds no tracked file any more. One that cannot be read is named, and the others
+  // are still checked. The stand-in refuses to read it: a test that runs as root can read everything.
+  const s=repo(t,{'d/x.txt':'x\n','a.txt':'a\n','locked.txt':'x\n','z.txt':github}).r, stop=path.join(path.dirname(s),'locked.cjs');
+  fs.rmSync(path.join(s,'d'),{recursive:true});
+  write(s,'d','a file now\n');
+  write(path.dirname(s),'locked.cjs',"const fs=require('node:fs'),read=fs.readFileSync;fs.readFileSync=(p,...a)=>{if(String(p).endsWith('locked.txt'))throw Object.assign(Error('EACCES: '+p),{code:'EACCES'});return read(p,...a)};\n");
+  const missing='    WARN 1 tracked file(s) are not in the working folder (deleted, or a sparse checkout) and were not checked';
+  says(check(s),1,'FAIL',hit('z.txt',1,'github',github),missing);
+  const res=node(s,'--require',stop,script,'--root',s,'--only','leaked-keys');
+  says({...res,lines:res.stdout.split(/\r?\n/).filter(Boolean)},1,'FAIL','    FAIL locked.txt could not be read (EACCES)',hit('z.txt',1,'github',github),missing);
 });
 test('keys: a key in an earlier commit of the branch fails, one the default branch had does not',t=>{
   const old='gh'+'o_'+chars(36), merged='gh'+'u_'+chars(36), gone='gh'+'r_'+chars(36);
@@ -136,6 +146,12 @@ test('keys: a key in an earlier commit of the branch fails, one the default bran
   fs.renameSync(file,file+'.x');
   says(check(r),1,'FAIL','    FAIL the check crashed: git could not read the earlier commits of this branch');
   fs.renameSync(file+'.x',file);
+  // More than one portion of 50 MB: what comes after the first is read too.
+  const big=Buffer.alloc(50_000_001,10);
+  big.write(gone,0);
+  const all=commitTree(r,at({'a.bin':big,'b.txt':merged}),base);
+  git(r,'checkout','-q','-f','--detach',commitTree(r,at({}),all));
+  says(check(r),1,'FAIL',hit('a.bin',1,'github',gone,blob(all,'a.bin')),hit('b.txt',1,'github',merged,blob(all,'b.txt')));
   // origin's copy of the default branch comes first; there the branch is merged already.
   git(r,'update-ref','refs/remotes/origin/trunk',last);
   git(r,'checkout','-q','-f','--detach',commitTree(r,at({}),last));
@@ -153,6 +169,9 @@ test('keys: an entry of the list allows one text in one file, and warns until th
   says(check(r),1,'FAIL',hit('t/a.pem',1,'private-key',b),hit('t/b.pem',1,'private-key',a),warn('t/a.pem','private-key'));
   go({'t/a.pem':a+end(),[LIST]:list({...mine,kind:'github'})},base);
   says(check(r),1,'FAIL',hit('t/a.pem',1,'private-key',a),warn('t/a.pem','github'));
+  // Windows PowerShell writes a mark before the first character.
+  go({'t/a.pem':a+end(),[LIST]:'\ufeff'+list(mine)},base);
+  says(check(r),0,'WARN',warn('t/a.pem','private-key'));
   // On the default branch the entry is known; a changed one is new.
   git(r,'update-ref','refs/heads/trunk',c);
   go({'t/a.pem':a+end(),[LIST]:list(mine)},c);
