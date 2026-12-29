@@ -200,13 +200,16 @@
 // folder that lands on a protected one are followed. An MCP tool that only reads is asked about too.
 // What stays open, because this stops an honest agent from changing these files unseen and is no sandbox:
 //   - programs: a script that writes the file (node fix.mjs, npm run, git apply, a merge, a pull, a branch switch, a
-//     program given to rg --pre or git grep -O), install.mjs --update included. It shows in git diff.
+//     program given to rg --pre or git grep -O, a formatter started as node …/prettier --write <doc> or python3 -m …),
+//     install.mjs --update included. It shows in git diff.
 //   - the folder above: a rename or a formatter run over docs/ changes authority docs without a question (grep -rl Old
 //     docs | xargs sed -i …, sed -i … docs/**/*.md, prettier --write .), and so do rm -rf docs, cp -r x/. . , tar, unzip
 //     or rsync of a whole tree. It shows in git status.
 //   - hidden names: a path put together at run time, a wildcard inside the folder's name, a cd to a computed folder, a
-//     third cd after a step that failed, a rare option that writes (less -o), an MCP tool that runs shell commands or
-//     takes a patch as text.
+//     third cd after a step that failed, a rare option that writes (less -o, tree -o), a link named after 2,000 other
+//     paths in one command, names that a search above the folder finds and a loop changes (find . -name '*.new' |
+//     while read f; do mv "$f" "${f%.new}"; done), a computed file name directly in .claude (.claude/$n.json), an MCP
+//     tool that runs shell commands or takes a patch as text.
 //   - another client: claude --bare, --safe-mode or --settings; user settings in a folder that CLAUDE_CONFIG_DIR or
 //     CODEX_HOME names.
 //   - an answer for the owner: a PermissionRequest hook in the owner's own settings, a plugin, a folder added with
@@ -3234,7 +3237,7 @@ const slashed = (p) => p.replace(/\\/g, '/');
 const wordSet = (s) => new Set(s.split(' '));
 
 // Commands that only read. Any other command that names a protected path counts: a list of writers is never complete.
-const READERS = wordSet('cat head tail less more stat file wc grep egrep fgrep rg diff cmp comm sha256sum shasum md5sum cksum test [ [[ jq gh sort cut nl tac paste xxd od du column awk sed true get-content gc type get-filehash select-string sls test-path write-host select-object select where-object where ? sort-object measure-object measure format-table ft format-list fl convertfrom-json');
+const READERS = wordSet('cat head tail less more : stat file wc grep egrep fgrep rg diff cmp comm sha256sum shasum md5sum cksum test [ [[ jq gh sort cut nl tac paste xxd od du column awk sed true get-content gc type get-filehash select-string sls test-path write-host select-object select where-object where ? sort-object measure-object measure format-table ft format-list fl convertfrom-json');
 // Readers that print names, which a pipe, $( ) or a variable may hand on
 const LISTERS = wordSet('ls dir find tree echo printf realpath readlink basename dirname get-childitem gci get-item gi resolve-path write-output');
 const GIT_READERS = wordSet('add commit push diff log show status blame grep ls-files ls-tree check-ignore check-attr cat-file rev-parse rev-list hash-object');
@@ -3244,6 +3247,10 @@ const NAME_TAKERS = /^(xargs|parallel|bash|sh|zsh|node|python3?|perl|remove-item
 const VALUED_EXCLUSION = /^--(exclude|exclude-from|exclude-dir|ignore|ignore-pattern|ignore-path|ignore-file|i?glob)$|^-g$|^-exclude$/i;
 // The w command of a sed script and the file it writes: at the start, or after a line, an address or the flags of s
 const SED_WRITE = /(?:^|[;{\n]|[/#|,@!$\d][gpimIMe\d]{0,8})\s*[wW]\s*([^\s;}]+)/g;
+// A .NET call, and one that only reads or makes a name: [IO.File]::Create('x'), [IO.File]::ReadAllText('x')
+const METHOD = /::\w+\$?\(/;
+const TEXT_METHOD = /^\[[\w.]+\]::(Read|Exists|OpenRead|OpenText)\w*\$?\(|^\[(System\.)?(IO\.StreamReader|regex|Text\.[\w.]+|string|convert|math)\]::|^\[(System\.)?IO\.Path\]::Get(FileName|Extension)/i;
+const NAME_METHOD = /^\[[\w.]+\]::(Get|Enumerate)\w*\$?\(|^\[(System\.)?IO\.Path\]::/i;
 const headOf = (w) => path.win32.basename(w ?? '').toLowerCase().replace(/\.exe$/, '');
 
 // A path as the owner reads it: no control or direction characters, at most 120 of the others.
@@ -3323,6 +3330,14 @@ const protectedPaths = (ctx) => {
     return [];
   };
 
+  // A full path with a space or a bracket in a folder name, as in '/work/My project (1)/docs/authority/a.md': read again
+  // from the last three places before the run where a full path starts on the same line.
+  const spaced = (text, a, run, dirs) => {
+    if (/^([\\/]|[A-Za-z]:)/.test(run) && !/[)&;,=]/.test(text[a - 1] ?? '')) return [];
+    const before = text.slice(Math.max(0, a - MAX_TEXT), a).split('\n').at(-1);
+    const starts = [...before.matchAll(/(?<=^|[\s'"`=,;:(<>|]|(?:^|\s)-[A-Za-z])(?:[A-Za-z]:[\\/]|[\\/](?![\\/]))/g)].slice(-3);
+    return starts.map((m) => before.slice(m.index) + run).filter((x) => !/[$%`]/.test(x)).flatMap((x) => at(x, dirs));
+  };
   // From each folder name walk to both ends of its run of path characters, so the cost grows with the text only.
   const inText = (text, dirs) => {
     const [STOP, out, seen] = [/[\s'"`=,;:()<>|&]/, [], new Set()];
@@ -3337,7 +3352,7 @@ const protectedPaths = (ctx) => {
       if (text.startsWith('//', a) && before.endsWith(':') && before !== 'file:') continue; // a web address
       if (/^[\\/]/.test(text[a]) && /(^|\W)[A-Za-z]:$/.test(before)) a -= 2; // C:\…
       const run = text.slice(a, b).replace(/[.!?]$/, '').replace(/^-+[A-Za-z](?=.)/, ''); // -odocs/authority/x
-      if (!seen.has(run)) out.push(...at(run, dirs));
+      if (!seen.has(run)) out.push(...at(run, dirs), ...spaced(text, a, run, dirs));
       if (seen.add(run).size > MAX_LOOKUPS || out.length > 50) break;
     }
     return out;
@@ -3376,6 +3391,10 @@ const onlyReads = (h, args, targets) => {
   if (run) return !(h === 'find' && args.some((x) => /^-(delete|fprint|fls)/.test(x))) && (!run.length || onlyReads(headOf(run[0]), run.slice(1), targets));
   if (h === 'sed') return !args.some((x) => /^(-[a-z]*i|--i)/i.test(x));
   if (h === 'awk') return !args.some((x, i) => !x.startsWith('-F') && args[i - 1] !== '-F' && /inplace|>|system\s*\(|\|/.test(x));
+  if (h === 'xxd') {
+    const files = args.filter((x, i) => !x.startsWith('-') && !/^-(c|cols|g|groupsize|l|len|n|name|o|offset|s|seek|skip|R)$/.test(args[i - 1] ?? ''));
+    return files.length < 2 || !targets(files[1]);
+  }
   if (h === 'sort') return !args.some((x) => /^(-[a-z]*o|--o)/.test(x));
   return READERS.has(h) || LISTERS.has(h);
 };
@@ -3401,12 +3420,34 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
   const judge = (text, mode, from, vars, depth) => {
     const ps = mode === 'powershell';
     const key = (name) => (ps ? name.toLowerCase() : name);
-    const REF = ps ? /\$(?:\{(\w+)\}|(\w+))(?:\.(?:FullName|PSPath|ProviderPath|Path|Name)\b)?/gi : /\$(?:\{(\w+)(?:\[[@*\d]+\])?\}|(\w+))/g;
+    const REF = ps ? /\$(?:\{(\w+)()\}|(\w+))(?:\.(?:FullName|PSPath|ProviderPath|Path|Name)\b)?/gi : /\$(?:\{(\w+)(?:\[[@*\d]+\])?([-:%#/^,=+?@][^}]{0,256})?\}|(\w+))/g;
+    // The values of ${f}, and of the forms that change it: ${f:-other} ${f%.new} ${f%/*} ${f##*/} ${f/a/b}
+    const changed = (name, op) => {
+      const values = vars.get(name);
+      let m = /^:?([-=+])([\s\S]*)$/.exec(op);
+      if (m) {
+        const all = [...(values ?? []), m[2]];
+        if (m[1] === '=') vars.set(name, all.slice(-MAX_VALUES));
+        return all;
+      }
+      if ((m = /^(%%?|##?)(\*?)([^*?[\]]+)(\*?)$/.exec(op))) {
+        const [, kind, before, part, after] = m;
+        const end = kind[0] === '%';
+        const cut = (v) => {
+          const i = (end ? after : before) ? (kind === '%' || kind === '##' ? v.lastIndexOf(part) : v.indexOf(part)) : end ? (v.endsWith(part) ? v.length - part.length : -1) : v.startsWith(part) ? 0 : -1;
+          return i < 0 ? v : end ? v.slice(0, i) : v.slice(i + part.length);
+        };
+        return (end ? before : after) ? values : values?.map(cut);
+      }
+      m = /^\/[/#%]?([^/*?[\]]+)\/?([\s\S]*)$/.exec(op);
+      return m ? values?.map((v) => v.split(m[1]).join(m[2])) : values;
+    };
     const expand = (x) => {
       let all = [x];
       for (const m of x.matchAll(REF)) {
-        const values = vars.get(key(m[1] ?? m[2]));
-        if (values) all = all.flatMap((y) => values.map((v) => (y.length + v.length > MAX_TEXT ? y : y.replace(m[0], () => v)))).slice(0, MAX_VALUES);
+        const values = changed(key(m[1] ?? m[3]), m[2] ?? '');
+        // a value that is not known leaves the name in the word: docs/authority/$n is still a file of that folder
+        if (values?.length) all = all.flatMap((y) => values.map((v) => (y.length + v.length > MAX_TEXT ? y : y.replace(m[0], () => v)))).slice(0, MAX_VALUES);
       }
       return all;
     };
@@ -3474,8 +3515,8 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
       // A loop, read or an assignment gives names to a variable; the command that uses it is judged.
       if (ps && /^\$\w+$/.test(w[0] ?? '') && w[1] === '=') {
         // what Get-Content gives is text, not names
-        set(w[0].slice(1), READERS.has(headOf(w[2])) ? [] : [...names, ...w.slice(2).flatMap(expand).filter((x) => P.word(x, dirs).length)]);
-        if ((w = w.slice(2)).length < 2) continue;
+        set(w[0].slice(1), READERS.has(headOf(w[2])) || TEXT_METHOD.test(w[2] ?? '') ? [] : [...names, ...w.slice(2).flatMap(expand).filter((x) => P.word(x, dirs).length)]);
+        if ((w = w.slice(2)).length < 2 && !METHOD.test(w[0] ?? '')) continue;
       }
       let n = 0;
       for (; (m = /^\$?(\w+)=([\s\S]*)$/.exec(w[n] ?? '')); n++) set(m[1], names.length ? names : expand(m[2]));
@@ -3513,8 +3554,9 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
       // git -C docs rm authority/x
       const here = h === 'git' && args.includes('-C') ? [ctx.resolve(dirs[0], P.tilde(slashed(args[args.indexOf('-C') + 1] ?? ''))) ?? dirs[0], ...dirs] : dirs;
       const whole = TEXT_WRITERS.has(h);
-      const reads = onlyReads(h, args, (x) => P.word(x, dirs).length > 0);
-      const named = [...(/[[(]/.test(w[0]) ? [w[0]] : []), ...included(args)].flatMap((x) => P.word(x, here, whole));
+      const makesNames = NAME_METHOD.test(w[0]) && !TEXT_METHOD.test(w[0]);
+      const reads = makesNames || TEXT_METHOD.test(w[0]) || onlyReads(h, args, (x) => P.word(x, dirs).length > 0);
+      const named = [...(METHOD.test(w[0]) ? expand(w[0]) : /[[(]/.test(w[0]) ? [w[0]] : []), ...included(args)].flatMap((x) => P.word(x, here, whole));
       if (h === 'sed') add(args.flatMap((x) => [...x.matchAll(SED_WRITE)].flatMap((y) => P.at(y[1], dirs, 'target'))));
       if (printsNames(h, args) && !operands(args).length) named.push(...P.at('.', dirs));
       if (!reads) {
@@ -3527,7 +3569,7 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
         const { dest, src } = copyWords(args);
         for (const b of src.map((s) => path.posix.basename(slashed(s)))) if (b && !/^\.\.?$|[*$]/.test(b)) add(P.at(`${dest.replace(/[\\/]*$/, '/')}${b}`, dirs, 'target').filter((x) => P.exists(x.at)));
       }
-      last = printsNames(h, args) ? named : h === 'cat' && stdin.length ? stdin.flatMap((x) => P.inText(x, dirs)) : ps && w.length === 1 && !fed.length ? expand(w[0]).flatMap((x) => P.word(x, dirs, true)) : fed; // 'docs/a.md' | Remove-Item
+      last = makesNames || printsNames(h, args) ? named : h === 'cat' && stdin.length ? stdin.flatMap((x) => P.inText(x, dirs)) : ps && w.length === 1 && !fed.length ? expand(w[0]).flatMap((x) => P.word(x, dirs, true)) : fed; // 'docs/a.md' | Remove-Item
     }
     return last;
   };

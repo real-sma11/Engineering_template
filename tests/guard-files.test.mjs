@@ -19,7 +19,8 @@ function layout(t){
   for(const d of ['proj/.git','proj/src','proj/sub','proj/.codex','proj/.claude/hooks','proj/.claude/skills/a','proj/.claude/worktrees/x',
     'proj/docs/authority/registries','proj/docs/implementation','proj/docs/plans','proj/docs/rules/sub','proj/engineering_template/root/docs/authority',
     'wt/.claude/hooks','wt/docs/authority','kit/.git','kit/root/docs/authority','home/.codex/worktrees/ab12/proj/.codex','home/.codex/worktrees/ab12/proj/src',
-    'x/p/.codex/worktrees/ab/proj/.codex','x/p/.codex/worktrees/ab/proj/src'])fs.mkdirSync(at(d),{recursive:true});
+    'x/p/.codex/worktrees/ab/proj/.codex','x/p/.codex/worktrees/ab/proj/src',
+    'My project (1)/.git','My project (1)/.codex','My project (1)/docs/authority'])fs.mkdirSync(at(d),{recursive:true});
   // a worktree has a .git file instead of a folder
   for(const f of ['wt/.git','home/.codex/worktrees/ab12/proj/.git','x/p/.codex/worktrees/ab/proj/.git'])fs.writeFileSync(at(f),'gitdir: x');
   for(const f of ['.claude/settings.json','.claude/hooks/guard-bash.mjs','docs/authority/g.md','docs/authority/glossary.md','docs/authority/architecture.md'])fs.writeFileSync(at('proj',f),'{}');
@@ -262,6 +263,8 @@ test('own: a write behind a very long word and the slowest shapes are judged wel
     ['many folder names','printf %s '+'.claude/x '.repeat(M/10)+tail],
     ['many paths','rm '+list(M/12,i=>'a/b/'+i).join(' ')+tail],
     ['a loop over sixteen values','for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do '+'echo $i$i$i$i; '.repeat(3000)+'done'+tail],
+    ['a full path before many folder names','printf %s "'+'/a b '.repeat(800)+list(M/20,i=>'x/docs/authority/'+i).join(' ')+'"'+tail],
+    ['many changed variables that never end','echo '+'${a-'.repeat(M/4)+tail],
     ['many paths in PowerShell','Write-Output '+list(M/12,i=>'a\\b\\'+i).join(' ')+tail,'PowerShell'],
   ]){
     const input=JSON.stringify({hook_event_name:'PreToolUse',permission_mode:'default',cwd:g.r,tool_name:tool,tool_input:{command}});
@@ -269,6 +272,9 @@ test('own: a write behind a very long word and the slowest shapes are judged wel
     assert.equal(x.error,undefined,name+' took '+(Date.now()-start)+' ms');
     asked(x,ASK_GUARD,name);
   }
+  // after 2,000 different paths no link is followed any more; without that limit a slow disk could use up the hook's time
+  const place=layout(t),far=n=>own(place,'Bash',{command:'rm '+Array.from({length:n},(_,i)=>'q/'+i).join(' ')+' lnk/settings.json'});
+  assert.deepEqual([far(100),far(2100)],['guard','free']);
 });
 
 test('law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new',t=>{
@@ -280,6 +286,9 @@ test('law: changes are caught, in the project and in a worktree, for a document,
   fs.symlinkSync(path.join(g.r,'docs/authority'),path.join(g.r,'law'),'junction');
   for(const x of [g.bash('echo x >> docs/authority/glossary.md'),g.ps('Set-Content docs\\authority\\registries\\bounds.json x'),g.tool('Write',{file_path:path.join(tree,'docs/authority/README.md')}),
     g.tool('Edit',{file_path:'docs/authority/architecture.md.new'}),g.tool('NotebookEdit',{notebook_path:'DOCS/Authority/a.ipynb'}),g.tool('mcp__f__w',{path:'/docs/authority/glossary.md'}),g.bash('rm law/glossary.md')])asked(x,ASK_LAW);
+  // the folder of this project has a space in its name; in code its separators may stand doubled
+  const full=slash(g.r)+'/docs/authority/a.md';
+  for(const command of ["python3 - <<'E'\nopen('"+full+"','w')\nE",...(WIN?["node -e \"require('fs').writeFileSync('"+full.replaceAll('/','\\\\')+"','x')\""]:[]),"node -e \"require('fs').writeFileSync('"+full+"','x')\""])asked(g.bash(command),ASK_LAW,command);
   if(WIN){
     const short=spawnSync('cmd.exe',['/d','/c','for %I in ("'+path.join(g.r,'docs','authority')+'") do @echo %~sI'],{encoding:'utf8',windowsVerbatimArguments:true}).stdout.trim();
     asked(g.bash('rm "'+slash(short)+'/glossary.md"'),ASK_LAW);
