@@ -85,10 +85,11 @@ Windows: a link text that Windows cannot follow.
 
 `goldens.test.mjs` runs the installer without options, the drift check and the session-start hook in throwaway projects
 and compares their output, exit code and files with `goldens/default/`. The files were first written from the kit at
-commit `51f1b22`, before parts of the kit could be chosen, and written again three times: in Plans 005 and 011 for one
+commit `51f1b22`, before parts of the kit could be chosen, and written again four times: in Plans 005 and 011 for one
 added skill each, which changed only that skill's line and the file counts in four of them, and in Plan 006 for the kit
-record (one output line and one file in the four install goldens) and the line `PASS kit-files` in the drift goldens. So
-they still prove that a default installation behaves as it did then, apart from these. Linux and Windows compare with the same files: `goldens/mask.mjs` takes out the folder names, the timestamps, the
+record (one output line and one file in the four install goldens) and the line `PASS kit-files` in the drift goldens.
+Plan 009 added the line `PASS leaked-keys` to the drift goldens (`WARN`, with the number of missing files, in the two
+that delete tracked files). So they still prove that a default installation behaves as it did then, apart from these. Linux and Windows compare with the same files: `goldens/mask.mjs` takes out the folder names, the timestamps, the
 path separators and the order in which the system lists a folder, and nothing else.
 
 ```

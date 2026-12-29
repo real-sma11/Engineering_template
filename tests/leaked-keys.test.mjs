@@ -144,7 +144,7 @@ test('keys: an entry of the list allows one text in one file, and warns until th
   says(check(r),0,'WARN',warn('k.txt','github'));
   // A list with a fault stops the check, and its text is not repeated.
   const bad=(text,why)=>{write(r,LIST,text);says(check(r),1,'FAIL','    FAIL '+LIST+' '+why,hit('k.txt',1,'github',github,git(r,'rev-parse',leaked+':k.txt')))};
-  bad('['+github,'is not valid JSON');
+  bad('["half a secret','is not valid JSON');
   bad('{}','must be a list');
   bad(list(entry('k.txt','github',github,{words:' '})),'entry 1 needs a text in "words"');
   bad(list(entry('k.txt','github',github,{on:undefined})),'entry 1 needs a text in "on"');
@@ -177,7 +177,7 @@ test('keys: no default branch is a warning, no commit yet is none, and no reposi
   says(check(none),1,'FAIL','    FAIL git cannot list the files here (no git repository, or git is missing): nothing was checked');
 });
 test('keys: --only runs one check, says when it does not apply and refuses an unknown name',t=>{
-  const {r}=repo(t), only=(...a)=>node(r,script,'--root',r,'--only',...a);
+  const {r}=repo(t,{'docs/plans/README.md':'x\n'}), only=(...a)=>node(r,script,'--root',r,'--only',...a);
   const lint=only('plan-lint');
   assert.deepEqual([lint.status,lint.stdout.trim().split(/\r?\n/)],[0,['PASS plan-lint','drift-check: PASS 1 / WARN 0 / FAIL 0']]);
   const away=only('kit-files');
