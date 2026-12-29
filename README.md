@@ -131,7 +131,7 @@ The five reviews are numbered in the Review column. A task is ticked only when i
 | `docs/authority/` | Constitution, architecture, build sequence, invariant registry, registries, glossary | The law the AI works under and cannot change |
 | `.claude/agents/` | Eight role files | Each agent's job, tools, model tier and hard rules |
 | `.claude/skills/` | Seventeen step-by-step protocols | Orchestration, change control, new features, plan authoring, design review, build stage, verifier, gates, briefs, handoff |
-| `.claude/hooks/` + `settings.json` | A command guard and a session-start reminder | A backstop that blocks the best-known commands that lose work, and points a new session at the handoff. It is not a guarantee. |
+| `.claude/hooks/` + `settings.json` | A command guard and a session-start reminder | A backstop that blocks the best-known commands that lose work, and asks the owner before the AI changes the guard's own files or the authority docs (or refuses, where it cannot ask). It points a new session at the handoff. It is not a guarantee. |
 | `scripts/eng/` | Plan lint, next plan number, close-out guard, drift check | Rules enforced by a script instead of remembered: plan format, every test in CI, the database setup script matching the migrations, access rules on every table |
 | `.github/workflows/ci.yml` | Drift check, build and test, integration tests on a database built from the setup script, a gate job | Every kind of test runs before a merge; a skipped job can never show green |
 | `docs/templates/` and shells | Plan, brief, findings, gate report, handoff; follow-ups, manual checks, launch list, plan sequence | Every record has one place and one shape |
@@ -139,7 +139,8 @@ The five reviews are numbered in the Review column. A task is ticked only when i
 
 ### 6. Rules that keep it safe
 
-- The AI never invents a rule, raises a limit or edits an authority document on its own.
+- The AI never invents a rule, raises a limit or edits an authority document on its own. The command guard asks the owner
+  on screen before such an edit.
 - Every finding from a review is fixed. Nothing is waved through as "minor".
 - The builder never checks its own work: a different agent does.
 - Tests are written first and shown failing for the stated reason. A run that tested nothing is a failure, and every

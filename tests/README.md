@@ -19,6 +19,23 @@ them afterwards.
 `tests/ci-probe.mjs` and `tests/probe.mjs` drive a real Codex CLI with scripted local responses; CI installs the pinned
 CLI for them (`.github/workflows/ci.yml`). They are not part of `run.mjs`.
 
+## The guard's own files and the authority docs
+
+`guard-files.test.mjs` tests how the guard protects these two groups of files. `fixtures/guard-files.json` holds one call
+per row: the tool, its input, the folder, and the expected result. `guard`, `law` and `both` are caught, `free` passes,
+`needless` is caught although it only reads, and `limit` passes although it changes a file (a limit the guides name). Take
+the expected result of a new row from `docs/plans/007_guard_fixes.md` §4, never from what the guard prints.
+
+`claude-probe.mjs` checks the same in a real Claude Code, with a scripted model and no account:
+
+```
+node tests/claude-probe.mjs
+```
+
+It needs Claude Code 2.1.332 or later on this machine and prints `PASS` with the version. It is not part of `run.mjs`,
+because CI has no Claude Code: run it by hand after a change of the guard or of the settings template. What only a person
+can check stands in `docs/manual_smoke_check.md`, "Plan 007".
+
 ## Older installs need the full history
 
 Two cases of `components.test.mjs` install the kit as it was at commits `5dc1280` and `997dc4c`, then bring that
