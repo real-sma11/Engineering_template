@@ -1,6 +1,6 @@
 # Plan 011: Add `/update-ekit`, one command that brings a project to the newest kit
 
-**Status:** IN PROGRESS
+**Status:** DONE (2026-12-29)
 **Created:** 2026-12-28
 **Risk class:** Class B — one new skill, the update section of the setup guide, and the texts that name them. No script, installer, hook, check, CI rule for projects, registry or invariant changes.
 **Branch:** plan/011_update_ekit, new off `main` at `ff458f2`
@@ -328,7 +328,7 @@ A failed rule means that the text is revised once and that project is run again.
 - [x] **UEK-003** — The texts of §4.4. *depends: UEK-002.* *Acceptance:* `git grep -l 'update-ekit' -- . ':!docs/plans' ':!docs/gate-reports' ':!tests'` prints exactly `AI_SETUP_GUIDE.md`, `HUMAN_GUIDE.html`, `HUMAN_GUIDE.md`, `MANIFEST.md`, `README.md`, `docs/manual_smoke_check.md`, `docs/plan_sequence.md`, `root/CLAUDE.template.md`, `root/dot-claude/skills/README.md` and the skill; `git grep -c 011_update_ekit -- .github/workflows/ci.yml` prints 1; `git grep -nE 'Seventeen step|17 project skills' -- README.md infographic.html docs/manual_smoke_check.md` prints nothing; `git grep -c 'only after your yes' -- HUMAN_GUIDE.md HUMAN_GUIDE.html README.md` prints 1 or more for each; `node tests/run.mjs` passes every case, none skipped. ✅ Done — the ten files; 1; nothing; 1 for each; 137 passed, 0 skipped.
 - [x] **UEK-004** — Write `docs/gate-reports/plan-011/trial.md`: set-up, prompt, the owner's replies and the pass rules of §4.6. *depends: UEK-003.* *Acceptance:* `git log --format=%cI -1 9e46171 -- docs/gate-reports/plan-011/trial.md` is earlier than the first run's start time noted in the results. ✅ Done — 00:25:58Z; both runs started at 00:26Z.
 - [x] **UEK-005** — Run and grade A and B; revise once where a rule fails; write the results. *depends: UEK-004.* *Acceptance:* `trial.md` gives each rule of A and B a pass or fail with the line or command that decides it, and every rule passes in the last run or carries the owner's ruling; after a revision the gates of UEK-002 and UEK-003 pass again and §4 holds the final text; `trial.md` holds no e-mail address, session name or path outside the repository (`<project>`, `<kit>` and `<memory>` stand for them); the throwaway projects and their memory folders are gone. ✅ Done — A 6 of 6, B 2 of 2; three gaps closed after the runs; the folders are gone.
-- [ ] **UEK-006** — Close-out: every §7 gate green at the final commit, records written, the branch pushed and a draft pull request opened. *depends: UEK-005.* *Acceptance:* `docs/gate-reports/plan-011/gates.md` names the final code commit and its four-job run, all passed.
+- [x] **UEK-006** — Close-out: every §7 gate green at the final commit, records written, the branch pushed and a draft pull request opened. *depends: UEK-005.* *Acceptance:* `docs/gate-reports/plan-011/gates.md` names the final code commit and its four-job run, all passed. ✅ Done — `5ecafcd`, run 52420412740, all four jobs passed; the pull request is a draft until the owner's yes.
 
 ## 7. Testing
 
