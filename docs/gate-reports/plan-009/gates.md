@@ -1,10 +1,8 @@
 # Plan 009 · Gate record
 
 [Plan](../../plans/009_step_checks.md) · **Branch:** `plan/009_step_checks`
-**Final code commit:** open. PRF-012 is not done.
-**Last check:** <PASS or FAIL> at `<hash>`
-
-The line "Last check" is open on purpose: the pre-merge check at `4828db0` was a FAIL ([below](#pre-merge-check)), and no other agent has checked its fixes yet. The close-out guard refuses it as it stands.
+**Final code commit:** `a77e542`. After it only records change.
+**Last check:** PASS at `a77e542`
 
 PRF-001 and PRF-006 show the tests red before the code was there, so they were run once, by the builder of stage 1. All other results were run again at `d4a0b76` (Linux, Node 22), after the fixes of PRF-011, unless the row says otherwise. What ran again after the pre-merge check stands under that heading.
 
@@ -73,7 +71,7 @@ Found at `1c69b95` by an agent that built nothing ([breaks.md](breaks.md)). Each
 | Guard self-test; goldens `--check`; `plan-lint` on the 8 plans of the kit's workflow; `--only leaked-keys` on the kit | 663/663; 19 match; 0 FAIL, 0 WARN; `PASS leaked-keys`, exit 0 |
 | The acceptances of PRF-002 to PRF-011 | As in the table above |
 
-**Owed:** the check of these fixes by another agent, whose verdict fills in "Last check", and the final complete run.
+**Re-check: PASS at `69e61a4`** (2026-12-29), by another agent that built and fixed nothing; no findings, V1 to V6 closed. It walked the revert by hand in both forms, read two files that a user without rights really cannot read, made five of the new breaks again (all red) and ran `closeout` 14, `leaked-keys` 9 (both also with `core.autocrlf`), `guard` 6, `ci` 3, `goldens` 1, `install` 14, `context` 7, `runner` 2, `safety` 5 and `watch` 3: 0 failed, 0 skipped. Its note: where git is set to `diff.noprefix`, the second command of the revert's way out fails with a message and changes nothing. After it one line of a test changed (W-2); the PASS at `a77e542` covers that line.
 
 ## Sentences tried before they were written
 
@@ -96,10 +94,14 @@ In a throwaway project with a remote, by hand:
 | 52460745002 | `1c69b95` | FAILED, started by hand: `quick` and `linux` passed; `windows` failed in one case, `plan: the line "Merge with open tasks" …` (W-1 below), and with it `CI gate`. The `windows` job took 21 minutes 27 seconds and never reached its last step, the pinned CLI |
 | 52466355389 | `20d161e` | Success, started by hand: `quick`, `linux`, `windows` (20 minutes 14 seconds) and `CI gate`. So W-1 is proven on Windows, and the last step ran there. Before the fixes of PRF-011 |
 | 52469428680 | `4828db0` | Success, started by hand: `quick`, `linux`, `windows` (21 minutes 45 seconds) and `CI gate`. With the fixes of PRF-011, before those of the pre-merge check |
+| 52473921035 | `69e61a4` | FAILED, started by hand: `quick` and `linux` passed; `windows` failed in one case, `plan: which plan is judged …` (W-2 below), and with it `CI gate` |
+| 52477372719 | `a77e542`, **the final code** | Success, started by hand: `quick`, `linux`, `windows` (22 minutes 56 seconds) and `CI gate` |
 
-A run for the fixes of the pre-merge check is started after this record is pushed. The final run is still owed.
+The automatic runs of a draft pull request are red by design.
 
 **W-1, the cause.** The test was wrong, not the guard. It makes a commit with a line break in a file name, to prove that such a name cannot start a line in GitHub's log. Git on Windows refuses to write such a name (`invalid path`) unless `core.protectNTFS` is off; a commit made on Linux can still hold one. `commitTree` in `tests/helpers.mjs` now turns that setting off for its own call (`78c8d73`). The case stopped at that point, so its last assertions have not run on Windows yet; run 52466355389 has proven them since.
+
+**W-2, the cause.** The test was wrong. It looked for the revert's two commands in `milestone-gate` between Unix line ends; Windows checks the kit out with its own. The earlier runs with `core.autocrlf` changed only the throwaway projects, not the kit's own checkout, so they could not show it. Reproduced in a clone checked out with CRLF, corrected in one line (`a77e542`), and checked there by an agent that did not write it: the case fails at `69e61a4` and passes at `a77e542`, changing either command still turns it red, and `closeout` 14, `leaked-keys` 9, `ci` 3, `guard` 6, `guard-files` 22 and `context` 7 pass in that clone.
 
 **The time on Windows.** The job's limit was 25 minutes. Plan 007's last run took 18 minutes 54 seconds; this one took 21 minutes 27 seconds without its last step. The two new test files account for about a minute and a half. A slow machine could reach the limit. Since the fixes of PRF-011 the limit is 40 minutes (`cc5e5a7`).
 
@@ -113,6 +115,7 @@ A run for the fixes of the pre-merge check is started after this record is pushe
 | 4.1 (V2) | "Only records changed": no proof is needed | Nothing at all changed: refused |
 | 4.2 (F2) | A box counts behind `-`, `*`, `+` or a number | Also: an empty one, and one with `~`, `-`, `/` or a no-break space in it, is an open task |
 | 4.2 (F5) | `✅ Done` in one form | It may be bold, or have an emoji mark or a no-break space behind the sign |
+| 2 | The `AKIA…` example is a hit that needs an entry in the allow list | It is dropped as a placeholder (F6) |
 | 4.9 (F1) | `private-key` is dropped only when its first 40 characters are all the same | Also when no key text stands before its END line |
 | 4.9 (F6) | Four words and the alphabet mark a placeholder; `AKIA1234567890ABCDEF` is a hit | Also `replace`, `dummy`, `fake`; for `aws` a counted row or a repeated group; for `openai` a text under 40 characters without a digit |
 | 4.9 (V3) | FAIL only when git cannot list the files | Also when a tracked file cannot be read; a file in the place of a folder counts as not there |
@@ -129,7 +132,6 @@ A run for the fixes of the pre-merge check is started after this record is pushe
 
 - macOS. Windows and Node 24 only in the workflow runs.
 - `tests/run.mjs` as one process after the texts: the test files were run side by side; the workflow run does it whole.
-- After the fixes of the pre-merge check: the test files `context`, `runner`, `safety` and `watch`, `tests/run.mjs` as one process, the dashboard self-test, and Windows. The run started after the push covers all but the dashboard self-test.
 - The unreadable file of V3 as a real one: the tests run as root here, which can read everything, so a stand-in refuses to read it.
 - The cause of the 5 temporary folders is not proven. They are gone from `/tmp` now, so, unless somebody deleted them by hand, they belonged to another test run that was still going there. The run of all files here, in a temporary folder of its own, left none.
 - `--may-ready-or-merge` against GitHub itself. The cases use recorded answers and a stand-in for `gh`; the first real use is this plan's own close-out.
