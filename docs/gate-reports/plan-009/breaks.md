@@ -176,3 +176,24 @@ The fixes and what was not taken over are in [gates.md](gates.md).
 | R4b | result | any `✅` is enough, on the new form | `plan: a Status, a box, a tick, unreadable tasks and an open question are each refused by name` |
 
 **The price of F6.** Of 300,000 random keys of each kind, the check drops by chance (before the fix, after it): `github` 14, 25; `stripe` (99 characters) 23, 64; `anthropic` (95) 22, 52; `openai` (150) 40, 103; `aws` 3, 6. At worst that is about one real key in 2,900.
+
+## After the pre-merge check (2026-12-29, at `fbfb106`, by the fixer)
+
+The rules that V1, V2, V3 and V5 add or that had no case, broken in the same way: 14 breaks, 14 caught. The findings are in [gates.md](gates.md#pre-merge-check).
+
+| Rule | What it says | Break | Case that failed |
+|---|---|---|---|
+| R54 | the way out of a revert (V1) | the old `git checkout` is named again | `plan: which plan is judged on a plan branch, on another branch, with records only and without a plan` |
+| R54b | the same | `git restore --source` as the second command | `plan: which plan is judged on a plan branch, on another branch, with records only and without a plan` |
+| R54c | the same | the patch is made the wrong way round | `plan: which plan is judged on a plan branch, on another branch, with records only and without a plan` |
+| R54d | the same | `milestone-gate` names another command | `plan: which plan is judged on a plan branch, on another branch, with records only and without a plan` |
+| R54e | commands in messages (V1) | another message names `git reset --hard` | `plan: which plan is judged on a plan branch, on another branch, with records only and without a plan` |
+| R55 | no change at all (V2) | passes as "only records changed" | `plan: which plan is judged on a plan branch, on another branch, with records only and without a plan` |
+| R55b | the same | refused in `--plan-closed` only | `ci: another ready pull request, a branch behind, a commit that is not here, and a gh that is missing or refused` |
+| R52b | files not there (V3) | a file in the place of a folder is not counted | `keys: UTF-16, Windows line endings and binary files are read, links are not, missing files are counted` |
+| R56 | a file that cannot be read (V3) | the crash is back | `keys: UTF-16, Windows line endings and binary files are read, links are not, missing files are counted` |
+| R56b | the same | passed over in silence | `keys: UTF-16, Windows line endings and binary files are read, links are not, missing files are counted` |
+| R21b | "Merge with open tasks" (V5) | any Status is accepted with it | `plan: the line "Merge with open tasks" is accepted only with words and a date the checker saw, and text from outside cannot start a log line` |
+| R4g | result (V5) | a heading does not end a task | `plan: a Status, a box, a tick, unreadable tasks and an open question are each refused by name` |
+| X4 | allow list (V5) | a byte order mark is not removed | `keys: an entry of the list allows one text in one file, and warns until the default branch has it` |
+| X5 | earlier commits (V5) | only the first 50 MB are read | `keys: a key in an earlier commit of the branch fails, one the default branch had does not` |
