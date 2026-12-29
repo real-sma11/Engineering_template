@@ -127,9 +127,9 @@ still a draft.
    the kit's history.
 2. **Look, then update.** `node <kit>/install.mjs --update --dry-run` prints what would happen and writes nothing. Run
    it first in the main checkout, on the default branch, clean and pulled, before there is a plan. Where
-   Codex is active and that pull would change `.codex/`, do not pull: give the owner the order of step 9 first. The
-   project is current when it says `update: nothing to do`, or says `update: only the record differs` and gives no list
-   but `deleted by the project, left out`. Where Codex is active, `node <kit>/enable-codex.mjs --upgrade --dry-run` must
+   Codex is active and that pull would change `.codex/`, `.claude/`, `scripts/eng/` or `CLAUDE.md`, do not pull: give the
+   owner the order of step 9 first. The project is current when it says `update: nothing to do`, or says
+   `update: only the record differs` and gives no list but `deleted by the project, left out`. Where Codex is active, `node <kit>/enable-codex.mjs --upgrade --dry-run` must
    also print `0 change(s)`: the first command does not compare Codex's own files. If the project is current, make no
    plan and do only steps 8 and 9. Otherwise read the list, make the plan and, in its worktree, run
    `node <kit>/install.mjs --update`. If the run is stopped, or says "the update stopped at" a file, put right what it
