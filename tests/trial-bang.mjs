@@ -84,7 +84,7 @@ for(const sandbox of ['read-only','workspace-write'])await step(sandbox,async()=
     await bang('node '+path.join(tmp,'lines.mjs')+' '+n+' '+w,5000);
     const s=t('capture-pane','-p','-S','-').stdout;console.log('look '+n+' x '+w+': screen shows '+range(nums(s))+'; last line '+/LASTLINE/.test(s)+'; '+(s.split('\n').find(l=>/\+\s*\d+ lines|ctrl/i.test(l))??'no note').trim());
     t('send-keys','C-t');await sleep(4000);const all=new Set();let first=t('capture-pane','-p').stdout,last=false;const take=p=>{for(const x of nums(p))all.add(x);last||=/^\W*LASTLINE/m.test(p)};take(first);
-    t('send-keys','Home');await sleep(600);for(let i=0;i<60;i++){take(t('capture-pane','-p').stdout);t('send-keys','PageDown');await sleep(120)}
+    for(let i=0;i<70;i++){t('send-keys','PageUp');await sleep(120);take(t('capture-pane','-p').stdout)}
     take(t('capture-pane','-p').stdout);console.log('  Ctrl+T opens at '+range(nums(first))+'; all pages '+range(all)+'; last line '+last);console.log('  first screen of it: '+clean(first).slice(0,250)+' ... '+tail(first,250));console.log('  plain screen before it: '+clean(s).slice(-900));t('send-keys','q');await sleep(800);if(!/T R A N S|transcript/i.test(first))t('send-keys','BSpace')}
     seen=[];await type('go on',5000);const u=seen[0]?.users.join(' ')??'';console.log('the model then hears of the 400 x 110 look: '+/user_shell/.test(u)+', characters '+u.length+', last line in it '+/LASTLINE/.test(u))}
   // a typed line changes the hooks file: do the trusted hooks still run in the open session?
