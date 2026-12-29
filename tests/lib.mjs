@@ -9,7 +9,7 @@ import {once} from 'node:events';
 import {createInterface} from 'node:readline';
 export const WIN=process.platform==='win32';
 export const bin=process.env.CLAUDE_BIN||spawnSync(WIN?'where':'which',['claude'],{encoding:'utf8'}).stdout.split(/\r?\n/)[0];
-export const work=fs.mkdtempSync(path.join(os.tmpdir(),'typed-trial-'));
+export const work=fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'typed-trial-'));
 process.on('exit',()=>{try{fs.rmSync(work,{recursive:true,force:true,maxRetries:20,retryDelay:250})}catch{}});
 export const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const put=(f,t)=>{fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,t)};
