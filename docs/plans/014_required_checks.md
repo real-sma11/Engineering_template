@@ -1,6 +1,6 @@
 # Plan 014: An update also checks that GitHub requires `CI gate` and `Drift Check`
 
-**Status:** IN PROGRESS
+**Status:** DONE (2026-12-29)
 **Created:** 2026-12-29
 **Risk class:** Class C — text of the setup guide, one test and one human check. No installed file, script, hook, workflow of projects, registry or invariant changes.
 **Branch:** plan/014_required_checks, new off `main` at `8408e25`
@@ -115,9 +115,9 @@ The verifier grades it. The part before a merge is the same text and is not trie
 
 ## 6. Tasks
 
-- [ ] **RQC-001** — The test of §4.2 first, then the guide (§4.1), the human check, the row in `docs/plan_sequence.md` and this plan in the plan check of `ci.yml`. *Acceptance:* with only the test changed, `node --test --test-name-pattern='what an installed update skill' tests/components.test.mjs` fails; with the guide it passes; `git diff --stat 8408e25 -- root` is empty; `git grep -nE 'steps 8 and 9|order of step 9' -- AI_SETUP_GUIDE.md` prints nothing.
-- [ ] **RQC-002** — Commit `docs/gate-reports/plan-014/trial.md` with the pass rules, then run and grade the trial. *Acceptance:* all four rules pass, or the text is revised once and passes; the project is gone.
-- [ ] **RQC-003** — Close-out: every §7 gate green at the final code commit, records written, the branch pushed and a draft pull request opened. *Acceptance:* every §7 gate exits 0 at the final code commit; the records are in `docs/gate-reports/plan-014/`; the draft pull request is open.
+- [x] **RQC-001** — The test of §4.2 first, then the guide (§4.1), the human check, the row in `docs/plan_sequence.md` and this plan in the plan check of `ci.yml`. *Acceptance:* with only the test changed, `node --test --test-name-pattern='what an installed update skill' tests/components.test.mjs` fails; with the guide it passes; `git diff --stat 8408e25 -- root` is empty; `git grep -nE 'steps 8 and 9|order of step 9' -- AI_SETUP_GUIDE.md` prints nothing. ✅ Done — 0 passed, 1 failed before the guide; 1 passed after it; `root/` unchanged; nothing.
+- [x] **RQC-002** — Commit `docs/gate-reports/plan-014/trial.md` with the pass rules, then run and grade the trial. *Acceptance:* all four rules pass, or the text is revised once and passes; the project is gone. ✅ Done — 4 of 4 in the first run; the project is gone.
+- [x] **RQC-003** — Close-out: every §7 gate green at the final code commit, records written, the branch pushed and a draft pull request opened. *Acceptance:* every §7 gate exits 0 at the final code commit; the records are in `docs/gate-reports/plan-014/`; the draft pull request is open. ✅ Done — `8716a1a`, run 52558291788, all four jobs passed; the draft waits for the owner's yes.
 
 ## 7. Testing
 
