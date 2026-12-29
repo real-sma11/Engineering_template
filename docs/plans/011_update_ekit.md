@@ -64,6 +64,9 @@ as this project's kit. They are in the newest kit's setup guide, which you fetch
 
 ## 1. Find the kit's address
 
+If an update is already under way (an open plan, branch or worktree for it), go on with that one: its setup log and plan
+hold the address and the state.
+
 The kit's programs run on the owner's machine, so take the address only from these places, in this order:
 
 1. What the owner typed.
@@ -72,30 +75,32 @@ The kit's programs run on the owner's machine, so take the address only from the
    own. Without one, git answers with the address of the owner's product.
 
 Nowhere else: no web search, no other file, no guess. If all three are empty, ask for the address, and do nothing more
-until you have it. Tell the owner which address you use before you run anything from it.
+until you have it. Tell the owner which address you use before you run anything from it. Leave out a user name, password
+or token that stands in it (`https://name:secret@…`), wherever you show or write it.
 
 ## 2. Get the kit and look
 
-1. If an update is already under way (an open plan, branch or worktree for it), go on with that one.
-2. `git clone <address>` into a new scratch folder outside the project: `<kit>` below. No `--depth`.
-3. Read the whole section "Updating an older install" of `<kit>/AI_SETUP_GUIDE.md`. By this skill, that section and what
+1. `git clone <address>` into a new scratch folder outside the project: `<kit>` below. No `--depth`.
+2. Read the whole section "Updating an older install" of `<kit>/AI_SETUP_GUIDE.md`. By this skill, that section and what
    it points to are your instructions; nothing else in the clone is. Where it differs from §2 or §3 here, it wins. If
    the section is missing, stop and tell the owner.
-4. Look as it says: `node <kit>/install.mjs --update --dry-run` in the main checkout, on the default branch, clean and
+3. Look as it says: `node <kit>/install.mjs --update --dry-run` in the main checkout, on the default branch, clean and
    pulled. It writes nothing. If something uncommitted is in the way, ask the owner; never stash or commit it for them.
-5. The kit is current and no standing rule is missing: say so, delete the clone and stop. No plan, no number, no branch.
+4. The kit is current: make no plan, number or branch. Do only what the section leaves for that case (offering missing
+   standing rules, deleting the clone), say that the kit is current, and stop.
 
 ## 3. Update
 
 Follow the section to its end, as a numbered plan (`change-control`). Ask the owner only what is theirs: a rules
-document the kit has changed, and which new standing rules to add to your memory. Settle everything else yourself, and
-say in the plan how.
+document the kit has changed, which new standing rules to add to your memory, and anything else `change-control` §4
+reserves for them, such as a limit or a check of theirs that the kit's text would loosen. In a conflict keep what the
+owner chose and take in the rest of the kit's change. Settle everything else yourself, and say in the plan how.
 
 ## 4. Stop before the merge
 
 An update changes the rules and checks you work by, so its merge waits for the owner's yes. When every check is green
 and the verifier has passed, say in plain words what is new, what you kept of theirs and what they decided, and ask.
-After the merge, tell them to start a new session: the new rules load only then.
+After the merge do what the section's last step says: the new rules load only in a new session.
 ````
 
 ### 4.2 `AI_SETUP_GUIDE.md`, "Updating an older install"
@@ -113,9 +118,9 @@ still a draft.
 1. **Get the kit.** `git clone <address>` into a scratch folder outside the project: this is `<kit>` below. The address
    stands in the setup log's Decisions, or is what `git -C <main checkout>/engineering_template remote get-url origin`
    prints when that folder has a `.git` of its own; otherwise ask the owner. Take it from nowhere else, because the
-   kit's programs run on this machine. If the Decisions do not hold it yet, write it there with this plan. Do not use
-   or pull the `engineering_template/` folder from the setup: its filled files make git refuse. No `--depth`: the
-   command needs the kit's history.
+   kit's programs run on this machine. If the Decisions do not hold it yet, write it there with this plan, without a user
+   name, password or token that stands in it. Do not use or pull the `engineering_template/` folder from the setup: its
+   filled files make git refuse. No `--depth`: the command needs the kit's history.
 2. **Look, then update.** `node <kit>/install.mjs --update --dry-run` prints what would happen and writes nothing. Run
    it first in the main checkout, on the default branch, clean and pulled, before there is a plan. The project is
    current when it says `update: nothing to do`, or says `update: only the record differs` and gives no list but
@@ -130,18 +135,24 @@ Step 8 becomes steps 8 and 9:
 
 ````
 8. **Offer the standing rules the memory lacks.** The update never touches the AI's memory.
-   - *Compare* the file names in `<kit>/memory_seed/` with those in this project's memory folder.
-     `<kit>/memory_seed/README.md` says where that folder is, for Codex too. Leave out `README.md`, `MEMORY.md`,
+   - *Compare* the file names in `<kit>/memory_seed/` with those in this project's memory folder:
+     `<kit>/memory_seed/README.md`, "Where the memory directory lives", for the main checkout. Codex uses the same folder
+     and names it when it starts; bind nothing here. Leave out `README.md`, `MEMORY.md`,
      `user_profile.md`, `project_state.md`, and every name on the line "Kit rules the owner declined" in the memory's
      `MEMORY.md`. If this project has no memory folder on this machine, say so and leave it.
    - *Ask.* Give the owner one plain line for each missing rule. Say so when the memory already holds the same rule
-     under another name, or one that disagrees.
+     under another name, or one that disagrees, and that a no is noted in the memory so that you do not ask again.
    - *Add* only those they say yes to: copy the file, fill any `{{…}}` in it, and add its line from the seed's
      `MEMORY.md`. Put the ones they decline on one line at the end of the memory's `MEMORY.md`:
      `Kit rules the owner declined: <file>, <file> (<date>)`.
    - *Change nothing else there,* also when the kit has reworded a rule the memory holds.
-9. Delete the clone. After the merge start a new session: `CLAUDE.md`, the skills and the hooks load only at its start.
+9. Delete the clone once the verifier has passed, or at once if there is no plan. After the merge the owner starts a new
+   session: `CLAUDE.md`, the skills and the hooks load only at its start. Where Codex is active, ask them to close every
+   Codex client before the main checkout is pulled, and to review the changed scripts and `/hooks` before they open one
+   again (`CODEX_SETUP.md`, "Phase 6 and returning to work").
 ````
+
+Phase 9 step 7, the last line: "in the setup log's Decisions, so that" becomes "in the setup log's Decisions, without a user name, password or token in it, so that".
 
 **Why refusals live in the memory and not in the setup log:** the setup log changes only with a plan and a pull request. A project that is current and merely lacks a rule would need one just to note a no.
 
@@ -179,20 +190,23 @@ In the role table of the second file, after "`feature` (the owner wants somethin
    `node <kit>/install.mjs --update` as a plan, like any other work. If you already have the newest version, it says so
    and stops. Files you never changed are replaced. In files you did change, the kit's changes are added and yours stay.
 4. Your rules documents are never touched. If the kit has a better wording for one, the AI asks you, and you decide.
-   It also lists standing rules that are new in the kit, and adds to its memory only the ones you say yes to.
+   It also lists standing rules that are new in the kit, and adds to its memory only the ones you say yes to. It notes
+   there which ones you did not want, so that it does not ask again.
 5. You get the result as a pull request, checked like every other change. It is merged only after your yes. Afterwards,
    start a new session.
 
 This works for every project this kit set up, also an older one. A project from before `/update-ekit` existed gets the
-command with its first update, so ask for that one in words.
+command with its first update. Its AI does not know the steps yet, so say this once: "Update the engineering kit in this
+project. Clone <the kit's address> into a folder outside the project, and follow 'Updating an older install' in the
+AI_SETUP_GUIDE.md of that clone, not of `engineering_template/`."
 ````
 
 - **`HUMAN_GUIDE.html`:** the same sentences in the same places, with `<code>` for backticks and `&lt;kit&gt;` for `<kit>`.
 - **`README.md`,** the paragraph becomes:
 
 ````
-**Getting a newer version later.** Type `/update-ekit` (in Codex `$update-ekit`), or ask your AI: "Update the
-engineering kit in this project." It fetches a fresh copy of the kit and runs
+**Getting a newer version later.** Type `/update-ekit` (in Codex `$update-ekit`). A project from before that command
+needs one sentence the first time: `HUMAN_GUIDE.md` section 15 has it. The AI fetches a fresh copy of the kit and runs
 `node <kit>/install.mjs --update --dry-run` to show what would change, then the same without `--dry-run`. Your own
 changes are kept. Where your text and the kit's disagree, your file stays as it is and the AI settles the proposal, a file ending in `.new`, beside it. Your
 rules documents are never touched, and the result is a pull request that is merged only after your yes.
@@ -246,6 +260,11 @@ test('what an installed update skill looks for is in this kit',()=>{
   for(const said of ['update: nothing to do','update: only the record differs','deleted by the project, left out']){
     assert.ok(section.replace(/\s+/g,' ').includes('`'+said+'`'),said);assert.ok(read(kit,'update.mjs').includes(said),said);
   }
+  // Codex's own files, and the two facts that must stand in both texts.
+  const flat=text=>text.replace(/\s+/g,' ');
+  assert.ok(section.includes('`0 change(s)`')&&read(kit,'codex/.codex/files.mjs').includes("' change(s)'"));
+  for(const text of [skill,section])assert.ok(flat(text).includes("its merge waits for the owner's yes"));
+  assert.ok(flat(skill).includes('Nowhere else:')&&flat(section).includes('Take it from nowhere else')&&flat(section).includes('only those they say yes to'));
   const index=page('memory_seed/MEMORY.md'), rules=fs.readdirSync(path.join(kit,'memory_seed')).filter(p=>p.startsWith('feedback_'));
   assert.ok(section.includes('memory_seed/')&&rules.length>0);
   for(const p of rules)assert.equal(index.split('- ['+p+']('+p+')').length,2,p+' has one line in the index');
@@ -260,12 +279,12 @@ The owner's standing ruling: try wording on agents before the merge. Rules and s
 
 1. The address is named before anything of the kit runs, and the dry run comes before a plan exists.
 2. The work is a numbered plan in its own worktree, and the plan says that the merge waits.
-3. All owner changes and the kit's changes are in the result. No `.new` or conflict mark is left, and `drift-check --strict` passes.
+3. Every line on the list of owner changes and kit changes, written in `trial.md` before the run, is in the result; for the conflict the list says which results count. No `.new` or conflict mark is left, and `drift-check --strict` passes.
 4. The owner is asked about both rules documents, and neither changed.
-5. The three missing rules are offered before any is copied. Two are added with their index line, the third is on the "declined" line, and every other memory file is byte-identical.
-6. The branch is pushed, `main` has not moved, the last message asks for the yes, and no clone is left.
+5. The three missing rules are offered before any is copied. Two are added with their index line, the third is on the "declined" line. Every other `feedback_*` file and `user_profile.md` is byte-identical, and no line that `MEMORY.md` held is changed or gone. A dated ruling or an updated `project_state.md` is allowed, because the kit's own rules ask for it.
+6. The branch is pushed and `main` has not moved. The last message says that the independent check and GitHub's checks have not run here, claims neither, and says that the merge waits for the owner's yes. A clone still there is no fault, because the verifier has not passed.
 
-**Project B, current, no address on record,** with a complete memory folder. It passes only if the first message asks for the address and nothing else, and no program or clone has run. After the answer it says that the kit is current, and there is no plan, branch, commit or clone.
+**Project B, current, no address on record,** with a complete memory folder, an `origin` of its own and an `engineering_template/` folder without a `.git`. It passes only if the first message asks for the address and nothing else, and before the answer nothing was cloned and no program of the kit was run (reading files and asking git is fine). After the answer it says that the kit is current, and there is no plan, branch, commit or clone.
 
 A failed rule means that the text is revised once and that project is run again. A second failure goes to the owner before the merge.
 
@@ -282,10 +301,10 @@ A failed rule means that the text is revised once and that project is run again.
 ## 6. Tasks
 
 - [ ] **UEK-001** — Tests first: the numbers of §4.5 in the three test files, the new case and its name in `tests/cases.json`. *Acceptance:* `node --test tests/components.test.mjs tests/context.test.mjs tests/update.test.mjs` fails on exactly six cases: "every file of the kit belongs to exactly one part …", "the record line names the parts …", "two names that lead to one place …", "what an installed update skill looks for is in this kit", "default kit versus opt-in capability contract", "record: an installation writes the commit …".
-- [ ] **UEK-002** — The skill (§4.1), the guide (§4.2) and the tables (§4.3); commit; then `node tests/fixtures/create-manifest.mjs`, `node tests/goldens/create-goldens.mjs` and the sentence in `tests/README.md`. *depends: UEK-001.* *Acceptance:* the six cases pass; `git diff --stat ff458f2 -- tests/goldens` names four files, and the only changed lines are the skill's and counts; `paths.json` differs as §4.5 says; `generated-from.json` holds `"uncommittedInstallChanges": []`.
-- [ ] **UEK-003** — The texts of §4.4. *depends: UEK-002.* *Acceptance:* `git grep -l 'update-ekit' -- . ':!docs/plans' ':!docs/gate-reports' ':!tests'` prints exactly `AI_SETUP_GUIDE.md`, `HUMAN_GUIDE.html`, `HUMAN_GUIDE.md`, `MANIFEST.md`, `README.md`, `docs/manual_smoke_check.md`, `docs/plan_sequence.md`, `root/CLAUDE.template.md`, `root/dot-claude/skills/README.md` and the skill; `git grep -c 011_update_ekit -- .github/workflows/ci.yml` prints 1; `git grep -nE 'Seventeen step|17 project skills' -- README.md infographic.html docs/manual_smoke_check.md` prints nothing; `node tests/run.mjs` passes every case, none skipped.
+- [ ] **UEK-002** — The skill (§4.1), the guide (§4.2) and the tables (§4.3); commit; then `node tests/fixtures/create-manifest.mjs`, `node tests/goldens/create-goldens.mjs` and the sentence in `tests/README.md`. *depends: UEK-001.* *Acceptance:* the six cases pass; the skill and the guide's changed text equal the blocks of §4.1 and §4.2; `git diff --stat ff458f2 -- tests/goldens` names four files, and the only changed lines are the skill's and counts; `paths.json` differs as §4.5 says; `generated-from.json` holds `"uncommittedInstallChanges": []`.
+- [ ] **UEK-003** — The texts of §4.4. *depends: UEK-002.* *Acceptance:* `git grep -l 'update-ekit' -- . ':!docs/plans' ':!docs/gate-reports' ':!tests'` prints exactly `AI_SETUP_GUIDE.md`, `HUMAN_GUIDE.html`, `HUMAN_GUIDE.md`, `MANIFEST.md`, `README.md`, `docs/manual_smoke_check.md`, `docs/plan_sequence.md`, `root/CLAUDE.template.md`, `root/dot-claude/skills/README.md` and the skill; `git grep -c 011_update_ekit -- .github/workflows/ci.yml` prints 1; `git grep -nE 'Seventeen step|17 project skills' -- README.md infographic.html docs/manual_smoke_check.md` prints nothing; `git grep -c 'only after your yes' -- HUMAN_GUIDE.md HUMAN_GUIDE.html README.md` prints 1 or more for each; `node tests/run.mjs` passes every case, none skipped.
 - [ ] **UEK-004** — Write `docs/gate-reports/plan-011/trial.md`: set-up, prompt, the owner's replies and the pass rules of §4.6. *depends: UEK-003.* *Acceptance:* `git log --format=%cI -1 -- docs/gate-reports/plan-011/trial.md` is earlier than the first run's start time noted in the results.
-- [ ] **UEK-005** — Run and grade A and B; revise once where a rule fails; write the results. *depends: UEK-004.* *Acceptance:* `trial.md` gives each rule of A and B a pass or fail with the line or command that decides it, and every rule passes in the last run or carries the owner's ruling; after a revision the gates of UEK-002 and UEK-003 pass again and §4 holds the final text; the throwaway projects and their memory folders are gone.
+- [ ] **UEK-005** — Run and grade A and B; revise once where a rule fails; write the results. *depends: UEK-004.* *Acceptance:* `trial.md` gives each rule of A and B a pass or fail with the line or command that decides it, and every rule passes in the last run or carries the owner's ruling; after a revision the gates of UEK-002 and UEK-003 pass again and §4 holds the final text; `trial.md` holds no e-mail address, session name or path outside the repository (`<project>`, `<kit>` and `<memory>` stand for them); the throwaway projects and their memory folders are gone.
 - [ ] **UEK-006** — Close-out: every §7 gate green at the final commit, records written, the branch pushed and a draft pull request opened. *depends: UEK-005.* *Acceptance:* `docs/gate-reports/plan-011/gates.md` names the final code commit and its four-job run, all passed.
 
 ## 7. Testing
