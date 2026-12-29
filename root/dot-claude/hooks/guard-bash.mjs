@@ -1130,15 +1130,15 @@ export const OWNER_STARTS = 'only the owner starts approve-change.mjs, with a li
 const fitsApprove = (w) => /^a/i.test(w) && new RegExp(`^${w.replace(/[^\w*?]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.')}$`, 'i').test('approve-change.mjs');
 // node [options] <script> [its words]: is approve-change.mjs the script, or a module it loads first? In a command that
 // names the file, a script whose own name is computed or a loop's or environment variable ($F, {}, (Join-Path …)) counts
-// as this one; under --test only with a code beside it. A pattern as short as a*.mjs counts only beside the word hooks.
+// as this one; under --test only with a code beside it. A pattern as short as a*.mjs counts only beside the word hooks or a code.
 const runsApprove = (args, command) => {
   const named = (command.match(/appr[\w.*?-]*/gi) ?? []).some((w) => fitsApprove(w.replace(/\.+$/, '')));
-  const hidden = (w) => {
-    const name = w.split(/[\\/]/).pop();
-    return (fitsApprove(name) && (/^appr/i.test(name) || /hooks/i.test(command))) || (named && /[$`(){}]/.test(name));
-  };
   const tests = args.includes('--test');
   const coded = args.some((w) => /^[bcdfghjkmnpqrtvw]{6}$/.test(w));
+  const hidden = (w) => {
+    const name = w.split(/[\\/]/).pop();
+    return (fitsApprove(name) && (/^appr/i.test(name) || /hooks/i.test(command) || coded)) || (named && /[$`(){}]/.test(name));
+  };
   for (let k = 0; k < args.length; k++) {
     const w = args[k];
     if (/^(--check|-c)$/.test(w)) return false; // reads it, runs nothing
@@ -4503,6 +4503,7 @@ export const guardCases = () => {
     ['node --test tests/a*.mjs', P, B, false],
     ['node --test --test-isolation=none .claude/hooks/approve*.mjs bcdfgh', P, B, true],
     ['node scripts/a*.mjs', P, B, false],
+    ['node a*.mjs bcdfgh', P, B, true],
     ['node --test tests/a*.test.mjs && cat .claude/hooks/approve-change.mjs', P, B, false],
     ['node --check .claude/hooks/a*.mjs', P, B, false],
     ['node "$KIT/tests/run.mjs" && git add .claude/hooks/approve-change.mjs', P, B, false],

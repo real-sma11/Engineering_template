@@ -117,3 +117,4 @@ FAIL at `5ee499a` with two minor findings, both fixed with the words given and a
 |---|---|---|---|
 | R1 | minor | `node --test --test-isolation=none <pattern> <code>` passes, and applies a change on Node 24 | Refused when a code stands beside the pattern |
 | R2 | minor | `node scripts/a*.mjs` is refused in every project | A pattern shorter than `appr` counts only in a command that names `hooks` |
+| L1 | minor | Found by the last look at `08f78da` (PASS): inside `.claude/hooks`, `node a*.mjs <code>` passes and applies a change | A short pattern counts beside a code too; one row, red first |

@@ -213,7 +213,7 @@ test('own: other spellings of a path are the same path, and words that look like
 });
 test("own: none of the guard's own cases is caught",t=>{
   const place=layout(t),cases=guard.guardCases();
-  assert.equal(cases.length,714);
+  assert.equal(cases.length,715);
   assert.deepEqual(cases.map(([raw,,mode])=>[mode==='powershell'?'PowerShell':'Bash',raw.replace(/^MSG-PS-NO-AND:/,'')]).filter(([tool,command])=>own(place,tool,{command})!=='free'),[]);
 });
 test('own: asked in the default and accept-edits modes, refused in every other mode',t=>{
