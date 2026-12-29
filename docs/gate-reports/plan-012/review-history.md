@@ -98,7 +98,7 @@ One agent that built nothing, on `ecad04c`. It returned FAIL: 0 blockers, 0 majo
 | V3 | minor | Three breaks that no case caught: git started in the caller's folder, a `.new` that is itself in the set, the script started by its own path | Fixed: a row each, in the first `look:`, the first `apply:` and the `guard:` case |
 | N1 | note | If the guard fails its own test already today, every change of a hook ends in "With this change the guard fails" | Fixed: the text names both possible causes and the way on (default mode; Codex by hand); a row in the put-back case |
 | N2 | note | `enable-codex.mjs` does not ask for `OWNER_STARTS`, so new Codex files over an older guard name a script that is not there | Fixed: it asks, and so does `components.json`, which says the same in `--list-components`; a row in the `codex: a base guard …` case |
-| N3 | note | `node .claude/hooks/a*.mjs <code>` passes the rule | Fixed: a pattern that starts with `a` and fits the name counts; three rows in the self-test. A pattern that starts otherwise (`*-change.mjs`) passes: known limit |
+| N3 | note | `node .claude/hooks/a*.mjs <code>` passes the rule | Fixed: a pattern that starts with `a` and fits the name counts; three rows in the self-test. Under `node --test` a pattern does not count (`node --test tests/a*.mjs` is ordinary work): one more row. A pattern that starts otherwise (`*-change.mjs`) passes: known limit |
 
 **Known limits, from the other notes:**
 

@@ -1132,7 +1132,7 @@ const fitsApprove = (w) => /^a/i.test(w) && new RegExp(`^${w.replace(/[^\w*?]/g,
 // names the file, a script whose own name is computed or a loop's or environment variable ($F, {}, (Join-Path …)) counts
 // as this one; under --test it does not, since that takes no code.
 const runsApprove = (args, command) => {
-  const named = !args.includes('--test') && (command.match(/appr[\w.*?-]*/gi) ?? []).some((w) => fitsApprove(w.replace(/\.+$/, '')));
+  const named = (command.match(/appr[\w.*?-]*/gi) ?? []).some((w) => fitsApprove(w.replace(/\.+$/, '')));
   const hidden = (w) => {
     const name = w.split(/[\\/]/).pop();
     return fitsApprove(name) || (named && /[$`(){}]/.test(name));
@@ -1147,8 +1147,9 @@ const runsApprove = (args, command) => {
       if (APPROVE_FILE.test(w)) return true; // --import=./approve-change.mjs
     } else if (APPROVE_FILE.test(w)) return true;
     else if (/^(-[A-Za-z]*[epE]|--(eval|print))$/.test(args[k - 1] ?? '')) return false; // code, looked at further down
+    else if (args.includes('--test')) continue; // test files, of which a pattern may name many
     else if (hidden(w)) return true;
-    else if (w !== 'run' && !args.includes('--test')) return false; // another script; the rest are its words
+    else if (w !== 'run') return false; // another script; the rest are its words
   }
   return false;
 };
@@ -4498,6 +4499,7 @@ export const guardCases = () => {
     ['for t in tests/approve-change.test.mjs tests/guard.test.mjs; do node --test "$t"; done', P, B, false],
     ['for t in tests/approve-change.test.mjs tests/guard.test.mjs; do node "$t"; done', P, B, false],
     ['node --test tests/approve*.test.mjs', P, B, false],
+    ['node --test tests/a*.mjs', P, B, false],
     ['node --test tests/a*.test.mjs && cat .claude/hooks/approve-change.mjs', P, B, false],
     ['node --check .claude/hooks/a*.mjs', P, B, false],
     ['node "$KIT/tests/run.mjs" && git add .claude/hooks/approve-change.mjs', P, B, false],
