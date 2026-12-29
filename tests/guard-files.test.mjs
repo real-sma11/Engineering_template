@@ -86,7 +86,7 @@ function asked(x,message,what=''){
 const UNREAD=/^guard-bash: this call is refused because the guard cannot read it \([^()]+\)\. Try it once more\. If it happens again, tell the owner\.\n$/;
 const ASK_GUARD=/^guard-bash: this may change the guard's own files \([^()]+\)\. Only the owner can allow it\. If it only reads, Yes is safe\.$/;
 const ASK_LAW=/^guard-bash: this may change your authority docs \([^()]+\)\. If it only reads, Yes is safe\. If it changes them, say Yes only if you ruled this change\.$/;
-const NO_QUESTION=what=>new RegExp('^guard-bash: this may change '+what+' \\([^()]+\\) and is refused here, because no question can be shown\\. Ask the owner to switch to the default mode, or to make the change by hand\\.\\n$');
+const NO_QUESTION=what=>new RegExp('^guard-bash: this may change '+what+' \\([^()]+\\) and is refused here, because no question can be shown\\. If it only reads, use cat or git diff\\. If the owner ruled this change, prepare it in \\.proposed/ and give them the line that shows it \\(change-control §4\\), or ask them to switch to the default mode\\. Never run or send that line yourself\\.\\n$');
 const GUARD="the guard's own files",LAW='your authority docs';
 const nested=(levels,command)=>'echo $('.repeat(levels)+command+')'.repeat(levels);
 
@@ -370,11 +370,12 @@ test('wiring: an installed project sends the shells, the file tools, MCP tools a
 });
 
 const OWN=/guard's own files|authority docs/;
+const CODEX_NO=/^Engineering guard denied the call: it may change [^()]+ \([^\r\n]+\), and Codex cannot ask the owner\. If it only reads, use cat or git diff\. If the owner ruled this change, prepare it in \.proposed\/ and give them the line that shows it \(change-control §4\)\. Never run or send that line yourself\.\n$/;
 test("codex: changes to both groups are refused in the shells, in patches and through MCP, other calls pass as in Claude Code",t=>{
   const r=active(t),event={hook_event_name:'PreToolUse',cwd:r};
   const call=(tool_name,tool_input)=>hook(r,'guard',{...event,tool_name,tool_input}),bash=command=>call('Bash',{command});
   const patch=(...lines)=>call('apply_patch',{command:['*** Begin Patch',...lines,'*** End Patch'].join('\n')});
-  const no=(x,what)=>{assert.equal(x.status,2,'not refused: '+what+' '+say(x));assert.equal(x.stdout,'',what);assert.match(x.stderr,OWN,what)};
+  const no=(x,what)=>{assert.equal(x.status,2,'not refused: '+what+' '+say(x));assert.equal(x.stdout,'',what);assert.match(x.stderr,OWN,what);assert.match(x.stderr,CODEX_NO,what)};
   for(const command of ['echo x > .claude/settings.json','rm .codex/guard.mjs','sed -i s/a/b/ docs/authority/glossary.md','cp /tmp/a docs/authority/','rm .claude/settings.json docs/authority/glossary.md',
     "@'\nit's\ncat <<EOF\nx\nEOF\n'@ | Set-Content docs/authority/glossary.md",'Remove-Item docs\\authority\\glossary.md','Set-Content .claude\\settings.json x'])no(bash(command),command);
   no(call('PowerShell',{command:'Set-Content .codex\\hooks.json x'}),'PowerShell');
