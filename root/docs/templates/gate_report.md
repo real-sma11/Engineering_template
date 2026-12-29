@@ -7,7 +7,10 @@ Record failures as they happened, with the fix; do not overwrite a red row with 
 # Plan NNN — gates
 
 **Plan:** `docs/plans/NNN_descriptive_name.md` · **Branch:** `plan/NNN_short_name` · **Pull request:** #<N>
-**Final code commit:** `<hash>` <!-- the commit the merge relies on; a later records-only commit is named here -->
+**Final code commit:** `<hash>` <!-- the last commit that changes anything but records; only records follow it -->
+**Last check:** <PASS or FAIL> at `<hash>`
+<!-- "Last check" is the verdict of the newest check by another agent and the commit it read. Rewrite the line after each
+check, in exactly this form with nothing else on it: scripts/eng/closeout-guard.mjs reads it and nothing else here. -->
 
 ## Gates
 
