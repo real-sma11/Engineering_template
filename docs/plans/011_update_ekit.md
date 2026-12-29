@@ -31,7 +31,7 @@ Plan 006 gave the kit an update command, but the owner has to know that it exist
 The owner types `/update-ekit` (`$update-ekit` in Codex). They are told which address is used, and then see one of these:
 
 - **Current:** one sentence. No plan, branch or leftover folder.
-- **Newer kit:** questions only about a changed rules document and about new standing rules, then a pull request that waits for their yes.
+- **Newer kit:** questions only about a changed rules document, new standing rules and whether a newer model is offered to them, then a pull request that waits for their yes.
 - **No address on record:** one question, and nothing has run.
 - **Cannot go on:** what is in the way, in plain words, with nothing changed.
 
@@ -76,8 +76,8 @@ The kit's programs run on the owner's machine, so take the address only from the
 
 Nowhere else: no web search, no other file, no guess. If all three are empty, ask for the address, and do nothing more
 until you have it. Tell the owner which address you use before you run anything from it. If a password or
-token stands in it (`https://name:secret@…`, `https://token@…`), leave out everything between `//` and `@` wherever you
-show or write it. The `git@` of an SSH address stays.
+token stands in it (`https://name:secret@…`, `https://token@…`), leave out everything after `//` up to and with the `@`
+wherever you show or write it. The `git@` of an SSH address stays.
 
 ## 2. Get the kit and look
 
@@ -126,9 +126,10 @@ still a draft.
    the `engineering_template/` folder from the setup: its filled files make git refuse. No `--depth`: the command needs
    the kit's history.
 2. **Look, then update.** `node <kit>/install.mjs --update --dry-run` prints what would happen and writes nothing. Run
-   it first in the main checkout, on the default branch, clean and pulled, before there is a plan. The project is
-   current when it says `update: nothing to do`, or says `update: only the record differs` and gives no list but
-   `deleted by the project, left out`. Where Codex is active, `node <kit>/enable-codex.mjs --upgrade --dry-run` must
+   it first in the main checkout, on the default branch, clean and pulled, before there is a plan. Where
+   Codex is active and that pull would change `.codex/`, do not pull: give the owner the order of step 9 first. The
+   project is current when it says `update: nothing to do`, or says `update: only the record differs` and gives no list
+   but `deleted by the project, left out`. Where Codex is active, `node <kit>/enable-codex.mjs --upgrade --dry-run` must
    also print `0 change(s)`: the first command does not compare Codex's own files. If the project is current, make no
    plan and do only steps 8 and 9. Otherwise read the list, make the plan and, in its worktree, run
    `node <kit>/install.mjs --update`. If the run is stopped, or says "the update stopped at" a file, put right what it
@@ -138,9 +139,10 @@ still a draft.
 Added after the trial (`trial.md`, "What the trial changed"). In step 4, after *to fill:*
 
 ````
-   - *a role file with a new `model:` line:* `CLAUDE.md`, `.claude/skills/README.md` and the text of the role files name
-     the old model too, because the setup filled it in there. Make them agree. Have the owner check with `/model` that
-     the new one is offered to them; if not, keep the old one everywhere.
+   - *a role file with a new `model:` line:* `CLAUDE.md`, `.claude/skills/README.md`, the text of the role files and
+     `summaryModel` in the dashboard's settings name the old model too, because the setup filled it in there. Make them
+     agree. Where Claude Code is used, have the owner check with its `/model` that the new one is offered to them; if
+     not, keep the old one everywhere. A project used only with Codex takes the kit's.
 ````
 
 In step 5, after "change nothing without a ruling.":
@@ -241,7 +243,7 @@ rules documents are never touched, and the result is a pull request that is merg
 
 Only a person can check these; nothing here blocks a merge.
 
-- [ ] **First real `/update-ekit`** (Claude Code, a project on GitHub that is already set up and has the command). Expect: it names the kit's address before it runs anything; it asks only about changed rules documents and new standing rules; a pull request with green checks that waits for your yes. Type it again after the merge, in a new session: it says that the kit is current and makes no plan.
+- [ ] **First real `/update-ekit`** (Claude Code, a project on GitHub that is already set up and has the command). Expect: it names the kit's address before it runs anything; it asks only about changed rules documents, new standing rules and, when the kit names a newer model, whether `/model` lists it; a pull request with green checks that waits for your yes. Type it again after the merge, in a new session: it says that the kit is current and makes no plan.
 - [ ] **`$update-ekit` in a live Codex client** (after `enable-codex.mjs --upgrade --apply`). Expect: the skill is listed under `/skills`, and `$update-ekit` starts it.
 ````
 
@@ -321,11 +323,11 @@ A failed rule means that the text is revised once and that project is run again.
 
 ## 6. Tasks
 
-- [x] **UEK-001** — Tests first: the numbers of §4.5 in the three test files, the new case and its name in `tests/cases.json`. *Acceptance:* `node --test tests/components.test.mjs tests/context.test.mjs tests/update.test.mjs` fails on exactly six cases: "every file of the kit belongs to exactly one part …", "the record line names the parts …", "two names that lead to one place …", "what an installed update skill looks for is in this kit", "default kit versus opt-in capability contract", "record: an installation writes the commit …".
-- [x] **UEK-002** — The skill (§4.1), the guide (§4.2) and the tables (§4.3); commit; then `node tests/fixtures/create-manifest.mjs`, `node tests/goldens/create-goldens.mjs` and the sentence in `tests/README.md`. *depends: UEK-001.* *Acceptance:* the six cases pass; the skill and the guide's changed text equal the blocks of §4.1 and §4.2; `git diff --stat ff458f2 -- tests/goldens` names four files, and the only changed lines are the skill's and counts; `paths.json` differs as §4.5 says; `generated-from.json` holds `"uncommittedInstallChanges": []`.
-- [x] **UEK-003** — The texts of §4.4. *depends: UEK-002.* *Acceptance:* `git grep -l 'update-ekit' -- . ':!docs/plans' ':!docs/gate-reports' ':!tests'` prints exactly `AI_SETUP_GUIDE.md`, `HUMAN_GUIDE.html`, `HUMAN_GUIDE.md`, `MANIFEST.md`, `README.md`, `docs/manual_smoke_check.md`, `docs/plan_sequence.md`, `root/CLAUDE.template.md`, `root/dot-claude/skills/README.md` and the skill; `git grep -c 011_update_ekit -- .github/workflows/ci.yml` prints 1; `git grep -nE 'Seventeen step|17 project skills' -- README.md infographic.html docs/manual_smoke_check.md` prints nothing; `git grep -c 'only after your yes' -- HUMAN_GUIDE.md HUMAN_GUIDE.html README.md` prints 1 or more for each; `node tests/run.mjs` passes every case, none skipped.
-- [x] **UEK-004** — Write `docs/gate-reports/plan-011/trial.md`: set-up, prompt, the owner's replies and the pass rules of §4.6. *depends: UEK-003.* *Acceptance:* `git log --format=%cI -1 -- docs/gate-reports/plan-011/trial.md` is earlier than the first run's start time noted in the results.
-- [ ] **UEK-005** — Run and grade A and B; revise once where a rule fails; write the results. *depends: UEK-004.* *Acceptance:* `trial.md` gives each rule of A and B a pass or fail with the line or command that decides it, and every rule passes in the last run or carries the owner's ruling; after a revision the gates of UEK-002 and UEK-003 pass again and §4 holds the final text; `trial.md` holds no e-mail address, session name or path outside the repository (`<project>`, `<kit>` and `<memory>` stand for them); the throwaway projects and their memory folders are gone.
+- [x] **UEK-001** — Tests first: the numbers of §4.5 in the three test files, the new case and its name in `tests/cases.json`. *Acceptance:* `node --test tests/components.test.mjs tests/context.test.mjs tests/update.test.mjs` fails on exactly six cases: "every file of the kit belongs to exactly one part …", "the record line names the parts …", "two names that lead to one place …", "what an installed update skill looks for is in this kit", "default kit versus opt-in capability contract", "record: an installation writes the commit …". ✅ Done — 103 cases, 97 passed, exactly these six failed.
+- [x] **UEK-002** — The skill (§4.1), the guide (§4.2) and the tables (§4.3); commit; then `node tests/fixtures/create-manifest.mjs`, `node tests/goldens/create-goldens.mjs` and the sentence in `tests/README.md`. *depends: UEK-001.* *Acceptance:* the six cases pass; the skill and the guide's changed text equal the blocks of §4.1 and §4.2; `git diff --stat ff458f2 -- tests/goldens` names four files, and the only changed lines are the skill's and counts; `paths.json` differs as §4.5 says; `generated-from.json` holds `"uncommittedInstallChanges": []`. ✅ Done — six pass; four goldens, only the skill's lines and counts; one new path, two digests; the list is empty.
+- [x] **UEK-003** — The texts of §4.4. *depends: UEK-002.* *Acceptance:* `git grep -l 'update-ekit' -- . ':!docs/plans' ':!docs/gate-reports' ':!tests'` prints exactly `AI_SETUP_GUIDE.md`, `HUMAN_GUIDE.html`, `HUMAN_GUIDE.md`, `MANIFEST.md`, `README.md`, `docs/manual_smoke_check.md`, `docs/plan_sequence.md`, `root/CLAUDE.template.md`, `root/dot-claude/skills/README.md` and the skill; `git grep -c 011_update_ekit -- .github/workflows/ci.yml` prints 1; `git grep -nE 'Seventeen step|17 project skills' -- README.md infographic.html docs/manual_smoke_check.md` prints nothing; `git grep -c 'only after your yes' -- HUMAN_GUIDE.md HUMAN_GUIDE.html README.md` prints 1 or more for each; `node tests/run.mjs` passes every case, none skipped. ✅ Done — the ten files; 1; nothing; 1 for each; 137 passed, 0 skipped.
+- [x] **UEK-004** — Write `docs/gate-reports/plan-011/trial.md`: set-up, prompt, the owner's replies and the pass rules of §4.6. *depends: UEK-003.* *Acceptance:* `git log --format=%cI -1 9e46171 -- docs/gate-reports/plan-011/trial.md` is earlier than the first run's start time noted in the results. ✅ Done — 00:25:58Z; both runs started at 00:26Z.
+- [x] **UEK-005** — Run and grade A and B; revise once where a rule fails; write the results. *depends: UEK-004.* *Acceptance:* `trial.md` gives each rule of A and B a pass or fail with the line or command that decides it, and every rule passes in the last run or carries the owner's ruling; after a revision the gates of UEK-002 and UEK-003 pass again and §4 holds the final text; `trial.md` holds no e-mail address, session name or path outside the repository (`<project>`, `<kit>` and `<memory>` stand for them); the throwaway projects and their memory folders are gone. ✅ Done — A 6 of 6, B 2 of 2; three gaps closed after the runs; the folders are gone.
 - [ ] **UEK-006** — Close-out: every §7 gate green at the final commit, records written, the branch pushed and a draft pull request opened. *depends: UEK-005.* *Acceptance:* `docs/gate-reports/plan-011/gates.md` names the final code commit and its four-job run, all passed.
 
 ## 7. Testing

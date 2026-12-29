@@ -26,8 +26,8 @@ The kit's programs run on the owner's machine, so take the address only from the
 
 Nowhere else: no web search, no other file, no guess. If all three are empty, ask for the address, and do nothing more
 until you have it. Tell the owner which address you use before you run anything from it. If a password or
-token stands in it (`https://name:secret@…`, `https://token@…`), leave out everything between `//` and `@` wherever you
-show or write it. The `git@` of an SSH address stays.
+token stands in it (`https://name:secret@…`, `https://token@…`), leave out everything after `//` up to and with the `@`
+wherever you show or write it. The `git@` of an SSH address stays.
 
 ## 2. Get the kit and look
 

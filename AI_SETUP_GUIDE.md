@@ -122,9 +122,10 @@ still a draft.
    the `engineering_template/` folder from the setup: its filled files make git refuse. No `--depth`: the command needs
    the kit's history.
 2. **Look, then update.** `node <kit>/install.mjs --update --dry-run` prints what would happen and writes nothing. Run
-   it first in the main checkout, on the default branch, clean and pulled, before there is a plan. The project is
-   current when it says `update: nothing to do`, or says `update: only the record differs` and gives no list but
-   `deleted by the project, left out`. Where Codex is active, `node <kit>/enable-codex.mjs --upgrade --dry-run` must
+   it first in the main checkout, on the default branch, clean and pulled, before there is a plan. Where
+   Codex is active and that pull would change `.codex/`, do not pull: give the owner the order of step 9 first. The
+   project is current when it says `update: nothing to do`, or says `update: only the record differs` and gives no list
+   but `deleted by the project, left out`. Where Codex is active, `node <kit>/enable-codex.mjs --upgrade --dry-run` must
    also print `0 change(s)`: the first command does not compare Codex's own files. If the project is current, make no
    plan and do only steps 8 and 9. Otherwise read the list, make the plan and, in its worktree, run
    `node <kit>/install.mjs --update`. If the run is stopped, or says "the update stopped at" a file, put right what it
@@ -136,9 +137,10 @@ still a draft.
 4. **Read `git diff`** of each replaced or merged file, look for text the project had removed on purpose (it comes back
    when the kit moved it), and take it out again. Go through every other list the command printed:
    - *to fill:* fill these tokens and `SETUP` blocks, as in phase 5.
-   - *a role file with a new `model:` line:* `CLAUDE.md`, `.claude/skills/README.md` and the text of the role files name
-     the old model too, because the setup filled it in there. Make them agree. Have the owner check with `/model` that
-     the new one is offered to them; if not, keep the old one everywhere.
+   - *a role file with a new `model:` line:* `CLAUDE.md`, `.claude/skills/README.md`, the text of the role files and
+     `summaryModel` in the dashboard's settings name the old model too, because the setup filled it in there. Make them
+     agree. Where Claude Code is used, have the owner check with its `/model` that the new one is offered to them; if
+     not, keep the old one everywhere. A project used only with Codex takes the kit's.
    - *deleted by the project*, *no longer in the kit:* nothing was done. Decide whether the project still needs the file.
      A file in both may have a new name in the kit: look for it under *created*, and delete it if the project wants none.
    - *the old version is a guess:* the project has no record of its version (or you named one with `--from`). More
