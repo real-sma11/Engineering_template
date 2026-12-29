@@ -7,9 +7,9 @@
 //   ! node <project>/.claude/hooks/approve-change.mjs <code>    makes the change, if the code still fits
 //
 // .proposed/ holds each file under its own path, with dot-claude/ and dot-codex/ for .claude/ and .codex/. The code is
-// made of the project's path and, for each file, its path, its bytes of today and its new bytes. So it fits only what was
-// shown. A set with one unfit file is refused whole. Links are never followed. Nothing is deleted but the prepared files
-// and a <file>.new beside a file that was written.
+// made of the project's path and, for each file, its path, its bytes of today, its new bytes and the bytes of the
+// <file>.new that will be removed. So it fits only what was shown. A set with one unfit file is refused whole. Links are
+// never followed. Nothing is deleted but the prepared files and a <file>.new beside a file that was written.
 //
 // A backstop, not a lock: a program that writes the files itself, or that works out a code, gets past it.
 // Exit codes: 0 = shown or changed, 1 = refused or stopped; the text says what was changed.
@@ -212,8 +212,12 @@ const main = async () => {
   if (unfit.length) refuse(`This set is not ready:\n${unfit.map((f) => `- ${visible(f.rel)}: ${f.why}`).join('\n')}`);
   const files = all.filter((f) => f.lines.length).sort((a, b) => (a.rel < b.rel ? -1 : 1));
   if (!files.length) refuse('Nothing in .proposed differs from the files of today.');
-  for (const f of files) f.old = !!fs.lstatSync(`${f.to}.new`, { throwIfNoEntry: false })?.isFile() && !files.some((x) => x.to === `${f.to}.new`);
-  const code = sha(JSON.stringify([root, ...files.map((f) => [f.rel, sha(f.now), sha(f.next)])])).slice(0, 6).replace(/./g, (digit) => LETTERS[parseInt(digit, 16)]);
+  // the bytes of the <file>.new that will be removed, or null
+  for (const f of files) {
+    const old = `${f.to}.new`;
+    f.old = fs.lstatSync(old, { throwIfNoEntry: false })?.isFile() && !files.some((x) => x.to === old) ? fs.readFileSync(old) : null;
+  }
+  const code = sha(JSON.stringify([root, ...files.map((f) => [f.rel, sha(f.now), sha(f.next), sha(f.old)])])).slice(0, 6).replace(/./g, (digit) => LETTERS[parseInt(digit, 16)]);
   const text = lookText(root, files, code);
   if (text.length > LIMIT) refuse('This is too long to show whole. Make the change smaller, or make it in the default mode (Codex: by hand, with the clients closed).');
   if (typed === undefined) console.log(text);

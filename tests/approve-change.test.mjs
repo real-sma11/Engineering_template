@@ -220,6 +220,12 @@ test('apply: a prepared text, a file of today or a set that changed after the lo
   g.prepare('docs/authority/a.md','A \n');refused(g,[code],NO,'the prepared text');g.prepare('docs/authority/a.md','A\n');
   const today=read(g.r,'docs/authority/a.md');
   write(g.r,'docs/authority/a.md',today+'9\n');refused(g,[code],NO,'the file of today');write(g.r,'docs/authority/a.md',today);
+  // the .new that would be removed: one that appears, changes or goes away after the look
+  const beside='docs/authority/a.md.new';
+  write(g.r,beside,'x\n');refused(g,[code],NO,'a .new that appeared');
+  const withNew=look(g).code;
+  write(g.r,beside,'y\n');refused(g,[withNew],NO,'a .new that changed');
+  fs.unlinkSync(path.join(g.r,beside));refused(g,[withNew],NO,'a .new that is gone');
   g.prepare('docs/authority/b.md','B\n');refused(g,[code],NO,'one file more');
   // the same text for another file
   fs.unlinkSync(path.join(g.r,'.proposed/docs/authority/a.md'));write(g.r,'docs/authority/b.md',today);g.prepare('docs/authority/b.md','A\n');
