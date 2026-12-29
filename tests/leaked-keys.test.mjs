@@ -63,6 +63,8 @@ test('keys: each kind is found and named without the key, whatever stands before
     add(kind,key,whole+'----------\n',1,kind==='private-key'?key:key+'----------');
   }
   for(const before of ['\\n','\\r','\\t','\\0','\\x3d','\\u003D','%3D','%20','\u001b[32m','\\033[0m','\u001b[38;2;255;100;200;001m','TOKEN_','é','.','a'+'sk-'+'proj-'+chars(20)+' ','sk-'+'proj-'+'x'.repeat(24)+' ','a'+'sk-'+'proj-'])add('github',github,'x'.repeat(30)+' '+before+github+'\n',1);
+  // The digits are missing by chance: that is no name.
+  add('openai','sk-'+'proj-'+chars(48).replace(/\d/g,'k'),'sk-'+'proj-'+chars(48).replace(/\d/g,'k'),1);
   // In a JSON text the line breaks of a private key are escapes too.
   const escaped=(pem()+'\n'+body+'\n').replaceAll('\n','\\n');
   add('private-key',escaped,'{"a":"x\\n'+escaped+end()+'"}',1);
@@ -90,7 +92,10 @@ test('keys: near misses and placeholders of each kind pass',t=>{
     'AI'+'za'+x(35,'X'),'AI'+'za'+chars(34),'np'+'m_'+x(36),'np'+'m_'+chars(35),'np'+'m_config_registry_and_a_long_name_of_a_setting',
     'sk-'+'proj-your-openai-api-key-here','sk-'+'proj-YourOpenAIApiKeyGoesHere','sk-'+'proj-'+x(24),'sk-'+'proj-'+chars(19),'ta'+'sk-'+'proj-'+chars(30),
     'sk-'+'ant-api03-your-api-key-here','sk-'+'ant-api03-YOUR_API_KEY_HERE','sk-'+'ant-'+x(20),'sk-'+'ant-'+chars(19),
-    pem()+'\n'+x(64)+'\n'+end(),pem()+'\\n'+x(64)+'\\n'+end(),pem()+'\n.....\n'+end(),pem(),pem().replace('PRIVATE','PUBLIC')+'\n'+body,pem()+'\n'+'short lines\n'.repeat(20)+body,
+    pem()+'\n'+x(64)+'\n'+end(),pem()+'\\n'+x(64)+'\\n'+end(),pem()+'\n.....\n'+end(),pem()+'\n...\n'+end()+'\n-----BEGIN '+'CERTIFICATE-----\n'+chars(64)+'\n-----END '+'CERTIFICATE-----',pem()+end()+' '+small(64),pem(),pem().replace('PRIVATE','PUBLIC')+'\n'+body,pem()+'\n'+'short lines\n'.repeat(20)+body,
+    // Keys people invent for a test, and names in a style sheet or a text file.
+    'gh'+'p_'+chars(12)+'Fake'+chars(20),'sk'+'_live_ReplaceMe'+chars(16),'np'+'m_'+chars(10)+'DUMMY'+chars(21),'sk-'+'ant-api03-FakeKeyForUnitTests1',
+    'AK'+'IA0123456789ABCDEF','AK'+'IA1234567890ABCDEF','AK'+'IAABCDABCDEFGH2345','.sk-'+'admin-dashboardHeaderContainer { }',
     "if (s.includes('"+pem()+"')) {\nimport x from './"+'some/long/path/'.repeat(4)+"';",'const a = "'+pem()+'";\nconst b = "'+chars(64)+'";'];
   const {r}=repo(t,Object.fromEntries(texts.map((v,i)=>['f'+i+'.txt',v+'\n'])));
   says(check(r),0,'PASS');
@@ -126,6 +131,11 @@ test('keys: a key in an earlier commit of the branch fails, one the default bran
   git(r,'checkout','-q','-f','--detach',last);
   const later=[hit('b.txt',2,'github',gone,blob(one,'b.txt')),hit('c.txt',1,'github',merged,blob(merge,'c.txt'))];
   says(check(r),1,'FAIL',...later,hit('d.txt',1,'github',github));
+  // An earlier commit that git cannot read is no pass.
+  const id=blob(one,'b.txt'), file=path.join(r,'.git/objects',id.slice(0,2),id.slice(2));
+  fs.renameSync(file,file+'.x');
+  says(check(r),1,'FAIL','    FAIL the check crashed: git could not read the earlier commits of this branch');
+  fs.renameSync(file+'.x',file);
   // origin's copy of the default branch comes first; there the branch is merged already.
   git(r,'update-ref','refs/remotes/origin/trunk',last);
   git(r,'checkout','-q','-f','--detach',commitTree(r,at({}),last));
@@ -152,6 +162,11 @@ test('keys: an entry of the list allows one text in one file, and warns until th
   go({'t/a.pem':a+end(),[LIST]:list(mine)},c);
   git(r,'update-ref','-d','refs/heads/trunk');
   says(check(r),0,'WARN',warn('t/a.pem','private-key'),'    WARN trunk could not be read here (no such branch, or a shallow clone), so only today\'s files were checked, not the earlier commits of this branch');
+  // In a project that is a folder of a bigger repository the default branch's list is found too.
+  const sub=commitTree(r,{'app/.claude/settings.json':settings['.claude/settings.json'],'app/t/a.pem':a+end(),['app/'+LIST]:list(mine)});
+  git(r,'update-ref','refs/heads/trunk',sub);
+  git(r,'checkout','-q','-f','--detach',sub);
+  says(check(path.join(r,'app')),0,'PASS');
   // A revoked key in an earlier commit is allowed the same way.
   git(r,'update-ref','refs/heads/trunk',base);
   const leaked=commitTree(r,{...settings,'k.txt':github},base);

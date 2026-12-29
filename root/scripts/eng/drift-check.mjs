@@ -1133,12 +1133,17 @@ const wholeKey = (kind, text, from, to) => {
   return /^-----[^-]+-----[^]*?[A-Za-z0-9+/]{40}(?:[A-Za-z0-9+/=]|\s|\\[nr])*/.exec(part)[0];
 };
 const isPlaceholder = (kind, key) => {
-  if (kind === 'private-key') return /([A-Za-z0-9+/])\1{39}/.test(/[A-Za-z0-9+/]{40,}/.exec(key.replace(/^-----[^-]+-----/, ''))[0]);
-  if (/([A-Za-z0-9])\1{7}|your|example|placeholder|abcdefghij/i.test(key)) return true;
-  if (kind === 'aws') return false; // capitals only
+  if (kind === 'private-key') {
+    // The key text may stand behind the END line of an empty example: then there is no key here.
+    const body = /[A-Za-z0-9+/]{40,}/.exec(key.replace(/^-----[^-]+-----/, ''))?.[0];
+    return !body || /([A-Za-z0-9+/])\1{39}/.test(body);
+  }
+  if (/([A-Za-z0-9])\1{7}|your|example|placeholder|replace|dummy|fake|abcdefghij/i.test(key)) return true;
+  if (kind === 'aws') return /0123456789|1234567890|([A-Z0-9]{4})\1/.test(key); // capitals only
   // Some old Slack keys have no capital: the last part must be long instead.
   if (kind === 'slack') return key.split('-').filter((p) => /[^_]/.test(p)).at(-1).length < 16;
   const rest = key.replace(KEY_START, '');
+  if (kind === 'openai' && rest.length < 40 && !/\d/.test(rest)) return true; // a class or a text name (sk-admin-…); a real key is longer
   return !(/[A-Z]/.test(rest) && /[a-z]/.test(rest));
 };
 const findKeys = (bytes) => {
