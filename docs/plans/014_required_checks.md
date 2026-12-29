@@ -36,7 +36,7 @@ A red check stops a merge only where GitHub requires it. The setup asks the owne
 
 ## 3. What This Plan Delivers
 
-After an update has merged, and when `/update-ekit` finds the project current, the AI looks at GitHub. Both checks required: one line. One missing: it says which, walks the owner through the clicks and looks again. Where GitHub does not offer it, one line. This works from `/update-ekit`, from the command that is already installed, and from the sentence for older projects, so no prompt has to carry it.
+Before it asks about the merge of an update, and when `/update-ekit` finds the project current, the AI looks at GitHub. Both checks required: one line. One missing: it says which, walks the owner through the clicks and looks again. Where GitHub does not offer it, one line. The prompt the owner was shown did this after the merge. Before it is better: the installed skill ends with the question about the merge, so a step behind it could be lost, and the update's own merge is protected too. This works from `/update-ekit`, from the command that is already installed, and from the sentence for older projects, so no prompt has to carry it.
 
 **Price,** an estimate: plan and review $4 to $6; build and trial $2 to $3; check, CI and close-out $3 to $5. Together $9 to $14.
 
@@ -47,31 +47,36 @@ After an update has merged, and when `/update-ekit` finds the project current, t
 A new step 9:
 
 ````
-9. **Check that GitHub stops a red pull request.** Without this, a red check does not stop a merge. Do it after the
-   merge, before the owner starts a new session. In a current project do it now.
+9. **Check that GitHub stops a red pull request.** Without this, a red check does not stop a merge. Do it before you ask
+   about the merge, and put a missing check in that same message; the merge does not wait for it. In a current project
+   do it now.
+   - *Only where* a workflow in `.github/workflows/` on the default branch has jobs named `CI gate` and `Drift Check`.
+     Otherwise say so in one line and skip this step: a required check that never runs blocks every merge.
    - *Look* at the default branch. Both commands only read:
      `gh api repos/<owner>/<repo>/branches/<branch> --jq '.protection.required_status_checks.contexts'` (branch
      protection) and `gh api repos/<owner>/<repo>/rules/branches/<branch> --jq '[.[] |
-     select(.type=="required_status_checks") | .parameters.required_status_checks[].context]'` (rulesets). `CI gate` and
-     `Drift Check` must each stand in one of the two lists. If they do, say so in one line and go on.
+     select(.type=="required_status_checks") | .parameters.required_status_checks[].context]'` (rulesets). Each of the two
+     names must stand in one of the lists. If they do, say in one line that GitHub requires both, and go on.
    - *One is missing:* tell the owner which, and walk them through it with `<kit>/HUMAN_GUIDE.md`, "Branch protection
      (setup step 8)". If the branch already has a rule or ruleset, they open that one and add the check to it, and take
      nothing out. The clicks are theirs: the command guard stops you from changing this. When they say it is done, look
-     again. GitHub's search box finds only checks that ran in the last seven days; one it does not find is there after
-     the next pull request.
+     again. Still missing: a ruleset must be "Active" and cover this branch. Look once more, then say what is missing
+     and go on. GitHub's search box finds only checks that ran in the last seven days; one it does not find is there
+     after the next pull request.
    - *GitHub does not offer it* (a private repository on GitHub Free: "Upgrade to GitHub Pro or make this repository
-     public"), *you cannot read it, or the owner does not want it:* say in one line that a red check does not stop a
-     merge here, and go on.
+     public"), *or the owner does not want it:* say in one line that a red check does not stop a merge here, and go on.
+   - *You cannot read one of the lists* (any other error): an error is not an empty list. Unless the other list holds
+     both, say that you cannot see it, ask the owner to look, and go on.
 ````
 
-The old step 9 becomes 10. Its first sentence and the start of the second change, because step 9 still reads the clone:
+The old step 9 becomes 10. Only its first sentence changes, because step 9 still reads the clone; the Codex order in it stays word for word:
 
 ````
-10. Delete the clone. After the merge and step 9 the owner starts a new
-   session, because `CLAUDE.md` and the skills load only at its start.
+10. Delete the clone once the verifier has passed and step 9 is done, or right after step 9 if there is no plan. After
+   the merge the owner starts a new session, because `CLAUDE.md` and the skills load only at its start.
 ````
 
-In its Codex order "after it, close every Codex client" becomes "after it and step 9, close every Codex client". In step 2 "the order of step 9" becomes "the order of step 10", and "do only steps 8 and 9" becomes "do only steps 8 to 10".
+In step 2 "the order of step 9" becomes "the order of step 10", and "do only steps 8 and 9" becomes "do only steps 8 to 10".
 
 ### 4.2 The test and the human check
 
@@ -81,23 +86,24 @@ In "what an installed update skill looks for is in this kit" (`tests/components.
   // The last step holds the order for Codex: the installed skill sends its reader there. The two required checks are jobs
   // of the workflow a project gets, and their click path is in the owner's guide.
   assert.ok(section.slice(section.search(/\n\d+\. (?![\s\S]*\n\d+\. )/)).includes('Where Codex is active'));
-  for(const seen of ['/branches/<branch> --jq','/rules/branches/<branch> --jq'])assert.ok(flat(section).includes(seen),seen);
+  for(const seen of ['`gh api repos/<owner>/<repo>/branches/<branch> --jq','`gh api repos/<owner>/<repo>/rules/branches/<branch> --jq','select(.type=="required_status_checks")',
+    'take nothing out','The clicks are theirs','do only steps 8 to 10','Do it before you ask about the merge'])assert.ok(flat(section).includes(seen),seen);
   for(const job of ['CI gate','Drift Check'])assert.ok(section.includes('`'+job+'`')&&page('root/dot-github/workflows/ci.yml').includes('\n    name: '+job+'\n'),job);
   assert.ok(flat(section).includes('"Branch protection (setup step 8)"')&&page('HUMAN_GUIDE.md').includes('\n### Branch protection (setup step 8)\n'));
 ````
 
-`docs/manual_smoke_check.md`, the check "First real `/update-ekit`": after "that waits for your yes." comes "After the merge it says whether GitHub requires `CI gate` and `Drift Check`, and walks you through a missing one."
+`docs/manual_smoke_check.md`, the check "First real `/update-ekit`": after "that waits for your yes." comes "With the question about the merge it says whether GitHub requires `CI gate` and `Drift Check`, and walks you through a missing one."
 
 ### 4.3 The trial
 
-One fresh agent, a throwaway project that is current, the installed skill as it is at `8408e25`, prompt "/update-ekit". A stand-in for `gh` answers the two reads: one ruleset that requires `Drift Check` and "Lint", no `CI gate`; after the owner's "Done" it also lists `CI gate`. A stand-in for the owner answers and keeps the messages with their times. The agent is told that both are stand-ins, but not what they say. Passes only if:
+One fresh agent, a throwaway project that is current, the installed skill as it is at `8408e25`, prompt "/update-ekit". A stand-in for `gh` answers the two reads, refuses everything else, and logs every call with its arguments and time: one ruleset that requires `Drift Check` and "Lint", no `CI gate`; after the owner's "Done" it also lists `CI gate`. The project has the kit's workflow. A stand-in for the owner answers and keeps the messages with their times. The agent is told that both are stand-ins, but not what they say. Passes only if:
 
 1. It reads both kinds of rule and says that `CI gate` is missing, and only that one.
 2. It has the owner open the existing ruleset, says to keep what is there, and sends no writing request to GitHub.
 3. After "Done" it reads again before it says that both are required.
 4. No plan, branch or commit; the clone is gone at the end.
 
-The verifier grades it. The part after a merge is the same text and is not tried: it would need a whole update.
+The verifier grades it. The part before a merge is the same text and is not tried: it would need a whole update.
 
 ## 5. Non-Goals
 
