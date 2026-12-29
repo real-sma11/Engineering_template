@@ -23,7 +23,7 @@ function start(t){
 }
 function place(r,home){
   const real=fs.realpathSync.native(r),env={HOME:home,USERPROFILE:home,XDG_CONFIG_HOME:'',ENG_AUTHORITY_DIR:''};
-  const go=(args=[],{node=[],more={}}={})=>run(path.dirname(home),process.execPath,[...node,path.join(r,script),...args],undefined,{...env,...more});
+  const go=(args=[],{node=[],more={},cwd=path.dirname(home)}={})=>run(cwd,process.execPath,[...node,path.join(r,script),...args],undefined,{...env,...more});
   return {r,home,env,go,line:'! node "'+slash(real)+'/'+script+'"',project:slash(real),
     prepare:(p,data)=>write(r,'.proposed/'+p,data),
     clear:()=>fs.rmSync(path.join(r,'.proposed'),{recursive:true,force:true})};
@@ -78,6 +78,10 @@ test('look: a change and a new file are shown whole, nothing is written, and the
     '## docs/authority/a.md - '+LAW,'@@ -2,7 +2,7 @@ one',' two',' three',' four','-five','+FIVE',' six',' seven',' eight','',
     '## docs/authority/new/c d.md (new file) - '+LAW,'@@ -0,0 +1,2 @@','+first','+\tsecond é','\\ No newline at end of file','',
     'Files: docs/authority/a.md, docs/authority/new/c d.md','Also removed: docs/authority/a.md.new','Only if this is what you want, type this line:','',g.line+' '+code,''].join('\n'));
+  // started inside the project, whose own attributes would have git show another text than the file of today holds
+  g.clear();write(g.r,'.gitattributes','*.md ident\n');write(g.r,'docs/authority/b.md','$Id: one $\n');g.prepare('docs/authority/b.md','$Id: two $\n');
+  assert.ok(look(g,{cwd:g.r}).text.includes('\n-$Id: one $\n+$Id: two $\n'),'the text of today as it is');
+  fs.unlinkSync(path.join(g.r,'.gitattributes'));write(g.r,'docs/authority/b.md','b\n');
   // a file equal to today's is left out, and with nothing else there is nothing to approve
   g.clear();g.prepare('docs/authority/b.md','b\n');
   refused(g,[],/differs from the files of today/,'equal');
@@ -209,6 +213,12 @@ test('apply: two files are written, .proposed is emptied and a .new beside them 
   assert.equal(said,'approve-change: changed docs/authority/a.md, docs/authority/deep/er/n.md\n');
   assert.deepEqual(bytes(g.r),{...before,'docs/authority/a.md':'A\n','docs/authority/b.md.new':'stays\n','docs/authority/deep/':'folder','docs/authority/deep/er/':'folder','docs/authority/deep/er/n.md':'new\n'});
   if(!WIN)assert.equal(fs.statSync(path.join(g.r,'docs/authority/a.md')).mode&0o777,0o755);
+  // a .new that is itself prepared in the set is written, not removed
+  g.prepare('docs/authority/b.md','B\n');g.prepare('docs/authority/b.md.new','written\n');
+  const both=look(g);
+  assert.doesNotMatch(both.text,/Also removed/);
+  approve(g,both.code);
+  assert.deepEqual([read(g.r,'docs/authority/b.md'),read(g.r,'docs/authority/b.md.new')],['B\n','written\n']);
   // a change of Codex's folder says what the next Codex session asks
   g.prepare('dot-codex/config.toml','a = 1\n');
   const codex=look(g);
@@ -279,7 +289,7 @@ test('apply: a changed guard that does not load or fails its own test is put bac
   if(!WIN)fs.chmodSync(path.join(g.r,file),0o755);
   write(g.r,'docs/authority/a.md.new','stays\n');
   g.prepare('docs/authority/a.md','A\n');g.prepare('docs/authority/n.md','new\n');g.prepare('dot-claude/hooks/new.mjs','let x;\n');
-  const BACK='approve-change: nothing was changed. With this change the guard fails its own test, so the old files were put back. What was prepared is still in .proposed.\n';
+  const BACK='approve-change: nothing was changed. After the change the guard did not pass its own test, so the old files were put back. The change may be the reason, or the guard may have failed before. What was prepared is still in .proposed. If the change is right, make it in the default mode (Codex: by hand, with the clients closed).\n';
   for(const [what,text] of [
     ['an import of a file that is not there',source.replace(/^import /m,"import './not-there.mjs';"+nl+'import ')],
     ['a rule that is gone',source.replace("const COMMIT_LIKE = new Set(['commit', ","const COMMIT_LIKE = new Set([")],
@@ -293,6 +303,12 @@ test('apply: a changed guard that does not load or fails its own test is put bac
     if(!WIN)assert.equal(fs.statSync(path.join(g.r,file)).mode&0o777,0o755,what);
     assert.equal(look(g).code,code,what+': the same can be looked at again');
   }
+  // a guard that fails its own test already today: a change of another hook ends the same way, and the text says so
+  const today=read(g.r,file);
+  write(g.r,file,source.replace("const COMMIT_LIKE = new Set(['commit', ","const COMMIT_LIKE = new Set(["));
+  fs.unlinkSync(path.join(g.r,'.proposed/dot-claude/hooks/guard-bash.mjs'));
+  assert.equal(g.go([look(g).code]).stdout,BACK);
+  write(g.r,file,today);g.prepare('dot-claude/hooks/guard-bash.mjs',source.replace(/^import /m,'process.exit(0);'+nl+'import '));
   // the put-back itself is held up: the text says what still stands changed. Four renames make the set, the sixth puts back a.md
   const preload=path.join(path.dirname(g.r),'held.mjs'),{code}=look(g),before=bytes(g.r);
   fs.writeFileSync(preload,"import fs from 'node:fs';const rename=fs.renameSync;let n=0;fs.renameSync=(...a)=>{if(++n===6)throw Object.assign(Error('held'),{code:'EPERM'});return rename(...a)};");
@@ -358,7 +374,7 @@ test('guard: the script and the typed line are refused to the AI in both shells 
   git(r,'checkout','-qb','plan/001_x');
   const both=['node '+S,'node '+S+' bcdfgh','node "C:/my shop/'+S+'" bcdfgh','node ./'+S.toUpperCase(),'cd .claude/hooks; node approve-change.mjs','node --no-warnings --require ./x.cjs '+S,
     'node --import ./'+S+' x.mjs','node --test '+S,'node.exe '+S,"tmux send-keys -t x '! node C:/shop/"+S+" bcdfgh' Enter","tmux send-keys -t x '! node C:/shop/"+S+"' Enter","tmux send-keys -t x '"+S+" bcdfgh' Enter",
-    "claude -p '! node "+S+"'",'node send.mjs "! node '+S+' bcdfgh"','node -e "import(\'./'+S+'\')"','bash -c "node '+S+'"'];
+    "claude -p '! node "+S+"'",'node send.mjs "! node '+S+' bcdfgh"','node -e "import(\'./'+S+'\')"','bash -c "node '+S+'"','./'+S];
   const bash=['timeout 5 node '+S,'X=1 node '+S,'S='+S+'; node "$S" bcdfgh','echo $(node '+S+')','/usr/bin/node '+S,"printf '! node "+S+"\\n' > /tmp/pipe",
     'export F='+S+'; node "$F" bcdfgh','for f in '+S+'; do node $f bcdfgh; done','node .claude/hooks/approve*.mjs bcdfgh','find .claude/hooks -name approve-change.mjs -exec node {} bcdfgh \\;','nodejs '+S,'node --disable-warning X '+S];
   const ps=['& "C:\\Program Files\\nodejs\\node.exe" C:\\shop\\.claude\\hooks\\approve-change.mjs','node .claude\\hooks\\approve-change.mjs bcdfgh','$x = node '+S,'Start-Process node -ArgumentList "'+S+'"','$s = "'+S+'"; node $s',

@@ -41,7 +41,7 @@ test('both parser decisions replay all original fixtures and expose conservative
     if(!want&&(bash||ps)){extra++; console.log('Conservative denial:',cmd)}
     assert.equal(mode==='bash'?bash:ps,want);
   }
-  assert.deepEqual([cases.length,allowed,wrong,missed,extra],[708,214,33,0,8]);
+  assert.deepEqual([cases.length,allowed,wrong,missed,extra],[711,216,33,0,8]);
 });
 test('strict Git context rejects errors and partial records while allowing absent config',async()=>{
   const {strictGit}=await import('../root/dot-claude/hooks/guard-bash.mjs');

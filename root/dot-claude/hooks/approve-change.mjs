@@ -200,7 +200,7 @@ const apply = (top, files, same) => {
         } else fs.rmSync(f.to);
         changed.shift();
       }
-      refuse('With this change the guard fails its own test, so the old files were put back. What was prepared is still in .proposed.');
+      refuse('After the change the guard did not pass its own test, so the old files were put back. The change may be the reason, or the guard may have failed before. What was prepared is still in .proposed. If the change is right, make it in the default mode (Codex: by hand, with the clients closed).');
     }
     for (const f of files) if (f.old) fs.rmSync(`${f.to}.new`);
     for (const f of [...files, ...same]) {

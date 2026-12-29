@@ -213,7 +213,7 @@ test('own: other spellings of a path are the same path, and words that look like
 });
 test("own: none of the guard's own cases is caught",t=>{
   const place=layout(t),cases=guard.guardCases();
-  assert.equal(cases.length,708);
+  assert.equal(cases.length,711);
   assert.deepEqual(cases.map(([raw,,mode])=>[mode==='powershell'?'PowerShell':'Bash',raw.replace(/^MSG-PS-NO-AND:/,'')]).filter(([tool,command])=>own(place,tool,{command})!=='free'),[]);
 });
 test('own: asked in the default and accept-edits modes, refused in every other mode',t=>{
@@ -407,10 +407,12 @@ test("codex: changes to both groups are refused in the shells, in patches and th
 });
 test('codex: a base guard without ownFiles is named before anything is written',t=>{
   const r=fixture(t),source=read(r,script);
-  assert.match(source,/^export const ownFiles = /m,'ownFiles does not exist');
-  write(r,script,source.replace('export const ownFiles','const ownFiles'));
-  const x=enable(r,'--apply');
-  assert.notEqual(x.status,0,say(x));
-  assert.match(x.stderr,/Merge the reviewed current interface into \.claude\/hooks\/guard-bash\.mjs/);
-  assert.equal(fs.existsSync(path.join(r,'.codex')),false);
+  for(const name of ['ownFiles','OWNER_STARTS']){
+    assert.ok(source.includes('\nexport const '+name+' = '),name+' does not exist');
+    write(r,script,source.replace('export const '+name,'const '+name));
+    const x=enable(r,'--apply');
+    assert.notEqual(x.status,0,name+say(x));
+    assert.match(x.stderr,/Merge the reviewed current interface into \.claude\/hooks\/guard-bash\.mjs/);
+    assert.equal(fs.existsSync(path.join(r,'.codex')),false);
+  }
 });

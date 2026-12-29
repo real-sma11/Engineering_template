@@ -107,7 +107,7 @@
 //      -Recurse and find -L walk into junctions, so they get no exception.
 //  10. approve-change.mjs, which only the owner starts with a line typed after "!": a call that runs it (node, bun, deno,
 //      tsx, also as a module loaded first or from inline code), and one that holds a line that starts it, or its name
-//      with a code (tmux send-keys '! node …/approve-change.mjs bcdfgh'). A script named by a pattern (approve*.mjs), a
+//      with a code (tmux send-keys '! node …/approve-change.mjs bcdfgh'). A script named by a pattern (approve*.mjs, a*), a
 //      variable or a computed path counts too, when the command holds the name. Naming it passes: cat, grep, git, node
 //      --check, node --test of its tests, a text written with cat <<'E'. A name cut into pieces, a link or copy of the
 //      file, and a loop over all of .claude/hooks/*.mjs are not seen.
@@ -1126,8 +1126,8 @@ const APPROVE_CODE = new RegExp(`${APPROVE}["'\`\\\\]*\\s+["']?[bcdfghjkmnpqrtvw
 const APPROVE_RUN = new RegExp(`(?:^|[\\s;&|("'\`{\\\\/])(?:node|nodejs|bun|deno|tsx)(?:\\.exe)?["']?\\s(?:[^;&|\\n]*[\\s\\\\/"'=])?${APPROVE}(?![\\w.-])`, 'i');
 const APPROVE_CALL = new RegExp(`(?:\\b(?:import|require|fork)\\s*\\(\\s*|\\b(?:import|from)\\s+)["'\`][^"'\`\\n]*${APPROVE}|\\b(?:exec|spawn|system|popen|run|call)\\w*\\s*\\([^\\n]*${APPROVE}`, 'i');
 export const OWNER_STARTS = 'only the owner starts approve-change.mjs, with a line they type after "!". Give them that line (change-control §4). To read the script, use cat.';
-// A pattern in a command that fits this file's name: approve*.mjs, not approve*.test.mjs.
-const fitsApprove = (w) => /^appr/i.test(w) && new RegExp(`^${w.replace(/[^\w*?]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.')}$`, 'i').test('approve-change.mjs');
+// A pattern in a command that fits this file's name: approve*.mjs or a*.mjs, not approve*.test.mjs.
+const fitsApprove = (w) => /^a/i.test(w) && new RegExp(`^${w.replace(/[^\w*?]/g, '\\$&').replace(/\*+/g, '.*').replace(/\?/g, '.')}$`, 'i').test('approve-change.mjs');
 // node [options] <script> [its words]: is approve-change.mjs the script, or a module it loads first? In a command that
 // names the file, a script whose own name is computed or a loop's or environment variable ($F, {}, (Join-Path …)) counts
 // as this one; under --test it does not, since that takes no code.
@@ -4481,6 +4481,7 @@ export const guardCases = () => {
     ['declare F=.claude/hooks/approve-change.mjs; node "$F" bcdfgh', P, B, true],
     ['for f in .claude/hooks/approve-change.mjs; do node "$f" bcdfgh; done', P, B, true],
     ['node .claude/hooks/approve*.mjs bcdfgh', P, B, true],
+    ['node .claude/hooks/a*.mjs bcdfgh', P, B, true],
     ['F=$(ls .claude/hooks/approve*); node $F bcdfgh', P, B, true],
     ['find .claude/hooks -name approve-change.mjs -exec node {} bcdfgh \\;', P, B, true],
     ['node (Resolve-Path .claude/hooks/approve-change.mjs) bcdfgh', P, S, true],
@@ -4497,6 +4498,8 @@ export const guardCases = () => {
     ['for t in tests/approve-change.test.mjs tests/guard.test.mjs; do node --test "$t"; done', P, B, false],
     ['for t in tests/approve-change.test.mjs tests/guard.test.mjs; do node "$t"; done', P, B, false],
     ['node --test tests/approve*.test.mjs', P, B, false],
+    ['node --test tests/a*.test.mjs && cat .claude/hooks/approve-change.mjs', P, B, false],
+    ['node --check .claude/hooks/a*.mjs', P, B, false],
     ['node "$KIT/tests/run.mjs" && git add .claude/hooks/approve-change.mjs', P, B, false],
     ['node "$(git rev-parse --show-toplevel)/scripts/eng/drift-check.mjs" --root . && git add .claude/hooks/approve-change.mjs', P, B, false],
     ['node scripts/x.mjs "$F" .claude/hooks/approve-change.mjs', P, B, false],
