@@ -82,7 +82,7 @@
   "scripts/dashboard/tokens.mjs": "8721aa062122d1a4bd36876453768bcfa8d6b7c1b939afe207a02384ff0c165d",
   "scripts/dashboard/wrap-publish.mjs": "30aaac26fcd4c328f6ced72430a6c853840890122ff2bba3f9bf17e35942b534",
   "scripts/eng/closeout-guard.mjs": "b3524f43403247e5b95b291a25d58ec8b053a50ac5f683c70ecbdecf05f7d826",
-  "scripts/eng/drift-check.mjs": "54e71dafe0869970db8874159650f801cc5cc1c78c7c63e85ed16144c2873dde",
+  "scripts/eng/drift-check.mjs": "1dab6dff5f05991bd718aea6cc483884b6f52886230bc383f9de1f5e9bcbe202",
   "scripts/eng/next-plan-number.mjs": "946603e9629fd83d1b95767a57ec0c9c072fa4a3c7bbb9e9f03e95976adafa37",
   "scripts/eng/plan-lint.mjs": "5d68de450961e96f23768c0fe9ab21cca4014d1173de4f1b44ddeed09b2cde49"
 }
