@@ -629,7 +629,7 @@ answer with No (step 12). Before each one, say what the call does.
      "no integration tests yet — plan 001 adds it"`), and put these tasks in plan 001: choose the test runner and
      record why in the plan's §4; add the first tests, each shown red then green; make the test command fail when it
      finds no tests; replace every placeholder step with the real command; show the CI run on the plan's final
-     commit printing a test count above zero. The drift check warns on each placeholder step (with `--strict`
+     code commit printing a test count above zero. The drift check warns on each placeholder step (with `--strict`
      too, so phases 5 and 9 can end with `FAIL 0`) while no plan is `DONE`, and fails on it once one is: plan 001
      cannot close with a placeholder left.
    Delete the `SETUP` notes except the one at the drift-check step (it is acted on in phase 9); keep the rules comment.
@@ -727,6 +727,13 @@ answer with No (step 12). Before each one, say what the call does.
      and PreSkillShellCommand with `"matcher": "Bash|PowerShell"`. Each has `"timeout": 60` and `"onFailure": "block"`,
      which blocks the call when the guard cannot run. SessionStart has no matcher. Keep that form.
 10. Run `node scripts/eng/drift-check.mjs --strict` and `node scripts/eng/plan-lint.mjs`. Fix every FAIL.
+    **A FAIL of `leaked-keys` in an existing project** means that a file of the project holds a key. Follow the
+    `drift-check` skill, §6, and never repeat the key. It counts as leaked when it was ever pushed: the owner revokes it at
+    its provider. Tell them first that a product which uses the key stops working until it has the new one, so that they
+    choose the moment. Taking the key out changes product code: do it in its own commit on the setup branch when the
+    change is small. Otherwise the owner may allow the revoked key with an entry in `scripts/eng/allowed_keys.json`, and
+    the fix goes into an early plan (phase 8). The check finds only well-known key formats, and it does not read the
+    commits the default branch already has. So tell the owner that a pass does not prove that no key ever leaked.
 11. Save the setup log, then ask the owner to **restart the session**: close Claude Code, open it again in the project
     root, paste the resume prompt from `START_PROMPT.md`. `CLAUDE.md` is read at session start, and the session-start
     hook runs only then. The command guard needs no restart: it has been live since the installation.
@@ -859,20 +866,20 @@ that merge, in its own worktree.
    copy until the merge).
 5. Setup log: phases 0–7 done with their exit results; phase 8 "work order ruled; setup pull request merging; next:
    draft plan 001". Commit the three files on the setup branch; `closeout-guard.mjs --may-push .`; push.
-6. Pre-merge verifier at this final commit: spawn the `reviewer` agent with the `pre-merge-verifier` skill on the
+6. Pre-merge verifier at this final code commit: spawn the `reviewer` agent with the `pre-merge-verifier` skill on the
    diff. Scope: no token, FILL or SETUP block left (except the drift-check note in `ci.yml`); authority documents
    equal the approved read-backs; no secret; the CI file and settings are valid; nothing of the owner's lost in a
    merge; the work order equals the ruling. Fix every finding as a new commit; narrow re-check.
-7. Full CI on the draft's final commit: `gh workflow run ci.yml --ref setup/engineering_model`, then
+7. Full CI on the draft's final code commit: `gh workflow run ci.yml --ref setup/engineering_model`, then
    `gh run list --workflow ci.yml --branch setup/engineering_model --limit 1` and `gh run watch <run-id>`:
    `Drift Check`, `Build and Test`, `Integration Tests` (when kept) and `CI gate` green. A failure is diagnosed
    (`debugging-playbook`), fixed and verified; never re-run blindly. GitHub runs a `workflow_dispatch` only when the
    workflow file with that trigger is already on the default branch, so for the setup pull request the dispatch may
    be refused (HTTP 404 / 422: a
    new repository has no `ci.yml` on the default branch yet; an existing project's `ci.yml` there may lack the
-   trigger). Then record it in the setup log; for this one pull request the ready run at the final commit (step 8)
+   trigger). Then record it in the setup log; for this one pull request the ready run at the final code commit (step 8)
    is the full run. From the next pull request on, the dispatch step applies.
-8. Wait until the draft run of the final commit is registered (`gh run list --branch setup/engineering_model
+8. Wait until the draft run that the last push started has ended (`gh run list --branch setup/engineering_model
    --limit 4`). `node scripts/eng/closeout-guard.mjs --may-ready-or-merge <N>` (exit 0), then `gh pr ready <N>`.
    `gh pr checks <N> --watch`: `Drift Check`, `Build and Test`, `Integration Tests` (when kept) and `CI gate` must
    succeed. A real failure: `gh pr
@@ -999,7 +1006,7 @@ manual checks, launch list, handoffs, memory); the owner deciding product, price
 - A setup script written but never applied twice to an empty database, or a migrations folder whose objects the
   setup script lacks (`db-setup-mirror`).
 - Marking a pull request ready seconds after a push, so the two runs cancel each other; or before a dispatched CI
-  run on the final commit is green.
+  run on the final code commit is green.
 - Drafting plan 001 before the setup pull request has merged, or leaving the work order and handoff 001 off it (the
   next session then finds no work order on the default branch).
 - Committing `engineering_template/` or `.claude/settings.local.json`.

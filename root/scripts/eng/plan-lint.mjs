@@ -16,12 +16,14 @@
 //   FAIL  two plan files share a number
 //   WARN  a [P] task without a "Disjoint writes:" / "Write set:" note (on the bullet or in the section 6 preamble)
 //   WARN  a [x] task without a ✅ closing note
+//   WARN  a task box in section 6 that is not written "- [ ] **" or "- [x] **": the checks above do not see that task
 //   WARN  Created is not YYYY-MM-DD; Risk class does not start with Class A / B / C
 //
 // Usage: node scripts/eng/plan-lint.mjs [--root <project root>] [file ...]
 // Output: one line per finding "FAIL|WARN <file>: <message>", then a summary line.
 // Exit codes: 0 = no FAIL, 1 = at least one FAIL, 2 = usage error.
-// Also exports lintPlans(root, files?) for scripts/eng/drift-check.mjs.
+// Also exports lintPlans(root, files?) for scripts/eng/drift-check.mjs, and the readers of a plan's text for
+// scripts/eng/closeout-guard.mjs.
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
@@ -33,7 +35,7 @@ export const STATUSES = ['IN PROGRESS', 'PROPOSED', 'DONE', 'SUPERSEDED', 'BLOCK
 export const REQUIRED_FIELDS = ['Status', 'Created', 'Risk class', 'Branch', 'Task ID prefix', 'Authority docs'];
 
 // Blank out fenced code blocks (keeping line numbers) and report which lines are fenced.
-const maskFences = (lines) => {
+export const maskFences = (lines) => {
   let fence = null;
   return lines.map((line) => {
     const m = /^\s*(```+|~~~+)/.exec(line);
@@ -54,6 +56,41 @@ const stripInlineCode = (line) => line.replace(/`+[^`]*`+/g, '');
 // Remove HTML comments but keep the line breaks inside them, so reported line numbers stay right.
 export const stripHtmlComments = (text) => text.replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, ''));
 
+// A plan's lines as every reader here and in closeout-guard.mjs sees them: without comments and fenced code.
+export const planLines = (rawText) => maskFences(stripHtmlComments(rawText).replace(/\r\n/g, '\n').split('\n'));
+
+// The metadata header: bold-key lines before the first "## " heading, by lower-case key.
+export const headerFields = (lines) => {
+  const firstH2 = lines.findIndex((l) => /^## /.test(l));
+  const fields = new Map();
+  for (const l of lines.slice(0, firstH2 < 0 ? lines.length : firstH2)) {
+    const m = /^\s*(?:[-*]\s+)?\*\*([^*:]+?)(?::\*\*|\*\*:)\s*(.*)$/.exec(l);
+    if (m) fields.set(m[1].trim().toLowerCase(), m[2].trim());
+  }
+  return fields;
+};
+
+// The one of STATUSES a Status text starts with, or null.
+export const statusOf = (text) => {
+  const v = text.replace(/[*`]/g, '').trim().toUpperCase();
+  return STATUSES.find((s) => v === s || v.startsWith(`${s} `) || v.startsWith(`${s}(`) || v.startsWith(`${s}—`) || v.startsWith(`${s}-`) || v.startsWith(`${s}:`)) ?? null;
+};
+
+// Every task box of section 6, however its bullet is written: { line, open, readable, id, body }. `readable` is the
+// form the checks below count ("- [ ] **"); `id` is null for a box without an id such as ABC-001. An empty box or one with
+// another mark (~ - / or a no-break space) is open; followed by "(" it is a link.
+export const taskBoxes = (lines) => {
+  const from = lines.findIndex((l) => /^## 6\.\s/.test(l));
+  const boxes = [];
+  for (let i = from + 1; from >= 0 && i < lines.length && !/^## 7\.\s/.test(lines[i]); i++) {
+    const m = /^\s*(?:[-*+]|\d+[.)])\s+\[(?:([ xX])\]|[~/\u00a0-]?\](?!\())\s*(.*)$/.exec(lines[i]);
+    if (m) boxes.push({ line: i + 1, open: !/[xX]/.test(m[1] ?? ''), readable: /^\s*- \[[ xX]\] \*\*/.test(lines[i]), id: /\b[A-Z][A-Z0-9]*-\d+/.exec(m[2])?.[0] ?? null, body: lines[i] });
+    else if (/^#{1,6} /.test(lines[i])) boxes.push(null); // a heading ends the task before it
+    else if (boxes.at(-1)) boxes.at(-1).body += `\n${lines[i]}`;
+  }
+  return boxes.filter(Boolean);
+};
+
 export const lintText = (relName, rawText) => {
   const text = stripHtmlComments(rawText);
   const findings = [];
@@ -63,8 +100,7 @@ export const lintText = (relName, rawText) => {
   if (!nameMatch) add('FAIL', `file name must be NNN_descriptive_name.md (three digits, lower snake case), got "${base}"`);
   const fileNumber = nameMatch ? nameMatch[1] : null;
 
-  const rawLines = text.replace(/\r\n/g, '\n').split('\n');
-  const lines = maskFences(rawLines);
+  const lines = planLines(rawText);
 
   // H1
   const h1Index = lines.findIndex((l) => /^# /.test(l));
@@ -75,21 +111,13 @@ export const lintText = (relName, rawText) => {
     else if (fileNumber && h1[1] !== fileNumber) add('FAIL', `H1 says plan ${h1[1]} but the file number is ${fileNumber}`);
   }
 
-  // Metadata header: bold-key lines before the first "## " heading.
-  const firstH2 = lines.findIndex((l) => /^## /.test(l));
-  const headerLines = lines.slice(0, firstH2 < 0 ? lines.length : firstH2);
-  const fields = new Map();
-  for (const l of headerLines) {
-    const m = /^\s*(?:[-*]\s+)?\*\*([^*:]+?)(?::\*\*|\*\*:)\s*(.*)$/.exec(l);
-    if (m) fields.set(m[1].trim().toLowerCase(), m[2].trim());
-  }
+  const fields = headerFields(lines);
   for (const f of REQUIRED_FIELDS) {
     if (!fields.has(f.toLowerCase())) add('FAIL', `metadata field "${f}" is missing (expected a "**${f}:** ..." line before the first section)`);
   }
   let status = null;
   if (fields.has('status')) {
-    const v = fields.get('status').replace(/[*`]/g, '').trim().toUpperCase();
-    status = STATUSES.find((s) => v === s || v.startsWith(`${s} `) || v.startsWith(`${s}(`) || v.startsWith(`${s}—`) || v.startsWith(`${s}-`) || v.startsWith(`${s}:`)) ?? null;
+    status = statusOf(fields.get('status'));
     if (!status) add('FAIL', `Status must start with one of ${STATUSES.join(' / ')}, got "${fields.get('status').slice(0, 50)}"`);
   }
   const created = fields.get('created');
@@ -147,6 +175,10 @@ export const lintText = (relName, rawText) => {
     }
     if (/^\s*- \[[xX]\]/.test(t.head) && !t.body.includes('✅')) add('WARN', `task ${id} is ticked [x] but has no "✅ Done - ..." note`);
   }
+
+  // A box written another way is a task no check above sees.
+  const unread = taskBoxes(lines).filter((b) => !b.readable).map((b) => b.line);
+  if (unread.length > 0) add('WARN', `${unread.length} task boxes in section 6 cannot be read (line ${unread.slice(0, 5).join(', ')}${unread.length > 5 ? ', …' : ''}): write "- [x] **ABC-001** …"`);
 
   // Unresolved clarification markers.
   if (status === 'IN PROGRESS' || status === 'DONE') {

@@ -31,8 +31,8 @@ How a change legally enters {{PROJECT_NAME}}, and which decisions are not yours 
 5. Design review (`design-review`), at most two rounds.
 6. Build in stages in the same worktree; gates green after every stage (`build-stage`).
 7. Draft PR with a diagram (`pr-diagram`); the pre-merge verifier passes (`pre-merge-verifier`).
-8. Close-out (`milestone-gate`): full CI dispatched on the draft's final commit and green, then ready, squash merge,
-   tell the owner.
+8. Close-out (`milestone-gate`): the verifier's PASS and a green full CI run at the final code commit, then the records,
+   then ready, squash merge, tell the owner.
 
 One plan, one branch, one pull request. Never split a plan across PRs; never bundle unrelated plans into one.
 
@@ -74,7 +74,7 @@ gh pr create --draft --base {{DEFAULT_BRANCH}} --title "ABC-NNN: <what changes, 
 ```
 
 - Commits are authored as `{{GIT_USER_NAME}} <{{GIT_USER_EMAIL}}>`. Check with `git log -1 --format='%an <%ae>'`.
-- The PR stays a **draft** until the verifier has passed at the final commit and it is its turn in the queue.
+- The PR stays a **draft** until the verifier has passed at the final code commit and it is its turn in the queue.
 - **Required checks:** {{REQUIRED_CI_CHECKS}}. They include a gate job that runs even when other jobs skip and is red
   when a required job was skipped or cancelled, because GitHub counts a skipped required check as passed.
 - **One ready PR at a time.** The next draft is brought up to date with `{{DEFAULT_BRANCH}}` while still a draft,
@@ -158,7 +158,7 @@ nothing next to it. Before touching any of these, stop and send a decision brief
 | Deleting or rewriting live data (drops, backfills, corrections) | Irreversible; the owner runs or approves it |
 | Deprecations | A deprecation means full removal; scope and timing are the owner's |
 | Reversing an earlier plan's decision to make a fix fit | Escalate the conflict instead |
-| Weakening a security property (a permission check, secret handling, fail-closed behaviour, an audit record, the guard's own files: its script, its entries in `.claude/settings.json`, `.codex/`) | Never traded for convenience |
+| Weakening a security property (a permission check, secret handling, fail-closed behaviour, an audit record, the guard's own files: its script, its entries in `.claude/settings.json`, `.codex/`; a new entry in `scripts/eng/allowed_keys.json`, which lets a text pass that the check for well-known key formats takes for a leaked key: `drift-check` §6) | Never traded for convenience |
 
 **A ruled change of the authority docs, in few questions.** The guard asks once per call. For one or two places edit the
 file directly: the owner sees the change in the question. For more, make one call:

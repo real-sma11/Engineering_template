@@ -2,6 +2,8 @@
   "exit": 1,
   "stdout": [
     "PASS kit-files",
+    "WARN leaked-keys",
+    "    WARN 10 tracked file(s) are not in the working folder (deleted, or a sparse checkout) and were not checked",
     "PASS plan-lint",
     "FAIL authority-json",
     "    FAIL docs/authority does not exist",
@@ -13,7 +15,7 @@
     "PASS db-setup-mirror",
     "PASS db-rls-coverage",
     "PASS index-paths",
-    "drift-check: PASS 8 / WARN 0 / FAIL 2",
+    "drift-check: PASS 8 / WARN 1 / FAIL 2",
     ""
   ],
   "stderr": [

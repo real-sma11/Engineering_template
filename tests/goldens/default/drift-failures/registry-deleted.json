@@ -2,6 +2,8 @@
   "exit": 1,
   "stdout": [
     "PASS kit-files",
+    "WARN leaked-keys",
+    "    WARN 1 tracked file(s) are not in the working folder (deleted, or a sparse checkout) and were not checked",
     "PASS plan-lint",
     "PASS authority-json",
     "FAIL invariants",
@@ -16,7 +18,7 @@
     "PASS db-rls-coverage",
     "FAIL index-paths",
     "    FAIL docs/INDEX.md names `authority/invariant_registry.json` but docs/authority/invariant_registry.json does not exist",
-    "drift-check: PASS 7 / WARN 1 / FAIL 2",
+    "drift-check: PASS 7 / WARN 2 / FAIL 2",
     ""
   ],
   "stderr": [

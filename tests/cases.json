@@ -179,5 +179,32 @@
     "older: the walk from a filled kit folder through two updates",
     "drift: a missing or damaged record, a waiting .new and conflict marks fail",
     "drift: a changed program is named, filled texts and a project without a record are no finding"
+  ],
+  "closeout.test.mjs": [
+    "plan: a closed plan passes and the answer names its commits, from a subfolder too",
+    "plan: a Status, a box, a tick, unreadable tasks and an open question are each refused by name",
+    "plan: the record needs one readable line \"Last check\" with a PASS at a commit of the branch",
+    "plan: code after the PASS, an authority document and code moved into a records folder are refused, records are not",
+    "plan: a task the checker saw and that is gone is refused",
+    "plan: a clean merge keeps the PASS and a resolved conflict does not, whatever the git settings, and the newest default branch counts",
+    "plan: which plan is judged on a plan branch, on another branch, with records only and without a plan",
+    "plan: the line \"Merge with open tasks\" is accepted only with words and a date the checker saw, and text from outside cannot start a log line",
+    "ci: the newest run that says something decides, on recorded and made-up answers",
+    "ci: an earlier commit counts only before ready and only when nothing but records follow it",
+    "ci: without a workflow file, or with one nobody can start by hand yet, the guard says so",
+    "ci: another ready pull request, a branch behind, a commit that is not here, and a gh that is missing or refused",
+    "wiring: both workflows run the plan check on every ready pull request, with values from the environment",
+    "lint: task boxes that cannot be read give one warning with their lines, and the exit code stays 0"
+  ],
+  "leaked-keys.test.mjs": [
+    "keys: each kind is found and named without the key, whatever stands before or behind it",
+    "keys: near misses and placeholders of each kind pass",
+    "keys: UTF-16, Windows line endings and binary files are read, links are not, missing files are counted",
+    "keys: a key in an earlier commit of the branch fails, one the default branch had does not",
+    "keys: an entry of the list allows one text in one file, and warns until the default branch has it",
+    "keys: twenty hits of a file are printed, and text from outside cannot start a log line",
+    "keys: no default branch is a warning, no commit yet is none, and no repository fails",
+    "keys: --only runs one check, says when it does not apply and refuses an unknown name",
+    "keys: the kit holds none, and its own workflow looks on every event"
   ]
 }

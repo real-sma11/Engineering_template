@@ -68,6 +68,21 @@ name its own run.
 | 52154498612 | `0f9ebc4` | All four jobs passed |
 | 52154489355 | `0f9ebc4` | The draft pull request's own run: `CI gate` red by design, `linux` and `windows` skipped |
 
+### Added on 29 December 2026 (Plan 009, review of the records, F4, M1 and M3)
+
+**Final code commit:** `5e61180`, merged as #4 (`857ee4b`). Its three runs were not in the table above:
+
+| Run | Started by | Result |
+|---|---|---|
+| 52162849337 | By hand | All four jobs passed |
+| 52162856071 | The draft pull request | `CI gate` red by design, `linux` and `windows` skipped |
+| 52316641137 | "Ready for review" | All four jobs passed; the run the merge relied on |
+
+**No other agent checked this commit.** The last check read `0f9ebc4`; `5e61180` then changed 33 lines of `install.mjs`
+to fix its findings. The tests covered those lines, and the pull request said so; this record did not.
+
+**Deviation:** the plan was merged with the Status "IN PROGRESS". Plan 005 set it to DONE.
+
 ## CMP-002: every new case red before the build
 
 `node tests/run.mjs` on the unchanged kit: the 8 older files pass and all 54 cases of `components.test.mjs` fail, each on

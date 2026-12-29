@@ -79,8 +79,8 @@ result>".>
   and its expected output, a test name that passes, a count>.
 - [ ] **<PREFIX>-002** [P] — <imperative change>. *Disjoint writes:* `<path/one.ts>`, `<path/one.test.ts>` only.
   *Acceptance:* <checkable result>.
-- [ ] **<PREFIX>-0NN** — Close-out: every §7 gate green at the final commit, records written, the branch pushed and
-  a draft pull request opened. *Acceptance:* every §7 gate command exits 0 at the final commit; the records are in
+- [ ] **<PREFIX>-0NN** — Close-out: every §7 gate green at the final code commit, records written, the branch pushed and
+  a draft pull request opened. *Acceptance:* every §7 gate command exits 0 at the final code commit; the records are in
   `docs/gate-reports/plan-NNN/`; the draft pull request is open. (Marking it ready and merging are the
   orchestrator's steps after this task.)
 

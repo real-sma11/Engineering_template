@@ -41,8 +41,8 @@ async function main(){
     if(args.length!==2)reject();
     if(args[0]==='--may-push')verify(path.resolve(args[1]));
     else if(args[0]==='--may-ready-or-merge'&&/^[1-9]\d*$/.test(args[1])){
-      const response=execFileSync('gh',['repo','view','--json','defaultBranchRef'],{cwd:root,encoding:'utf8',timeout:15000,windowsHide:true});
-      if(JSON.parse(response).defaultBranchRef?.name!==branch)reject();
+      const response=execFileSync('gh',['api','repos/{owner}/{repo}'],{cwd:root,encoding:'utf8',timeout:15000,windowsHide:true});
+      if(JSON.parse(response).default_branch!==branch)reject();
     }else reject();
     const r=spawnSync(process.execPath,[path.join(root,'scripts/eng/closeout-guard.mjs'),...args],{cwd:root,windowsHide:true,stdio:'inherit',timeout:90000});
     return r.status??2;

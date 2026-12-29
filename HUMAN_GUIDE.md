@@ -212,6 +212,9 @@ after that). Then:
 9. Back in **Settings → General**, section "Pull Requests": tick **Allow squash merging**. You may untick the other
    two merge methods.
 
+Without this rule a red check does not stop a merge. That includes the check that a plan is finished and that the
+record shows a second AI's check of its latest code.
+
 Newer GitHub pages offer **Settings → Rules → Rulesets → New branch ruleset** instead; the same choices apply. Branch
 protection is not available for private repositories on GitHub Free: with choice (c) from section 3 you skip this
 step, and the AI puts "turn on branch protection" on the launch list.
@@ -230,6 +233,22 @@ The AI tells you the *name* of each secret (for example the setting that holds a
 enter the value yourself: in the hosting provider's dashboard, in GitHub (Settings → Secrets and variables →
 Actions) if CI needs it, or in a local settings file on your own machine that is never committed. The AI never asks
 for a secret's value and never writes one into a file.
+
+**A check looks for leaked keys** in the project's files and in the earlier commits of the branch, before each merge. It
+finds only well-known key formats: GitHub, AWS key IDs, Stripe, Slack, Google, npm, OpenAI, Anthropic and private keys. It
+does not find passwords, connection strings, other kinds of keys, or the AWS secret key that belongs to a key ID. So a
+green check does not mean that there is no secret.
+
+When the AI tells you that it found a key:
+
+1. **If the key was already sent to GitHub, revoke it now** on the website of the service it belongs to, and make a new
+   one. Taking it out of the file is not enough, because GitHub keeps the old version. For an AWS key ID, revoke the pair:
+   the secret key beside it leaked too.
+2. The AI takes the key out of the file. It never repeats the key in a message.
+3. **Some keys may stay.** A Google key for a web page, such as Firebase's, is made to be public: restrict it to your own
+   website at Google instead of revoking it. A certificate made only for tests, and an example that only looks like a key,
+   do no harm either. The AI asks you, writes your answer with its date on a list, and names each new entry to you before
+   the merge.
 
 ### Dashboards, deploys and installs
 

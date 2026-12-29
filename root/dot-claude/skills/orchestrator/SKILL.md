@@ -97,15 +97,21 @@ new feature, a new decision or anything in `change-control` §4 goes to the owne
 
 ## 5. Close-out and merge (in this order)
 
-1. The final commit holds everything: last task ticked, Status `DONE (YYYY-MM-DD)`, every record in
-   `docs/gate-reports/plan-NNN/`. Run `milestone-gate`.
-2. The pre-merge verifier (`pre-merge-verifier`, a different agent from the builder) passes at that commit. Fix
-   every finding; the verifier re-checks only what changed.
-3. The PR exists as a draft with a diagram (`pr-diagram`). When it is next in the queue, bring it up to date with
-   `{{DEFAULT_BRANCH}}` while still a draft. A clean merge needs no new verifier pass; a conflict resolution does.
-4. Run the full CI on the draft's final commit: `gh workflow run ci.yml --ref <branch>`, watch that run, and read
-   every job's result. `Drift Check`, `Build and Test` and `CI gate` must be green before `gh pr ready`.
-5. `node scripts/eng/closeout-guard.mjs --may-ready-or-merge <N>` exits 0, then `gh pr ready <N>`. Nothing is
+1. **The final code commit:** the last one that changes anything but records (`milestone-gate` lists them), with every
+   task but the close-out ticked. If the default branch has moved, merge it first. The PR exists as a draft with a
+   diagram (`pr-diagram`).
+2. **Check that commit.** The gates of `milestone-gate` pass. The pre-merge verifier (`pre-merge-verifier`, a different
+   agent from the builder) passes. The full CI is green: `gh workflow run ci.yml --ref <branch>`, watch that run, and read
+   every job's result (`Drift Check`, `Build and Test`, every other lane, `CI gate`). Fix every finding; a fix makes a new
+   final code commit: the verifier re-checks only what changed, and the full CI runs again.
+3. **One records-only commit:** the line "Last check" with the verifier's verdict and the commit it read, the run, every
+   other record in `docs/gate-reports/plan-NNN/`, the last tick, Status `DONE (YYYY-MM-DD)`. The local gates once more.
+4. **When it is next in the queue** and `{{DEFAULT_BRANCH}}` has moved, bring it up to date while still a draft. A clean
+   merge needs no new verifier pass; a conflict resolved in code needs a re-check and its new "Last check" line. Both need
+   a new full run when code came in.
+5. **Ready.** Wait until the run that the last push started has ended (`gh run list --branch <branch> --limit 3`): it can
+   cancel the ready run and leave a red gate on that commit, and GitHub then refuses the merge although a complete run is
+   green. `node scripts/eng/closeout-guard.mjs --may-ready-or-merge <N>` exits 0, then `gh pr ready <N>`. Nothing is
    committed after this.
 6. Confirm the ready run's required checks ({{REQUIRED_CI_CHECKS}}) actually ran and passed — a skipped or
    cancelled job is a failure, not a pass.
@@ -116,6 +122,11 @@ new feature, a new decision or anything in `change-control` §4 goes to the owne
 
 **One ready PR at a time.** Every other PR stays a draft until its turn, so each gets one full CI run against the
 `{{DEFAULT_BRANCH}}` it will merge into. A red required check is fixed, never bypassed.
+
+**The guard or the ready run refuses.** Read the reason: it says what to do. After a red ready run, go back to a draft
+first (`gh pr ready <N> --undo`). A forgotten record costs one more records-only commit and a new full run before ready;
+changed code starts again at step 1. Two things you tell the owner before the merge: the open tasks of a plan that merges
+with the line "Merge with open tasks", and each new entry in `scripts/eng/allowed_keys.json` (`milestone-gate` §4).
 
 ## 6. Keeping the owner informed
 
@@ -161,10 +172,10 @@ small fresh agent per stage, and batch cheap work. Tight usage never relaxes a r
 - **`git stash`.** Stashes are shared by all worktrees, so a pop can apply someone else's old stash. Never stash, in
   any checkout; commit instead.
 - **Marking ready seconds after a push.** Two runs on one commit; one cancels the other and skipped checks look
-  green. Wait for the push's run to register, then mark ready, then read the jobs.
+  green. Wait until the push's run has ended, then mark ready, then read the jobs.
 - **Waiting on an agent with no deadline.** A known failure: an agent waits an hour on its own watcher. Arm the
   watchdog at launch.
 - **Re-running the whole suite after a one-line fix.** Run the changed test, its neighbours found by search (never
-  from memory), type check and drift check; let CI do the full run at the final commit.
+  from memory), type check and drift check; let CI do the full run at the final code commit.
 - **Answering a mid-task message meant for you by changing an agent's task.** Agents ignore owner messages; you
   decide whether the task changes.

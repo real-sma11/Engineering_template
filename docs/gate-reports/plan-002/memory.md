@@ -2,6 +2,9 @@
 
 Written 27 December 2026 for a session that has only this branch. Start here, then read the [plan](../../plans/002_install_components.md) in full and the [review history](review-history.md).
 
+> **State on 29 December 2026:** this plan is DONE and merged as #4 (`857ee4b`). The lines below that call it active and its
+> pull request a draft were true on 27 December. What was still open for the owner stands in [the ledger](../../follow_ups.md), "Plan 002".
+
 ## Owner direction
 
 - **17 December 2026, confirmed 27 December 2026:** the normal installation stays the product. Every project keeps a full, readable copy of the kit. The shared engine is parked.

@@ -120,7 +120,7 @@ The five reviews are numbered in the Review column. A task is ticked only when i
 | 4 | Build in stages | | Own worktree, tests first, full gates after every stage. |
 | 5 | Stage check | Review 3 | The orchestrator re-runs build, tests and drift check itself. |
 | 6 | Pre-merge verifier | Review 4 | A different agent, own clone, breaks the code to prove the tests catch it. |
-| 7 | Draft pull request + CI | | Diagram in the description. CI runs on the draft's final commit, then it is marked ready. One ready pull request at a time. |
+| 7 | Draft pull request + CI | | Diagram in the description. The full CI runs on the draft's final code commit; then the records are written and it is marked ready. One ready pull request at a time. |
 | 8 | Acceptance review | Review 5 · optional | User-visible behaviour judged against a written record. |
 | 9 | Squash merge + records | | Gate report, follow-ups, manual checks, launch list, memory, handoff. |
 
@@ -149,7 +149,7 @@ The five reviews are numbered in the Review column. A task is ticked only when i
 - Every database change is also written into one setup script that builds the database from nothing; CI builds its
   test database from it, twice.
 - Agents build in their own worktree, never in the main checkout.
-- One pull request is ready at a time; CI runs on the draft's final commit before it is marked ready.
+- One pull request is ready at a time; CI runs on the draft's final code commit before it is marked ready.
 - A failed check is diagnosed and recorded. It is never re-run just to get a green.
 - Questions for the owner come as short briefs: context, options, a recommendation.
 - Every ruling and every defect found is written down the same day.

@@ -8,6 +8,16 @@
 //                        exists. FAIL: the record is missing or damaged; "<path>.new" stands beside a file of the kit; a
 //                        file of the kit has a line that starts with a conflict mark (seven <, | or > and a space).
 //                        WARN, with --strict too: a program (.mjs) of the kit is missing or differs from the kit's text
+//   leaked-keys          no text in one of nine well-known key formats (GitHub, AWS key ID, Stripe, Slack, Google, npm,
+//                        OpenAI, Anthropic, private keys) in a file git tracks or in an earlier commit of this branch.
+//                        Not seen: any other format, a password, AWS's secret key, untracked files, commit messages, and
+//                        what the default branch already held. FAIL: a hit, named by file, line, kind, four characters
+//                        and a fingerprint, never printed; a tracked file cannot be read; git cannot list the
+//                        files; scripts/eng/allowed_keys.json is damaged. That list holds what the owner allowed: [ { "file", "kind", "fingerprint", "reason",
+//                        "words", "on" } ], one text in one file per entry. WARN: an entry the default branch does not
+//                        have in the same words, or that cannot be compared; the default branch (ENG_DEFAULT_BRANCH in
+//                        .claude/settings.json, else main) cannot be read, so earlier commits were not checked; tracked
+//                        files that are not in the working folder. Runs read-only git commands
 //   authority-map        only when the owner keeps their own rules documents: ENG_AUTHORITY_DIR is set in
 //                        .claude/settings.json ("env"), or the setup log records a kept folder; a project without
 //                        either never sees this check. <folder>/authority_map.json lists the documents, their roles and
@@ -70,7 +80,8 @@
 //                        not is db-setup-mirror's FAIL). "no": nothing checked. Unset or a {{TOKEN}}: WARN (FAIL
 //                        with --strict). Skipped when both database paths are "none"
 //
-// Usage: node scripts/eng/drift-check.mjs [--strict] [--root <project root>] [--quiet]
+// Usage: node scripts/eng/drift-check.mjs [--strict] [--root <project root>] [--quiet] [--only <check>]
+//   --only    run this one check; a check that does not apply here says so and passes, an unknown name is exit 2
 //   --strict  leftover placeholders become FAIL (use once project setup is finished)
 //   --quiet   print only WARN / FAIL lines and the summary
 // Output: one line per check ("PASS|WARN|FAIL <name>"), indented finding lines, then
@@ -759,15 +770,16 @@ const textDigest = (bytes) => {
 };
 
 // Read-only git in the project, without overrides from the environment; null when git fails.
-const gitRead = (root, ...args) => {
+const gitBytes = (root, args, input) => {
   const env = { ...process.env };
   for (const k of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_PREFIX', 'GIT_NAMESPACE', 'GIT_LITERAL_PATHSPECS', 'GIT_GLOB_PATHSPECS', 'GIT_NOGLOB_PATHSPECS', 'GIT_ICASE_PATHSPECS']) delete env[k];
   try {
-    return execFileSync('git', ['-C', root, ...args], { env, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28, timeout: 30000, windowsHide: true }).toString();
+    return execFileSync('git', ['-C', root, ...args], { env, input: input ?? '', stdio: ['pipe', 'pipe', 'ignore'], maxBuffer: 1 << 28, timeout: 30000, windowsHide: true });
   } catch {
     return null;
   }
 };
+const gitRead = (root, ...args) => gitBytes(root, args)?.toString() ?? null;
 
 // Null in a project with the kit's own rules documents. Otherwise what is stored about the kept ones, unchecked but
 // for the path rule: { set, setting, recorded, folder, map, error, documents }. `folder` is null when no stored value
@@ -1088,9 +1100,170 @@ function kitFiles(ctx) {
   return out;
 }
 
+// ---- Keys that leaked into a file or into an earlier commit of this branch (plan 009 of the kit, §4.9). Each format
+// has a fixed start; anything else (a password, a connection string, AWS's secret key) is not seen.
+const ALLOWED_KEYS = 'scripts/eng/allowed_keys.json';
+const KEY_KINDS = [
+  ['github', String.raw`gh[opusr]_[A-Za-z0-9]{36}|ghs_\d+_eyJ[\w.-]{40}|github_pat_\w{50}`],
+  // A key ID has 20 characters, no more. AWS's own example ends in EXAMPLE, which isPlaceholder drops.
+  ['aws', String.raw`A(?:K|S)IA[A-Z0-9]{16}(?![A-Za-z0-9])`],
+  ['stripe', String.raw`(?:sk|rk|sk_org)_live_[A-Za-z0-9]{16}`],
+  ['slack', String.raw`(?:xox[bpe]-|xoxe\.xox[bp]-|(?:xoxe\.)?xapp-|xwfp-)\d[\w-]{16}`],
+  ['google', String.raw`AIza[\w-]{35}`],
+  ['npm', String.raw`npm_[A-Za-z0-9]{36}`],
+  ['openai', String.raw`sk-(?:(?:proj|svcacct|admin)-[\w-]{20}|[A-Za-z0-9]{20}T3BlbkFJ[A-Za-z0-9]{20})`],
+  ['anthropic', String.raw`sk-ant-[\w-]{20}`],
+  ['private-key', String.raw`-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----(?=[^{};]{0,200}?[A-Za-z0-9+/]{40})`],
+];
+const KEY_RE = new RegExp(KEY_KINDS.map(([, p]) => `(${p})`).join('|'), 'g');
+const KEY_START = /^(?:gh[opusr]_(?:\d+_)?|github_pat_|(?:sk|rk|sk_org)_live_|AIza|npm_|sk-(?:proj|svcacct|admin|ant)-|sk-)/;
+// A letter or digit directly before the start means another word, unless it ends an escape (\n, \x3d, \u003d, %3D, a
+// colour code). Tested on the match, because inside the expression it is 25 times slower.
+const KEY_ESCAPE = /(?:\\(?:[nrt0]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4})|%[0-9a-fA-F]{2}|\[[0-9;]{0,20}m)$/;
+const KEY_ADVICE = {
+  google: 'If it is a web key made to be public (Firebase), restrict it and list it as allowed; otherwise revoke it first',
+  'private-key': 'If it is a certificate made only for tests, list it as allowed; otherwise revoke it first',
+};
+const wholeKey = (kind, text, from, to) => {
+  if (kind !== 'private-key') return text.slice(from, to) + /^[\w-]*/.exec(text.slice(to, to + 2000))[0];
+  // Up to its END line; without one, the key text that follows.
+  const part = text.slice(from, from + 20000);
+  const end = part.indexOf('-----END');
+  if (end >= 0 && part.lastIndexOf('-----BEGIN', end) === 0) return part.slice(0, end);
+  return /^-----[^-]+-----[^]*?[A-Za-z0-9+/]{40}(?:[A-Za-z0-9+/=]|\s|\\[nr])*/.exec(part)[0];
+};
+const isPlaceholder = (kind, key) => {
+  if (kind === 'private-key') {
+    // The key text may stand behind the END line of an empty example: then there is no key here.
+    const body = /[A-Za-z0-9+/]{40,}/.exec(key.replace(/^-----[^-]+-----/, ''))?.[0];
+    return !body || /([A-Za-z0-9+/])\1{39}/.test(body);
+  }
+  if (/([A-Za-z0-9])\1{7}|your|example|placeholder|replace|dummy|fake|abcdefghij/i.test(key)) return true;
+  if (kind === 'aws') return /0123456789|1234567890|([A-Z0-9]{4})\1/.test(key); // capitals only
+  // Some old Slack keys have no capital: the last part must be long instead.
+  if (kind === 'slack') return key.split('-').filter((p) => /[^_]/.test(p)).at(-1).length < 16;
+  const rest = key.replace(KEY_START, '');
+  if (kind === 'openai' && rest.length < 40 && !/\d/.test(rest)) return true; // a class or a text name (sk-admin-…); a real key is longer
+  return !(/[A-Z]/.test(rest) && /[a-z]/.test(rest));
+};
+const findKeys = (bytes) => {
+  const marked = (bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff);
+  const text = marked ? bytes.toString('latin1').replaceAll('\0', '') : bytes.toString('latin1');
+  const found = [];
+  let line = 1;
+  let counted = 0;
+  KEY_RE.lastIndex = 0;
+  for (let m; (m = KEY_RE.exec(text)); ) {
+    const kind = KEY_KINDS[m.slice(1).findIndex((x) => x !== undefined)][0];
+    const before = text.slice(Math.max(0, m.index - 22), m.index);
+    const key = wholeKey(kind, text, m.index, KEY_RE.lastIndex);
+    if ((kind !== 'private-key' && /[A-Za-z0-9]$/.test(before) && !KEY_ESCAPE.test(before)) || isPlaceholder(kind, key)) {
+      KEY_RE.lastIndex = m.index + 1;
+      continue;
+    }
+    for (let i; (i = text.indexOf('\n', counted)) >= 0 && i < m.index; counted = i + 1) line++;
+    found.push({ kind, line, start: key.slice(0, 4), fingerprint: createHash('sha256').update(key.replace(/\s/g, '')).digest('hex').slice(0, 16) });
+    KEY_RE.lastIndex = m.index + key.length;
+  }
+  return found;
+};
+// The entries of the allow list, or what is wrong with it. The parser's own message would repeat the file's text.
+const allowedKeys = (text) => {
+  let list;
+  try {
+    list = JSON.parse(text.replace(/^\uFEFF/, ''));
+  } catch {
+    return { fault: 'is not valid JSON', list: [] };
+  }
+  if (!Array.isArray(list)) return { fault: 'must be a list', list: [] };
+  for (const [i, e] of list.entries()) {
+    const field = ['file', 'kind', 'fingerprint', 'reason', 'words', 'on'].find((k) => typeof e?.[k] !== 'string' || !e[k].trim());
+    if (field) return { fault: `entry ${i + 1} needs a text in "${field}"`, list: [] };
+  }
+  return { fault: null, list };
+};
+const MAX_KEY_FILE = 100_000_000; // GitHub refuses larger files too
+function leakedKeys(ctx) {
+  const { root } = ctx;
+  const tracked = gitBytes(root, ['ls-files', '-z']);
+  if (tracked === null) return [{ level: 'FAIL', message: 'git cannot list the files here (no git repository, or git is missing): nothing was checked' }];
+  const out = [];
+  const warn = (message) => out.push({ level: 'WARN', message });
+  const hits = new Map(); // by file
+  const seen = new Set();
+  const note = (file, keys, blob) => {
+    for (const k of keys) {
+      const id = `${file}\0${k.fingerprint}`;
+      if (blob && seen.has(id)) continue;
+      seen.add(id);
+      if (!hits.has(file)) hits.set(file, []);
+      hits.get(file).push({ ...k, blob });
+    }
+  };
+  let absent = 0;
+  for (const file of new Set(tracked.toString().split('\0').filter(Boolean))) {
+    const at = path.join(root, file);
+    let bytes = null;
+    try {
+      const st = lstatSync(at);
+      if (st.isFile() && st.size <= MAX_KEY_FILE) bytes = readFileSync(at);
+    } catch (e) {
+      // ENOTDIR: a file stands where the folder was. Anything else is named, and the other files are still checked.
+      if (e.code === 'ENOENT' || e.code === 'ENOTDIR') absent++;
+      else out.push({ level: 'FAIL', message: `${file} could not be read (${e.code ?? e.name})` });
+    }
+    if (bytes) note(file, findKeys(bytes));
+  }
+  if (absent > 0) warn(`${absent} tracked file(s) are not in the working folder (deleted, or a sparse checkout) and were not checked`);
+
+  // A key added in one commit and removed in the next stays on GitHub with the pull request.
+  const setting = dbSettings(ctx).ENG_DEFAULT_BRANCH;
+  const branch = unsetSetting(setting) ? 'main' : setting.trim();
+  const base = [`refs/remotes/origin/${branch}`, `refs/heads/${branch}`].find((x) => gitRead(root, 'rev-parse', '--verify', '--quiet', `${x}^{commit}`) !== null);
+  if (gitRead(root, 'rev-parse', '--verify', '--quiet', 'HEAD^{commit}') !== null) {
+    if (!base) warn(`${branch} could not be read here (no such branch, or a shallow clone), so only today's files were checked, not the earlier commits of this branch`);
+    else {
+      const need = (bytes) => bytes ?? (() => { throw Error('git could not read the earlier commits of this branch'); })();
+      const objects = need(gitBytes(root, ['rev-list', '--objects', 'HEAD', '--not', base]));
+      const blobs = need(gitBytes(root, ['cat-file', '--batch-check=%(objecttype) %(objectname) %(objectsize) %(rest)'], objects)).toString().split('\n')
+        .map((l) => /^blob (\S+) (\d+) (.*)$/.exec(l)).filter((m) => m && Number(m[2]) <= MAX_KEY_FILE);
+      while (blobs.length > 0) {
+        // About 50 MB at a time.
+        const part = [];
+        for (let size = 0; blobs.length > 0 && size < 5e7; size += Number(part.at(-1)[2])) part.push(blobs.shift());
+        const data = need(gitBytes(root, ['cat-file', '--batch'], part.map((m) => `${m[1]}\n`).join('')));
+        let at = 0;
+        for (const [, id, size, file] of part) {
+          at = data.indexOf(10, at) + 1;
+          note(file, findKeys(data.subarray(at, at + Number(size))), id.slice(0, 10));
+          at += Number(size) + 1;
+        }
+      }
+    }
+  }
+
+  // Texts the owner allowed. Only an entry the default branch holds in the same words is quiet.
+  const { fault, list } = ctx.exists(ALLOWED_KEYS) ? allowedKeys(ctx.read(ALLOWED_KEYS)) : { fault: null, list: [] };
+  if (fault) out.push({ level: 'FAIL', message: `${ALLOWED_KEYS} ${fault}` });
+  const known = list.length > 0 && base ? allowedKeys(gitRead(root, 'show', `${base}:./${ALLOWED_KEYS}`) ?? '[]').list : [];
+  for (const e of list) {
+    if (!known.some((k) => sameEntry(k, e))) warn(`${ALLOWED_KEYS} has a new entry for ${e.file} (${e.kind}, "${e.reason}", ${e.on}). Compare the words with what the owner wrote: "${e.words}"`);
+  }
+  for (const [file, all] of hits) {
+    const keys = all.filter((k) => !list.some((e) => e.file === file && e.kind === k.kind && e.fingerprint === k.fingerprint));
+    for (const k of keys.slice(0, 20)) {
+      out.push({ level: 'FAIL', message: `${file}:${k.line} looks like a ${k.kind} key (starts "${k.start}", fingerprint ${k.fingerprint}${k.blob ? `, in an earlier commit of this branch, blob ${k.blob}` : ''}). ${KEY_ADVICE[k.kind] ?? 'Revoke it first, then remove it'}: drift-check skill, section 6` });
+    }
+    if (keys.length > 20) out.push({ level: 'FAIL', message: `${file}: ${keys.length - 20} more` });
+  }
+  // Text from outside must not start a line of its own: GitHub reads a log line that begins with "::" as a command.
+  return out.map((f) => ({ ...f, message: f.message.replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, (c) => ({ '\n': '\\n', '\r': '\\r', '\t': '\\t' })[c] ?? `\\u${c.codePointAt(0).toString(16).padStart(4, '0')}`) }));
+}
+
 export const CHECKS = [
   { name: 'codex-integrity', description: 'activated Codex files, lifecycle and skill parity', run: codexIntegrity },
   { name: 'kit-files', description: 'the kit record, unmerged .new files, conflict marks and changed programs', run: kitFiles },
+  { name: 'leaked-keys', description: 'no well-known key format in a tracked file or an earlier commit of this branch', run: leakedKeys },
   { name: 'authority-map', description: "the owner's own rules documents equal the map and approvals the owner gave", run: authorityMap },
   {
     name: 'plan-lint',
@@ -1578,16 +1751,27 @@ if (isMain()) {
   let root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
   let strict = false;
   let quiet = false;
+  let only = null;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--strict') strict = true;
     else if (argv[i] === '--quiet') quiet = true;
     else if (argv[i] === '--root' && argv[i + 1]) root = path.resolve(argv[++i]);
+    else if (argv[i] === '--only' && argv[i + 1]) only = argv[++i];
     else {
-      console.error(`drift-check: unknown argument "${argv[i]}". Usage: [--strict] [--quiet] [--root <dir>]`);
+      console.error(`drift-check: unknown argument "${argv[i]}". Usage: [--strict] [--quiet] [--root <dir>] [--only <check>]`);
       process.exit(2);
     }
   }
-  const results = runChecks(root, { strict });
+  const checks = only === null ? CHECKS : CHECKS.filter((c) => c.name === only);
+  if (checks.length === 0) {
+    console.error(`drift-check: unknown check "${only}". Known: ${CHECKS.map((c) => c.name).join(', ')}`);
+    process.exit(2);
+  }
+  const results = runChecks(root, { strict, checks });
+  if (results.length === 0) {
+    console.log(`${only} does not apply`);
+    process.exit(0);
+  }
   for (const r of results) {
     if (quiet && r.level === 'PASS') continue;
     console.log(`${r.level} ${r.name}`);

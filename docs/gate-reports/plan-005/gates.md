@@ -35,6 +35,7 @@ job. "Record check" is defined in §6 of the plan.
 |---|---|---|
 | 52324128923 | `8307361` | All four jobs passed: `quick`, `linux`, `windows`, `CI gate` |
 | 52326380762 | `b0c9c53` | Cancelled by the run of a newer commit |
+| 52327685004 | `cf95d3e` | Cancelled by the run of a newer commit; `windows` had not finished (row added on 29 December 2026, Plan 009) |
 | 52328798496 | `04c9f6d`, **the final code commit** | All four jobs passed: `quick`, `linux`, `windows`, `CI gate` |
 
 The automatic runs of the draft pull request are red by design: they skip `linux` and `windows` and fail `CI gate`. What

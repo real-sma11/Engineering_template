@@ -1,4 +1,4 @@
-<!-- Open every pull request as a DRAFT. Mark it ready only at the final commit, after the verifier has passed, and only
+<!-- Open every pull request as a DRAFT. Mark it ready only after the verifier has passed at the final code commit, and only
 when no other pull request is ready (scripts/eng/closeout-guard.mjs --may-ready-or-merge <N>). Delete these comments. -->
 
 ## Why
@@ -28,7 +28,7 @@ flowchart LR
 
 <!-- Facts with identifiers, not "tested locally". -->
 
-- Gates at the final commit: build / tests / type check / drift check — all exit 0 (paste the counts)
+- Gates at the final code commit: build / tests / type check / drift check — all exit 0 (paste the counts)
 - Pre-merge verifier: <agent run, verdict, findings fixed>
 - CI: draft run <id>, ready run <id>; required checks ({{REQUIRED_CI_CHECKS}}) ran and passed (not skipped)
 - Class A plans: determinism / contract tests and failure scenarios run: <names>
