@@ -98,7 +98,7 @@ new feature, a new decision or anything in `change-control` §4 goes to the owne
 ## 5. Close-out and merge (in this order)
 
 1. **The final code commit:** the last one that changes anything but records (`milestone-gate` lists them), with every
-   task but the close-out ticked. If `{{DEFAULT_BRANCH}}` has moved, merge it first. The PR exists as a draft with a
+   task but the close-out ticked. If the default branch has moved, merge it first. The PR exists as a draft with a
    diagram (`pr-diagram`).
 2. **Check that commit.** The gates of `milestone-gate` pass. The pre-merge verifier (`pre-merge-verifier`, a different
    agent from the builder) passes. The full CI is green: `gh workflow run ci.yml --ref <branch>`, watch that run, and read

@@ -22,13 +22,13 @@ as code, `docs/authority/` included.
 ## 1. Order of the close-out
 
 1. **The final code commit.** All build stages are verified by the orchestrator and every task except the close-out task
-   is ticked. If `{{DEFAULT_BRANCH}}` has moved, merge it first: that saves a run later.
+   is ticked. If the default branch has moved, merge it first: that saves a run later.
 2. **Check that commit:** the gate (§2), the pre-merge verifier (`pre-merge-verifier`), and the full CI run
    (`gh workflow run ci.yml --ref <branch>`; every job — `Drift Check`, `Build and Test`, `Integration Tests`, any other
    lane — and `CI gate` green). A fix makes a new final code commit: re-check it and run again.
 3. **One records-only commit:** the line "Last check", the run, the other records (§3), the last tick, Status
    `DONE (YYYY-MM-DD)`. Then run the local gates once more: a changed Status has broken tests that read plan files before.
-4. **When it is next in the queue** and `{{DEFAULT_BRANCH}}` has moved, merge it while the pull request is still a draft.
+4. **When it is next in the queue** and the default branch has moved, merge it while the pull request is still a draft.
    A clean merge keeps the PASS. A conflict resolved in code needs a re-check and its new line "Last check". Both need a
    new full run when code came in.
 5. **Guard, ready, guard, merge** (`orchestrator` §5): wait until the run that the last push started has ended, run

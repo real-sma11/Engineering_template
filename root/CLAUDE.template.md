@@ -576,7 +576,7 @@ Verify with `git log -1 --format='%an <%ae> | %cn <%ce>'`. Add only the files yo
 Every repository edit is committed **before** the CI run the merge relies on; nothing is committed after it.
 
 1. **The final code commit:** the last one that changes anything but records (the plan, its gate records, the ledgers;
-   `milestone-gate` lists them), with every task but the close-out ticked. If `{{DEFAULT_BRANCH}}` has moved, merge it
+   `milestone-gate` lists them), with every task but the close-out ticked. If the default branch has moved, merge it
    first.
 2. **Check that commit.** The pre-merge verifier passes (`pre-merge-verifier` skill); fix every finding; narrow re-check.
    **The full CI runs on the draft:** `gh workflow run ci.yml --ref <branch>`, then watch that run (`gh run list
