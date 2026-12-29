@@ -11,7 +11,7 @@
 
 ---
 
-> **Active.** The owner confirmed on 2026-12-27 that this plan goes ahead and that Plan 003 (hybrid runtime) is parked. Start with the [working memory and handoff](../gate-reports/plan-002/memory.md).
+> **Done** (note of 2026-12-29): merged as #4 on 2026-12-28. Before that: the owner confirmed on 2026-12-27 that this plan goes ahead and that Plan 003 (hybrid runtime) is parked. See the [working memory and handoff](../gate-reports/plan-002/memory.md).
 
 ## 1. Why This Plan Exists
 
