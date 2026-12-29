@@ -16,6 +16,7 @@ This queue tracks changes to the kit. Installed projects receive their own [queu
 | [009 · Step checks](plans/009_step_checks.md) | 28 December 2026 | DONE. Pull request #10, 29 December 2026. [Gate record](gate-reports/plan-009/gates.md) · [design review](gate-reports/plan-009/review-history.md) · [breaks](gate-reports/plan-009/breaks.md). |
 | [010 · Claude model ids](plans/010_model_ids.md) | 28 December 2026 | DONE. Built before 006, 28 December 2026. [Gate record](gate-reports/plan-010/gates.md) · [design review](gate-reports/plan-010/review-history.md). |
 | [011 · `/update-ekit`](plans/011_update_ekit.md) | 28 December 2026 | DONE. Pull request #8, 28 December 2026. [Gate record](gate-reports/plan-011/gates.md) · [design review](gate-reports/plan-011/review-history.md) · [trial](gate-reports/plan-011/trial.md). |
+| [014 · An update checks the required checks](plans/014_required_checks.md) | 29 December 2026 | In progress, on `plan/014_required_checks`. 012 and 013 are on their own branches. |
 
 Plan 001 shipped as an optional preview in PR #2. Its live checks remain open. Numbers 003 and 004 are taken; do not reuse them. On 28 December 2026 the owner asked for 006, 007 and 009, in that order, from the [roadmap](gate-reports/plan-002/memory.md). 008 (an outside AI reviewer) is optional and not ordered; its number stays reserved.
 
