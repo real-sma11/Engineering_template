@@ -80,8 +80,8 @@ gh pr create --draft --base {{DEFAULT_BRANCH}} --title "ABC-NNN: <what changes, 
 - **One ready PR at a time.** The next draft is brought up to date with `{{DEFAULT_BRANCH}}` while still a draft,
   then marked ready, so each PR gets one full CI run against the branch it merges into.
 - **Squash merge.** The PR title becomes the one commit on `{{DEFAULT_BRANCH}}`.
-- The command guard (`.claude/hooks/guard-bash.mjs`, on the Bash and PowerShell tools) is a **backstop, not a
-  guarantee**. It reads options the way git does (`--har` is `--hard`) and applies Bash brace expansion. It blocks: `git
+- The command guard (`.claude/hooks/guard-bash.mjs`) is a **backstop, not a guarantee**. For Bash and PowerShell
+  commands, it reads options the way git does (`--har` is `--hard`) and applies Bash brace expansion. It blocks: `git
   stash` (except `list` / `show`); `git reset --hard`; `git clean -f` or `-i` (a dry run `-n` passes), and `git clean`
   when `clean.requireForce` is off; commands that throw away uncommitted changes — `git checkout -f`, `git checkout .`,
   `git checkout -p`, `git checkout -- <file>` and `git restore <file>` even on a clean file (ask the owner, or use the
@@ -120,6 +120,24 @@ gh pr create --draft --base {{DEFAULT_BRANCH}} --title "ABC-NNN: <what changes, 
   shell profile, git config or hooks written straight into their files, code that assembles a git command from pieces,
   other `gh` commands, deletes of any other folder, deletes by other programs. The script's header is the full
   description of what it blocks and what it does not.
+- **The guard refuses a call it cannot read:** broken input, a command that is not a text, commands nested more than
+  five levels deep, and any call during an error of its own. Write the command more simply. If plain commands fail too,
+  tell the owner. If the guard cannot run at all, Claude Code blocks every command, edit and MCP call until it is
+  repaired.
+- **The guard protects two groups of files,** in every copy of the project: the guard's own files (`.claude/hooks/`,
+  `.claude/settings.json`, `.claude/settings.local.json`, `.codex/`) and the authority docs (everything in
+  `docs/authority/`). It checks commands, the edit tools, MCP tools, and commands that a skill runs while it loads.
+  - In the default and accept-edits modes it asks the owner on screen before each call that may change such a file.
+  - In auto mode it asks about the authority docs and refuses a change of its own files.
+  - In plan, don't-ask and bypass permissions mode, and in Codex, it refuses both.
+  - It always refuses a call that names both groups (make two calls), a command that a skill runs while it loads, and
+    every such call while a skill, agent or command file holds a `PermissionRequest` hook.
+  - After a refusal, ask the owner to switch to the default mode or to make the change by hand. Never look for another
+    way, and never use a script file to get around the question.
+  - Read these files with Read, `cat`, `grep`, `jq` or a script file. `node -e`, `python3 -c`, a checker such as
+    `prettier --check` and an MCP tool count as a change, even when they only read.
+  - **Not noticed:** a script or program that writes the file; a rename or a formatter run over all of `docs/`; a whole
+    folder deleted, copied or unpacked over them. Leave `docs/authority/` out of every such run.
 - A red required check blocks the merge. Fix the cause. Never bypass, weaken or remove branch protection, never
   `--admin`, never force-push `{{DEFAULT_BRANCH}}`.
 - The orchestrator merges once the verifier passed and the checks are green, then tells the owner. No PR waits for
@@ -133,14 +151,26 @@ nothing next to it. Before touching any of these, stop and send a decision brief
 | Surface | Why |
 |---|---|
 | Prices, plan limits, quotas, anything a customer pays for or is limited by | Commercial decisions, not engineering ones |
-| Any edit under `docs/authority/` (constitution, architecture, build sequence, registries) | Read-only law that outranks code; a ruling covers only the scoped edit it names |
+| Any edit under `docs/authority/` (constitution, architecture, build sequence, registries) | Read-only law that outranks code; a ruling covers only the scoped edit it names. After the ruling the command guard still asks the owner on screen before each call that may change such a file |
 | Creating, removing or rewording an invariant | Only the registry defines invariants (`invariants`) |
 | Raising a bound or limit, or relaxing a check | Bounds are safety guarantees; flag a tight one, never raise it |
 | Product forks: which feature next, which of several behaviours users get | Product direction is the owner's |
 | Deleting or rewriting live data (drops, backfills, corrections) | Irreversible; the owner runs or approves it |
 | Deprecations | A deprecation means full removal; scope and timing are the owner's |
 | Reversing an earlier plan's decision to make a fix fit | Escalate the conflict instead |
-| Weakening a security property (a permission check, secret handling, fail-closed behaviour, an audit record) | Never traded for convenience |
+| Weakening a security property (a permission check, secret handling, fail-closed behaviour, an audit record, the guard's own files: its script, its entries in `.claude/settings.json`, `.codex/`) | Never traded for convenience |
+
+**A ruled change of the authority docs, in few questions.** The guard asks once per call. For one or two places edit the
+file directly: the owner sees the change in the question. For more, make one call:
+
+1. Copy the files to your scratch folder and edit them there, the version, change log and sign-off log included.
+2. Show the owner the difference: `git diff --no-index docs/authority/<file> <scratch>/<file>`.
+3. Copy all of them back with one command that names only authority docs:
+   `cp <scratch>/<file> <scratch>/<file> docs/authority/` (in PowerShell with a comma between the files). In a plan the
+   target is the folder in the plan's worktree.
+
+If a sub-agent's call is refused, the orchestrator runs the copy command. In Codex, give the owner that command to type
+in a terminal.
 
 Escalate (never guess) when a task fails twice, a spec is ambiguous, new feature work appears, or a step would
 touch the table above. Everything else: proceed without asking.
