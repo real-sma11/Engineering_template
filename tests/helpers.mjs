@@ -67,7 +67,8 @@ export function commitTree(r,files,...parents){
     ...parents.map((p,i)=>(i?'merge ':'from ')+p+'\n'),parents.length?'deleteall\n':'',
     ...Object.entries(files).flatMap(([p,v])=>v.commit?['M 160000 '+v.commit+' '+name(p)+'\n']:['M 100644 inline '+name(p)+'\n',...data(v)]),
     'get-mark :'+mark+'\n'];
-  return ok(run(r,'git',['fast-import','--quiet'],Buffer.concat(parts.map(p=>Buffer.from(p))))).trim();
+  // Git on Windows refuses a file name with a line break unless this is off; a commit made elsewhere can hold one.
+  return ok(run(r,'git',['-c','core.protectNTFS=false','fast-import','--quiet'],Buffer.concat(parts.map(p=>Buffer.from(p))))).trim();
 }
 export const lastLine=output=>output.trim().split(/\r?\n/).at(-1);
 // The setup log as the setup AI writes it: the installer's last output line under Events.
