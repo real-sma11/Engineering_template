@@ -36,6 +36,16 @@ It needs Claude Code 2.1.332 or later on this machine and prints `PASS` with the
 because CI has no Claude Code: run it by hand after a change of the guard or of the settings template. What only a person
 can check stands in `docs/manual_smoke_check.md`, "Plan 007".
 
+## The close-out guard and the leaked-keys check
+
+`closeout.test.mjs` runs `closeout-guard.mjs`, the CI step and the linter's warning in throwaway repositories. GitHub is
+a stand-in: a copy of Node named `gh` that answers `gh api` and refuses every other command, as a cloud session does.
+`fixtures/ci-runs.json` holds GitHub's recorded answers for thirteen commits of this kit.
+
+`leaked-keys.test.mjs` tests the drift check's search for keys. Write no sample key into a file: put it together at run
+time from pieces, as that file does, or GitHub and the check itself report it. Take the expected results of both files
+from `docs/plans/009_step_checks.md` §4, never from what the scripts print.
+
 ## Older installs need the full history
 
 Two cases of `components.test.mjs` install the kit as it was at commits `5dc1280` and `997dc4c`, then bring that
