@@ -21,7 +21,7 @@
   ".claude/skills/handoff/SKILL.md": "4fbf038b01da5570974e574d5ab05542612201a576f6fe8a0a36ff0532c45353",
   ".claude/skills/invariants/SKILL.md": "a7118d96485dc0dcf6994baeae63aed65147f6c0e0bf8c52fa25afab378aee4b",
   ".claude/skills/migration-authoring/SKILL.md": "b507009f628d0d923cd8a6ea275b2f7c67b5cd4677fdb9cfb344f4119ccc249e",
-  ".claude/skills/milestone-gate/SKILL.md": "ae68b1502edf4c42efad4db03a2539f408af79e72e56976ba116139aecf79ac7",
+  ".claude/skills/milestone-gate/SKILL.md": "8096a45f4c3bbb3a0ec518b654f5cc3d04694414997f17167a92c50b628b1e0c",
   ".claude/skills/orchestrator/SKILL.md": "0ee62cb47b552866b30d7479be6c8ddc2e479648aa286e425fb712b5faf97230",
   ".claude/skills/plan-authoring/SKILL.md": "e60f124f07e9215f87fde8c23639b813413fb8876c6a7b9ad48be072534f3205",
   ".claude/skills/pr-diagram/SKILL.md": "7f1266282841bceacfd859dc85dd796f321daa38cf3fe01dbee970bf75d06513",
@@ -81,8 +81,8 @@
   "scripts/dashboard/summarize.mjs": "a9ac4cda74cf12420b92f10aaa57e8ec2377f4e2f447ec1e91ea9606a81e87df",
   "scripts/dashboard/tokens.mjs": "8721aa062122d1a4bd36876453768bcfa8d6b7c1b939afe207a02384ff0c165d",
   "scripts/dashboard/wrap-publish.mjs": "30aaac26fcd4c328f6ced72430a6c853840890122ff2bba3f9bf17e35942b534",
-  "scripts/eng/closeout-guard.mjs": "b3524f43403247e5b95b291a25d58ec8b053a50ac5f683c70ecbdecf05f7d826",
-  "scripts/eng/drift-check.mjs": "1dab6dff5f05991bd718aea6cc483884b6f52886230bc383f9de1f5e9bcbe202",
+  "scripts/eng/closeout-guard.mjs": "3c6dc42ecfc4461ec82e169168ef071c5c315d815f39ea5b23d318a7d4665a52",
+  "scripts/eng/drift-check.mjs": "e2af65a44d3aed5d2a157150d11565c072f472d1b0915ae3451535daf176a8d4",
   "scripts/eng/next-plan-number.mjs": "946603e9629fd83d1b95767a57ec0c9c072fa4a3c7bbb9e9f03e95976adafa37",
-  "scripts/eng/plan-lint.mjs": "5d68de450961e96f23768c0fe9ab21cca4014d1173de4f1b44ddeed09b2cde49"
+  "scripts/eng/plan-lint.mjs": "e4ad4c6cce8be694d96138a2f8f9e86ec8e16092e58ba6dedb5cb3578400c477"
 }
