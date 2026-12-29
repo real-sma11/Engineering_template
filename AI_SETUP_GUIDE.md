@@ -457,9 +457,9 @@ For Codex retain the base install and Claude defaults. After filling and merging
 seconds after `.claude/settings.json` holds them, without a restart: after step 2, or after step 3 when the project had a
 settings file of its own. From then on the command guard asks the owner before each call that may change
 the guard's own files (`.claude/hooks/`, `.claude/settings.json`) or the authority docs. In auto mode it refuses a change
-of its own files, and in bypass permissions mode it refuses both. Tell the owner to expect these questions: one for the
-settings (step 4), one for `docs/authority/` if the project already had files there (step 3), and one that they answer
-with No (step 12). Before each one, say what the call does.
+of its own files, and in bypass permissions mode it refuses both. Tell the owner to expect at most these questions: one
+for the settings (step 4), one for `docs/authority/` if the project already had files there (step 3), and one that they
+answer with No (step 12). Before each one, say what the call does.
 
 **Do:**
 
@@ -481,7 +481,7 @@ with No (step 12). Before each one, say what the call does.
      template rule, ask the owner which stands.
    - `.claude/settings.json.new`: merge the `env` and `hooks` keys into the existing JSON; keep every existing key. Do it
      in the `.new` file, with the values of step 4 filled in. Then move it over the original: that is the one edit of the
-     settings.
+     settings. Do it **last** in this step: the guard starts with it.
    - `.github/workflows/ci.yml.new` beside an existing `ci.yml`: merge into one workflow, so that `CI gate` lists the
      project's existing heavy jobs in its `needs:` and checks each one's result. Another workflow file that runs the
      project's tests on pull requests: move its jobs into `ci.yml` under the gate (a check outside the gate does not
