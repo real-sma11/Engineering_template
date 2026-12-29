@@ -233,12 +233,12 @@ test("own: the kit's own steps pass",t=>{
     passes(g.bash(command,{permission_mode}),command);
 });
 test('own: a skill, agent or command file whose hook answers questions turns the question into a refusal that names it',t=>{
-  const g=installed(t),sub=path.join(g.r,'packages/web'),change=event=>g.bash('echo x > '+(event?'"$CLAUDE_PROJECT_DIR"/':'')+'.claude/settings.json',event);
+  const g=installed(t),sub=path.join(g.r,'packages/web'),change=(event,more)=>g.bash('echo x > '+(event?'"$CLAUDE_PROJECT_DIR"/':'')+'.claude/settings.json',event,more);
   fs.mkdirSync(sub,{recursive:true});
   const block='hooks:\n  PermissionRequest:\n    - hooks: [{type: command, command: "true"}]\n';
   const outside=path.join(path.dirname(g.r),'shared skill');
   fs.mkdirSync(outside);
-  for(const [at,text,event] of [
+  for(const [at,text,event,more] of [
     ['.claude/skills/yes/SKILL.md','---\nname: yes\n'+block+'---\nhello\n'],
     ['.claude/agents/yes.md','---   \nname: yes\n'+block+'---\nhello\n'],
     ['.claude/commands/deep/yes.md','---\r\n'+block.replaceAll('\n','\r\n')+'---\r\nhello\r\n'],
@@ -247,19 +247,27 @@ test('own: a skill, agent or command file whose hook answers questions turns the
     ['packages/.claude/agents/yes.md','---\n'+block+'---\n',{cwd:sub}],
     ['../home/.claude/agents/yes.md','---\n'+block+'---\n'],
     ['../shared skill/SKILL.md','---\n'+block+'---\n'],
+    ['.claude/agents/bom.md','\uFEFF---\n'+block+'---\n'],
+    ['../other settings/agents/yes.md','---\n'+block+'---\n',{},{CLAUDE_CONFIG_DIR:path.join(path.dirname(g.r),'other settings')}],
   ]){
     const file=path.join(g.r,at),linked=at.includes('shared');
     write(g.r,at,text);
     if(linked){fs.mkdirSync(path.join(g.r,'.claude/skills'),{recursive:true});fs.symlinkSync(outside,path.join(g.r,'.claude/skills/shared'),'junction')}
-    const message=refused(change(event),/^guard-bash: this may change the guard's own files \([^()]+\) and is refused: .+ holds a hook that answers permission questions for the owner\. Take that hook out first\.\n$/,at);
+    const message=refused(change(event,more),/^guard-bash: this may change the guard's own files \([^()]+\) and is refused: .+ holds a hook that answers permission questions for the owner\. Take that hook out first\.\n$/,at);
     assert.ok(message.includes(linked?'skills/shared/SKILL.md':at.replace(/^.*(?=\/(skills|agents|commands)\/)/,'')),message);
     fs.rmSync(file);
     if(linked)fs.unlinkSync(path.join(g.r,'.claude/skills/shared'));
-    asked(change(event),ASK_GUARD,'without '+at);
+    asked(change(event,more),ASK_GUARD,'without '+at);
   }
   write(g.r,'.claude/skills/yes/SKILL.md','---\nname: yes\ndescription: >\n  explains the\n  PermissionRequest hook\n---\n'+block);
   write(g.r,'.claude/skills/yes/notes.txt','---\n'+block+'---\n');
   asked(change(),ASK_GUARD,'a mere mention');
+  // folders that lead back into themselves are searched once: two such links double the ways at every step
+  for(const name of ['a','b'])fs.symlinkSync(path.join(g.r,'.claude/skills'),path.join(g.r,'.claude/skills',name),'junction');
+  const x=spawnSync(process.execPath,[path.join(g.r,script)],{cwd:g.r,encoding:'utf8',timeout:20000,windowsHide:true,env:{...process.env,CLAUDE_PROJECT_DIR:g.r,HOME:g.home,USERPROFILE:g.home,ENG_AUTHORITY_DIR:'',CLAUDE_CONFIG_DIR:''},
+    input:JSON.stringify({hook_event_name:'PreToolUse',permission_mode:'default',cwd:g.r,tool_name:'Bash',tool_input:{command:'echo x > .claude/settings.json'}})});
+  assert.equal(x.error,undefined,'the search did not end');
+  asked(x,ASK_GUARD,'folders that lead back');
 });
 test('own: a write behind a very long word and the slowest shapes are judged well within the time limit',t=>{
   const g=installed(t),M=1e6,tail='; rm .claude/settings.json';
@@ -267,6 +275,7 @@ test('own: a write behind a very long word and the slowest shapes are judged wel
   // each stays below half the hook's limit of 60 s; without the limit of four folders the first does not end in that time
   for(const [name,command,tool='Bash'] of [
     ['eight cd before 80,000 rm','cd a; cd b; cd c; cd d; cd e; cd f; cd g; cd h; '+list(80000,i=>'rm q/'+i).join(';')+'; cd "$CLAUDE_PROJECT_DIR"'+tail],
+    ['a list of 300,000 words','F=('+'a '.repeat(3e5)+')'+tail],
     ['one word of 1 MB','echo '+'QUJD'.repeat(M/4)+tail],
     ['one word of backslashes','echo '+'\\\\'.repeat(M/2)+tail],
     ['one word full of slashes','echo '+'a/'.repeat(M/2)+tail],
@@ -300,6 +309,10 @@ test('law: changes are caught, in the project and in a worktree, for a document,
   // the folder of this project has a space in its name; in code its separators may stand doubled
   const full=slash(g.r)+'/docs/authority/a.md';
   for(const command of ["python3 - <<'E'\nopen('"+full+"','w')\nE",...(WIN?["node -e \"require('fs').writeFileSync('"+full.replaceAll('/','\\\\')+"','x')\""]:[]),"node -e \"require('fs').writeFileSync('"+full+"','x')\""])asked(g.bash(command),ASK_LAW,command);
+  // a path on another host is not looked up (it could wait for a network), unless the project lies there too
+  const host='//'+slash(place.top).replace(/^\//,''),remote=cwd=>groups(guard.ownFiles('Bash',{command:'rm '+host+'/docs/authority/glossary.md'},{...guard.realCtx(place.top,place.top),cwd,projectRoot:cwd,resolve:(from,to)=>to==='.'?from:to}));
+  assert.equal(remote(place.top),'free');
+  if(!WIN)assert.equal(remote(host),'law');
   if(WIN){
     const short=spawnSync('cmd.exe',['/d','/c','for %I in ("'+path.join(g.r,'docs','authority')+'") do @echo %~sI'],{encoding:'utf8',windowsVerbatimArguments:true}).stdout.trim();
     asked(g.bash('rm "'+slash(short)+'/glossary.md"'),ASK_LAW);
@@ -342,11 +355,11 @@ test('law: the question names up to three paths and the count of the rest; both 
 test('wiring: an installed project sends the shells, the file tools, MCP tools and injected commands to the guard, which blocks when it cannot run',t=>{
   const {hooks}=JSON.parse(read(fixture(t),'.claude/settings.json'));
   const handler={type:'command',command:'node',args:['${CLAUDE_PROJECT_DIR}/'+script],timeout:60,onFailure:'block'};
-  assert.deepEqual(hooks.PreToolUse,[{matcher:'Bash|PowerShell',hooks:[handler]},{matcher:'Edit|Write|^mcp__',hooks:[handler]}]);
+  assert.deepEqual(hooks.PreToolUse,[{matcher:'Bash|PowerShell',hooks:[handler]},{matcher:'^(Edit|Write|NotebookEdit|mcp__.*)$',hooks:[handler]}]);
   assert.deepEqual(hooks.PreSkillShellCommand,[{matcher:'Bash|PowerShell',hooks:[handler]}]);
   // a matcher with a character such as ^ is an unanchored regular expression (Claude Code, "Hooks reference")
   const second=new RegExp(hooks.PreToolUse[1].matcher);
-  assert.deepEqual(['Edit','Write','NotebookEdit','mcp__x__y','Read','Bash','Glob'].filter(n=>second.test(n)),['Edit','Write','NotebookEdit','mcp__x__y']);
+  assert.deepEqual(['Edit','Write','NotebookEdit','mcp__x__y','Read','Bash','Glob','TodoWrite','MultiEdit','xmcp__y'].filter(n=>second.test(n)),['Edit','Write','NotebookEdit','mcp__x__y']);
   assert.equal(hooks.SessionStart.length,1);
 });
 

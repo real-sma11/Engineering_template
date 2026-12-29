@@ -723,7 +723,7 @@ answer with No (step 12). Before each one, say what the call does.
      `origin/HEAD`, then `main`). Step 12 shows whether the file is valid: with a broken one no hook runs. Both hooks are
      registered in the documented exec form,
      `{"type":"command","command":"node","args":["${CLAUDE_PROJECT_DIR}/.claude/hooks/<name>.mjs"]}`. The guard stands
-     there three times: PreToolUse with `"matcher": "Bash|PowerShell"`, PreToolUse with `"matcher": "Edit|Write|^mcp__"`,
+     there three times: PreToolUse with `"matcher": "Bash|PowerShell"`, PreToolUse with `"matcher": "^(Edit|Write|NotebookEdit|mcp__.*)$"`,
      and PreSkillShellCommand with `"matcher": "Bash|PowerShell"`. Each has `"timeout": 60` and `"onFailure": "block"`,
      which blocks the call when the guard cannot run. SessionStart has no matcher. Keep that form.
 10. Run `node scripts/eng/drift-check.mjs --strict` and `node scripts/eng/plan-lint.mjs`. Fix every FAIL.

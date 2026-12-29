@@ -208,8 +208,8 @@
 //   - hidden names: a path put together at run time, a wildcard inside the folder's name, a cd to a computed folder, a
 //     third cd after a step that failed, a rare option that writes (less -o, tree -o), a link named after 2,000 other
 //     paths in one command, names that a search above the folder finds and a loop changes (find . -name '*.new' |
-//     while read f; do mv "$f" "${f%.new}"; done), a computed file name directly in .claude (.claude/$n.json), an MCP
-//     tool that runs shell commands or takes a patch as text.
+//     while read f; do mv "$f" "${f%.new}"; done), a computed file name directly in .claude (.claude/$n.json), a
+//     PowerShell name with a scope or a field ($script:f, $h.f), an MCP tool that runs shell commands or takes a patch as text.
 //   - another client: claude --bare, --safe-mode or --settings; user settings in a folder that CLAUDE_CONFIG_DIR or
 //     CODEX_HOME names.
 //   - an answer for the owner: a PermissionRequest hook in the owner's own settings, a plugin, a folder added with
@@ -3247,7 +3247,7 @@ const slashed = (p) => p.replace(/\\/g, '/');
 const wordSet = (s) => new Set(s.split(' '));
 
 // Commands that only read. Any other command that names a protected path counts: a list of writers is never complete.
-const READERS = wordSet('cat head tail less more : stat file wc grep egrep fgrep rg diff cmp comm sha256sum shasum md5sum cksum test [ [[ jq gh sort cut nl tac paste xxd od du column awk sed true get-content gc type get-filehash select-string sls test-path write-host select-object select where-object where ? sort-object measure-object measure format-table ft format-list fl convertfrom-json');
+const READERS = wordSet('cat head tail less more : stat file wc grep egrep fgrep rg diff cmp comm sha256sum shasum md5sum cksum test [ [[ case jq gh sort cut nl tac paste xxd od du column awk sed true get-content gc type get-filehash select-string sls test-path write-host select-object select where-object where ? sort-object measure-object measure format-table ft format-list fl convertfrom-json');
 // Readers that print names, which a pipe, $( ) or a variable may hand on
 const LISTERS = wordSet('ls dir find tree echo printf realpath readlink basename dirname get-childitem gci get-item gi resolve-path write-output');
 const GIT_READERS = wordSet('add commit push diff log show status blame grep ls-files ls-tree check-ignore check-attr cat-file rev-parse rev-list hash-object');
@@ -3389,6 +3389,11 @@ const copyWords = (args) => {
   }
   return { dest: dest ?? (src.length > 1 ? src.pop() : '.'), src };
 };
+// The files Set-Content and Add-Content write, as one word: the value of -Path, or the first word that no option takes
+const pathOperand = (args) => {
+  const i = args.findIndex((x) => /^-(literal)?path$/i.test(x));
+  return args[i < 0 ? args.findIndex((x, k) => !x.startsWith('-') && !/^-(?!(force|nonewline|passthru)$)/i.test(args[k - 1] ?? '')) : i + 1] ?? '';
+};
 // The command that xargs runs
 const xargsCommand = (args) => args.slice(args.findIndex((x, i) => !/^-|^(\{\}|\d+|%)$/.test(x) && !/^-[dEa]$/.test(args[i - 1] ?? '')) >>> 0);
 const gitVerb = (args) => args.find((x, i) => !x.startsWith('-') && !GIT_GLOBAL_VALUED.has(args[i - 1]));
@@ -3409,7 +3414,14 @@ const onlyReads = (h, args, targets) => {
   return READERS.has(h) || LISTERS.has(h);
 };
 const printsNames = (h, args) =>
-  LISTERS.has(h) || (/^([ef]?grep|rg)$/.test(h) && args.some((x) => /^-[a-z]*[lL]|^--files/.test(x))) || (h === 'git' && args.some((x) => /^(ls-files|ls-tree|--name-only|--name-status|--porcelain)/.test(x)));
+  LISTERS.has(h) || (/^([ef]?grep|rg)$/.test(h) && args.some((x) => /^-[a-z]*[lL]|^--files/.test(x))) || (h === 'git' && gitVerb(args) === 'grep' && args.some((x) => /^-[a-zA-Z]*[lL]|^--(files|name-only)/.test(x))) || (h === 'git' && args.some((x) => /^(ls-files|ls-tree|--name-only|--name-status|--porcelain)/.test(x)));
+// What grep -l searches, without the text it looks for: the value of -e or -f, else the first word
+const searched = (args) => {
+  const EF = /^-(?!-)[^ef]*[ef](.*)$|^--(?:regexp|file)(?:=(.*))?$|^--files$/;
+  const takes = (x) => EF.exec(x ?? '')?.slice(1).every((v) => !v) && x !== '--files';
+  const first = args.some((x) => EF.test(x)) ? -1 : args.findIndex((x, i) => !x.startsWith('-') && !/^(--include|-[ABCm])$/.test(args[i - 1] ?? ''));
+  return args.filter((x, i) => i !== first && !EF.test(x) && !takes(args[i - 1]));
+};
 // What an exclusion names is left out: --exclude=x, --glob x, find -not -path x, find -path x -prune, git's :!x
 const included = (args) =>
   args.filter((x, i) => !/^--(exclude|ignore|i?glob)[\w-]*=|^:(!|\(exclude\))/.test(x) && !VALUED_EXCLUSION.test(args[i - 1] ?? '') &&
@@ -3464,7 +3476,8 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
     let dirs = [...from];
     const start = dirs.at(-1);
     // protected names first, so that a long list cannot push one out
-    const set = (name, values) => vars.set(key(name), values.length <= MAX_VALUES ? values : [...values.filter((v) => P.word(v, dirs).length), ...values].slice(0, MAX_VALUES));
+    const parts = (v) => (ps && v.includes(',') ? [v, ...v.split(',').filter(Boolean)] : [v]); // 'a.md','b.md' is one word
+    const set = (name, list, values = list.flatMap(parts)) => vars.set(key(name), values.length <= MAX_VALUES ? values : [...values.filter((v) => P.word(v, dirs).length), ...values].slice(0, MAX_VALUES));
     const inner = (x, m = mode) => {
       if (depth < 5) return judge(x, m, dirs, vars, depth + 1);
       add(P.inText(x, dirs)); // decide refuses what is nested deeper
@@ -3474,16 +3487,16 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
     // done < <(ls x): the names a loop reads stand behind it
     const late = ps ? [] : items.flatMap((it) => (it.t === 'seg' && it.words[0] === 'done' ? it.inner.flatMap((x) => inner(x)) : []));
     // outer: the folders before each open ( . array: the words of F=( … ). fed: the names the pipe hands to this
-    // command. last: the names this command prints. kept: the names that a PowerShell filter { … } lets through.
+    // command. last: the names this command prints, all: the commands before it. kept: the names that a PowerShell filter { … } lets through.
     const outer = [];
-    let [array, fed, last, kept] = [null, [], [], []];
+    let [array, fed, last, kept, all] = [null, [], [], [], []];
     for (const it of items) {
       if (array) {
         if (it.t === 'op') {
           if (it.v === ')') set(array.name, array.values);
           if (it.v === ')' || (it.v !== '(' && !array.open)) array = null;
           else if (it.v === '(') array.open = true;
-        } else if (array.open) array.values.push(...it.words.filter((x) => !/^\$\(/.test(x)).flatMap(expand), ...it.inner.flatMap((x) => inner(x)).map((x) => x.at));
+        } else if (array.open) for (const x of [...it.words.filter((y) => !/^\$\(/.test(y)).flatMap(expand), ...it.inner.flatMap((y) => inner(y)).map((y) => y.at)]) array.values.push(x); // one by one: 200,000 words are too many arguments
         else array = null;
         if (array || it.t === 'op') continue;
       }
@@ -3491,7 +3504,10 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
         if (!ps && it.v === '(') outer.push(dirs);
         else if (!ps && it.v === ')') dirs = outer.pop() ?? dirs;
         fed = it.v === '|' ? last : /[(){}]/.test(it.v) && !(ps && it.v === '{') ? fed : []; // in % { … } they are $_
-        if (it.v !== '|' && it.v !== ')') last = it.v === '}' ? kept : [];
+        if (it.v !== '|' && it.v !== ')') {
+          all.push(...last);
+          last = it.v === '}' ? kept : [];
+        }
         continue;
       }
       const printed = it.inner.flatMap((x) => inner(x));
@@ -3523,9 +3539,15 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
       if (m) array = { name: m[1], values: m[2] ? [...(vars.get(m[1]) ?? [])] : [], open: false };
       if (ps && /^\$\w+$/.test(w[0] ?? '') && w[1] === 'in') w = ['for', w[0].slice(1), ...w.slice(1)];
       // A loop, read or an assignment gives names to a variable; the command that uses it is judged.
-      if (ps && /^\$\w+$/.test(w[0] ?? '') && w[1] === '=') {
+      if (ps && (m = /^(\$\w+)(\+?=)([\s\S]*)$/.exec(w[0] ?? ''))) w.splice(0, 1, m[1], m[2], ...(m[3] ? [m[3]] : [])); // $f=x
+      const given = ps && /^\$\w+$/.test(w[0] ?? '') && /^\+?=$/.test(w[1] ?? '') ? 2 : 0;
+      let to = given;
+      while (ps && w[to]?.endsWith(',') && to + 1 < w.length) to++;
+      if (to > given) w.splice(given, to - given + 1, w.slice(given, to + 1).join('')); // 'a.md', 'b.md'
+      if (given) {
         // what Get-Content gives is text, not names
-        set(w[0].slice(1), READERS.has(headOf(w[2])) || TEXT_METHOD.test(w[2] ?? '') ? [] : [...names, ...w.slice(2).flatMap(expand).filter((x) => P.word(x, dirs).length)]);
+        const before = w[1] === '=' ? [] : (vars.get(key(w[0].slice(1))) ?? []);
+        set(w[0].slice(1), [...before, ...(READERS.has(headOf(w[2])) || TEXT_METHOD.test(w[2] ?? '') ? [] : [...names, ...w.slice(2).flatMap(expand).filter((x) => P.word(x, dirs).length)])]);
         if ((w = w.slice(2)).length < 2 && !METHOD.test(w[0] ?? '')) continue;
       }
       let n = 0;
@@ -3566,9 +3588,11 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
       const whole = TEXT_WRITERS.has(h);
       const makesNames = NAME_METHOD.test(w[0]) && !TEXT_METHOD.test(w[0]);
       const reads = makesNames || TEXT_METHOD.test(w[0]) || onlyReads(h, args, (x) => P.word(x, dirs).length > 0);
-      const named = [...(METHOD.test(w[0]) ? expand(w[0]) : /[[(]/.test(w[0]) ? [w[0]] : []), ...included(args)].flatMap((x) => P.word(x, here, whole));
+      const files = !printsNames(h, args) ? args : /^([ef]?grep|rg)$/.test(h) ? searched(args) : h === 'git' && gitVerb(args) === 'grep' ? searched(args.slice(args.indexOf('grep') + 1)) : args;
+      const named = [...(METHOD.test(w[0]) ? expand(w[0]) : /[[(]/.test(w[0]) ? [w[0]] : []), ...included(files)].flatMap((x) => P.word(x, here, whole));
+      if (/^(set-content|sc|add-content|ac)$/.test(h)) named.push(...pathOperand(args).split(',').flatMap((x) => P.at(x, dirs)));
       if (h === 'sed') add(args.flatMap((x) => [...x.matchAll(SED_WRITE)].flatMap((y) => P.at(y[1], dirs, 'target'))));
-      if (printsNames(h, args) && !operands(args).length) named.push(...P.at('.', dirs));
+      if (printsNames(h, args) && !operands(files).length) named.push(...P.at('.', dirs));
       if (!reads) {
         add([...named, ...(whole && !/^(sed|tee)$/.test(h) ? [] : printed)]);
         if (!whole) add(stdin.flatMap((x) => P.inText(x, dirs)));
@@ -3579,9 +3603,9 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
         const { dest, src } = copyWords(args);
         for (const b of src.map((s) => path.posix.basename(slashed(s)))) if (b && !/^\.\.?$|[*$]/.test(b)) add(P.at(`${dest.replace(/[\\/]*$/, '/')}${b}`, dirs, 'target').filter((x) => P.exists(x.at)));
       }
-      last = makesNames || printsNames(h, args) ? named : h === 'cat' && stdin.length ? stdin.flatMap((x) => P.inText(x, dirs)) : ps && w.length === 1 && !fed.length ? expand(w[0]).flatMap((x) => P.word(x, dirs, true)) : fed; // 'docs/a.md' | Remove-Item
+      last = makesNames || printsNames(h, args) ? named : h === 'cat' && stdin.length ? stdin.flatMap((x) => P.inText(x, dirs)) : ps && w.length === 1 && !fed.length ? expand(w[0]).flatMap(parts).flatMap((x) => P.word(x, dirs, true)) : fed; // 'docs/a.md' | Remove-Item
     }
-    return last;
+    return [...all, ...last];
   };
   const top = slashed(ctx.projectRoot ?? cwd);
   judge(command, first, [cwd], new Map([['HOME', slashed(ctx.home)], ['PWD', slashed(cwd)], ['CLAUDE_PROJECT_DIR', top]].flatMap(([k, v]) => [[k, [v]], [k.toLowerCase(), [v]]])), 0);
@@ -3601,7 +3625,8 @@ export const ownFiles = (tool, input, ctx) => {
       return found.length || !t.startsWith('/') ? found : P.at(t.slice(1), [top]);
     };
     // Any other tool: every key and value that is one line and such a path. Its name does not prove that it only reads.
-    const found = FILE_TOOLS.test(tool) ? P.at(filePath(input), [cwd], 'file') : texts(input).filter((s) => s && s.length <= MAX_TEXT && !/[\r\n\0]/.test(s)).flatMap(named);
+    // With a space in it, it is a path only if it exists, or could be a new file of a folder that exists; else a sentence.
+    const found = FILE_TOOLS.test(tool) ? P.at(filePath(input), [cwd], 'file') : texts(input).filter((s) => s && s.length <= MAX_TEXT && !/[\r\n\0]/.test(s)).flatMap((s) => named(s).filter((x) => !/\s/.test(s) || P.exists(x.at) || (/\.\w+$/.test(x.at) && P.exists(path.dirname(x.at)))));
     for (const x of found) hits.set(x.group + x.path, x);
   }
   return [...hits.values()];

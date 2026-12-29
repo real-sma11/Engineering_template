@@ -31,7 +31,7 @@
         ]
       },
       {
-        "matcher": "Edit|Write|^mcp__",
+        "matcher": "^(Edit|Write|NotebookEdit|mcp__.*)$",
         "hooks": [
           {
             "type": "command",
