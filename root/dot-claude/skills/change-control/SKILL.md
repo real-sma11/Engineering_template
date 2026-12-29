@@ -135,7 +135,8 @@ gh pr create --draft --base {{DEFAULT_BRANCH}} --title "ABC-NNN: <what changes, 
   - After a refusal of a ruled change because no question can be shown, prepare it in `.proposed/` and give the owner
     the line that starts `approve-change.mjs` (§4 below), or ask them to switch to the default mode or to
     make the change by hand. Only the owner types that line: never run or send it, and never repeat or work out its
-    code. Never look for another way, and never use a script file to get around the question.
+    code; to write the line into a text, use the edit tool, not `echo`. Never look for another way, and never use a
+    script file to get around the question.
   - Read these files with Read, `cat`, `grep`, `jq` or a script file. `node -e`, `python3 -c`, a checker such as
     `prettier --check` and an MCP tool count as a change, even when they only read.
   - **Not noticed:** a script or program that writes the file; a rename or a formatter run over all of `docs/`; a whole
