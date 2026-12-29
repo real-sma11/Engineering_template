@@ -85,3 +85,26 @@ The owner chose 1b (the script), 2a and 3a: plan §4.0. The two rounds above spe
 |---|---|
 | A `.new` that appeared or changed after the look was removed unseen | The code covers its bytes too; tested in the second `apply:` case, red first |
 | §4.3 said about 130 lines, and did not name some refusals or that git attributes and `GIT_*` variables are left out; §7 counted six recorded numbers | About 230 lines; both named; seven numbers |
+| §4.3 did not have the put-back when it was built, and §7 counted 10 cases but listed 9 | After a change of a script in `.claude/hooks/` the guard has to pass its own test, or the whole set is put back; tenth case, `apply: a changed guard that does not load or fails its own test is put back with the whole set`, so `apply:` (5) |
+
+## Pre-merge check (2026-12-29)
+
+One agent that built nothing, on `ecad04c`. It returned FAIL: 0 blockers, 0 majors, 3 minors. Fixed by another agent; each code fix had a failing row first, and each of the three rows of V3 was red with its break.
+
+| Id | Severity | Finding | Disposition |
+|---|---|---|---|
+| V1 | minor | The guide says the second line is the last thing on the screen. In Claude Code the AI can write below it | Fixed in `HUMAN_GUIDE.md` and `.html`: the last line of what the script shows, and to be taken only from there |
+| V2 | minor | This file and plan §7 left out the put-back and the tenth case | Fixed: the row above; §7 |
+| V3 | minor | Three breaks that no case caught: git started in the caller's folder, a `.new` that is itself in the set, the script started by its own path | Fixed: a row each, in the first `look:`, the first `apply:` and the `guard:` case |
+| N1 | note | If the guard fails its own test already today, every change of a hook ends in "With this change the guard fails" | Fixed: the text names both possible causes and the way on (default mode; Codex by hand); a row in the put-back case |
+| N2 | note | `enable-codex.mjs` does not ask for `OWNER_STARTS`, so new Codex files over an older guard name a script that is not there | Fixed: it asks, and so does `components.json`, which says the same in `--list-components`; a row in the `codex: a base guard …` case |
+| N3 | note | `node .claude/hooks/a*.mjs <code>` passes the rule | Fixed: a pattern that starts with `a` and fits the name counts; three rows in the self-test. A pattern that starts otherwise (`*-change.mjs`) passes: known limit |
+
+**Known limits, from the other notes:**
+
+- N4: a `.new` whose settled text equals today's file stays, because nothing differs and so nothing is removed.
+- N5: a put-back leaves an empty folder that was made for a new file.
+- N6: a leftover `.approve-tmp` is explained only in the kit's own manual check.
+- N7: a JSON file with a byte order mark is refused as "not valid JSON".
+- N8: only the guard is tested after a change. An `approve-change.mjs` or `.codex/guard.mjs` that parses but does not load is written.
+- N9: the parts of the rule for `xargs`, for a line inside one word and for a variable can be taken out without a row turning red. The check found no command that needs them, so no row holds them.
