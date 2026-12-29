@@ -92,3 +92,24 @@ Refused: a path with `..`, a plain variable, `npx`, `npm exec`, `bash -c`, `env`
 - A link made to the script (`ln -s`) and a name built inside a program pass. Both need intent.
 - A few empty signs outside the listed classes are printed as they are, such as U+1D159 and U+13441.
 - Not tried: Windows and macOS (junctions, 8.3 names, PowerShell itself), either client live, and how a client shortens the output.
+
+## What was done about each finding
+
+By another agent, on 2026-12-29. Each fix had a failing case or self-test row first. The table and the findings above are as
+they were written. "The self-test" is the one of `guard-bash.mjs`.
+
+| Finding | What was done | What holds it | Commit |
+|---|---|---|---|
+| F1 | A script named by a pattern that fits `approve-change.mjs`, or by a variable, `{}` or a computed path in a command that holds the name, is refused with and without a code. `nodejs` counts as `node`; `--title` and `--disable-warning` take a value. Narrower than the fix that was proposed: only the last part of the path is looked at, `--check` and `--test` pass | 28 rows in the self-test (15 refused, 13 pass), and nine forms in the `guard:` case | 3e731c6 |
+| F2 | After a change of a script in `.claude/hooks/` the guard runs its own test (0.3 seconds on Linux). If it fails, the old bytes of the whole set are put back, a new file is removed again, and what was prepared stays | `apply: a changed guard that does not load or fails its own test is put back with the whole set` | 491d01a |
+| F3 | A space or tab at the end of a `+` or `-` line is shown as `<U+0020>` or `<U+0009>`. The guide says: if two lines look the same, ask before you approve | two rows in `look: line endings …`; the guide by reading | 1613e10 |
+| F4 | `change-control` says to write the line into a text with the edit tool. The rule is as it was | reading | 40ed692 |
+| F5 | A row with a git that prints a difference and ends with 2. With the exit code left out (R5b) it is red | `look: a file that is not protected …` | 491d01a |
+| F6 | The manual check says what a leftover `.approve-tmp` is. No look names it | reading | 40ed692 |
+
+**Named limits of the rule in `decide`,** not closed: a link to the script or a copy of it; a loop over all of
+`.claude/hooks/*.mjs`; the script on standard input (`node - < …`), under another program name (`node22`,
+`` `which node` `` without a code), or put together inside a program. A script in a variable that the command does not set is
+refused when the same command also names `approve-change.mjs`; made as two calls they pass.
+
+**Of F3 as a whole:** a tab for spaces inside a line, `é` as one sign or two, and look-alike letters still look equal.
