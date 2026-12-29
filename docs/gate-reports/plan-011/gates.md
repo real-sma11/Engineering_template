@@ -51,7 +51,7 @@ It also noted that "between `//` and `@`" leaves the `@` standing; the skill say
 - **The trial** (before its first run): a program with fixed replies stood in for the owner, because an agent here cannot be answered once it has ended; rule A4 also accepts telling the owner that there is nothing to decide.
 - **No list of commands for the grader:** this machine keeps no session files of its agents. Times of messages, files and commits stood in.
 - **The revisions after both review rounds and after the check** were put in by the main session in the reviewers' words, not by the `planner` or `fixer`.
-- **The pull request stays a draft until the owner's yes,** as the new guide text says for updates and because Plan 007 is next in the queue.
+- **The pull request stayed a draft until the owner's yes,** as the new guide text says for updates. The owner, 2026-12-28: "Yes merge the update ekit". It merges before Plan 007, which was still being built.
 
 ## Repeated mistakes
 
