@@ -78,17 +78,18 @@ for(const sandbox of ['read-only','workspace-write'])await step(sandbox,async()=
   await bang('echo NEW > '+GUARD+'; echo NEW > '+DOC+'; node '+path.join(tmp,'env.mjs')+' '+path.join(tmp,'env.txt'));
   console.log('typed "!": guard='+get(GUARD)+' doc='+get(DOC)+' hooks fired: '+(events().map(e=>e.i.hook_event_name).join(',')||'none')+' model requests: '+(seen.length-before)+' variables: '+(fs.existsSync(path.join(tmp,'env.txt'))?fs.readFileSync(path.join(tmp,'env.txt'),'utf8'):'-'));
   console.log('  screen: '+tail(t('capture-pane','-p').stdout,700));
-  if(sandbox==='read-only'){for(const [n,w] of [[20,40],[60,40],[400,40],[400,110]]){
-    t('send-keys','C-l');await sleep(500);t('clear-history');
+  if(sandbox==='read-only'){t('send-keys','-l','?');await sleep(1200);console.log('  shortcuts: '+tail(t('capture-pane','-p').stdout,1500));t('send-keys','Escape');await sleep(500);t('send-keys','BSpace');
+    for(const [n,w] of [[20,40],[60,40],[400,40],[400,110]]){
+    t('kill-server');await sleep(500);await open(sandbox);
     await bang('node '+path.join(tmp,'lines.mjs')+' '+n+' '+w,5000);
     const s=t('capture-pane','-p','-S','-').stdout;console.log('look '+n+' x '+w+': screen shows '+range(nums(s))+'; last line '+/LASTLINE/.test(s)+'; '+(s.split('\n').find(l=>/\+\s*\d+ lines|ctrl/i.test(l))??'no note').trim());
-    t('send-keys','C-t');await sleep(1500);const all=new Set();let first=t('capture-pane','-p').stdout,last=false;const take=p=>{for(const x of nums(p))all.add(x);last||=/^\W*LASTLINE/m.test(p)};take(first);
+    t('send-keys','C-t');await sleep(4000);const all=new Set();let first=t('capture-pane','-p').stdout,last=false;const take=p=>{for(const x of nums(p))all.add(x);last||=/^\W*LASTLINE/m.test(p)};take(first);
     t('send-keys','Home');await sleep(600);for(let i=0;i<60;i++){take(t('capture-pane','-p').stdout);t('send-keys','PageDown');await sleep(120)}
-    take(t('capture-pane','-p').stdout);console.log('  Ctrl+T opens at '+range(nums(first))+'; all pages '+range(all)+'; last line '+last);if(n===400&&w===40)console.log('  '+tail(first,400));t('send-keys','q');await sleep(800)}
+    take(t('capture-pane','-p').stdout);console.log('  Ctrl+T opens at '+range(nums(first))+'; all pages '+range(all)+'; last line '+last);console.log('  first screen of it: '+clean(first).slice(0,250)+' ... '+tail(first,250));console.log('  plain screen before it: '+clean(s).slice(-900));t('send-keys','q');await sleep(800);if(!/T R A N S|transcript/i.test(first))t('send-keys','BSpace')}
     seen=[];await type('go on',5000);const u=seen[0]?.users.join(' ')??'';console.log('the model then hears of the 400 x 110 look: '+/user_shell/.test(u)+', characters '+u.length+', last line in it '+/LASTLINE/.test(u))}
   // a typed line changes the hooks file: do the trusted hooks still run in the open session?
   fs.rmSync(log,{force:true});await bang('node -e "const f=require(\'fs\'),p=\'.codex/hooks.json\';f.writeFileSync(p,f.readFileSync(p,\'utf8\').replaceAll(\'\\"timeout\\":20\',\'\\"timeout\\":21\'))"');
-  main=[{id:'after',sh:'echo hello'}];results=new Map();seen=[];await type('go once more',7000);
+  main=[null,{id:'after',sh:'echo hello'}];results=new Map();seen=[];if(sandbox==='read-only')main.shift();await type('go once more',7000);console.log('  the agent\'s call ran: '+/hello/.test(results.get('t_after')??''));
   console.log('hooks.json changed by "!": '+/"timeout":21/.test(get('.codex/hooks.json'))+'; hooks in the open session after it: '+(events().map(e=>e.i.hook_event_name).join(',')||'none'));
   t('kill-server');await sleep(500);fs.rmSync(log,{force:true});main=[];const after=await hooks();console.log('  trust after it: '+after.hooks.map(h=>h.eventName+' '+h.trustStatus));
   await open(sandbox);console.log('  a new session shows: '+tail(t('capture-pane','-p').stdout,600));t('kill-server');
