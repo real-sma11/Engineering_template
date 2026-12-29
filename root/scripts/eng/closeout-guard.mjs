@@ -234,6 +234,77 @@ const planClosed = (head, base, branch) => {
   if (touched.length === 0) notes.push('no plan found for this branch (a plan branch is named plan/NNN_…): the plan checks do not apply');
 };
 
+// ---- GitHub, asked with `gh api` only: a cloud session refuses everything else.
+const REPO = `repos/${given['--repo'] ?? '{owner}/{repo}'}`;
+const ask = (address) => {
+  try {
+    return JSON.parse(run('gh', ['api', `${REPO}${address}`], { maxBuffer: 1 << 28 }));
+  } catch (e) {
+    if (e.code === 'ENOENT') return fail2('the GitHub CLI (gh) is not installed or not on PATH. Install it from https://cli.github.com and run "gh auth login".');
+    return fail2(`gh could not read ${REPO}${address}: ${firstLine(e)} (not signed in? "gh auth login", or set GH_TOKEN)`);
+  }
+};
+const askAll = (address, key) => {
+  const all = [];
+  for (let page = 1; ; page++) {
+    const answer = ask(`${address}${address.includes('?') ? '&' : '?'}per_page=100&page=${page}`);
+    const part = key ? answer[key] : answer;
+    if (!Array.isArray(part)) return fail2(`gh gave no list for ${address}`);
+    all.push(...part);
+    if (part.length < 100) return all;
+  }
+};
+
+// ---- The complete green run (plan 009 of the kit, §4.3).
+const CI = '.github/workflows/ci.yml';
+const GATE = 'CI gate';
+const BROKEN = ['failure', 'timed_out', 'startup_failure'];
+// Newest first. What each run says about `at`: { ok: text }, { no: text } or nothing.
+const decide = (runs, at, repair) => {
+  for (const r of runs) {
+    if (r.status !== 'completed') return { no: `run ${r.id} is still going (at ${at})` };
+    const jobs = askAll(`/actions/runs/${r.id}/jobs`, 'jobs');
+    const gate = jobs.find((j) => j.name === GATE);
+    // The gate is red on a draft and when a job it needs did not succeed.
+    if (r.conclusion === 'success' && gate?.conclusion === 'success') return { ok: `complete green run ${r.id} at ${at}` };
+    if (r.conclusion === 'success' && !gate) return { no: `run ${r.id} has no job "${GATE}": see the drift check ci-gate (at ${at})` };
+    const broken = jobs.filter((j) => j !== gate && BROKEN.includes(j.conclusion)).map((j) => j.name);
+    if (BROKEN.includes(r.conclusion) && (broken.length > 0 || jobs.length === 0)) return { no: `run ${r.id} failed at ${at}: ${broken.join(', ') || 'it did not start'}. ${repair}` };
+    // Cancelled, or a draft's own run: it says nothing.
+  }
+  return null;
+};
+const greenRun = (head, base, pr) => {
+  const hasCi = (commit) => filesAt(commit, CI).length > 0;
+  if (!hasCi(head)) {
+    notes.push(`${CI} does not exist at ${short(head)}: the CI run was not checked`);
+    return;
+  }
+  // GitHub starts a workflow by hand only when the default branch has it with that trigger.
+  const triggers = hasCi(base) ? textAt(base, CI).split(/^jobs:/m)[0].replace(/(?:^|\s)#.*$/gm, '') : '';
+  if (pr.draft && !/\bworkflow_dispatch\b/.test(triggers)) {
+    notes.push(`${CI} cannot be started by hand from the default branch yet: the ready run is the full run`);
+    return;
+  }
+  const branch = /^[\w./-]+$/.test(pr.head.ref) ? pr.head.ref : '<branch>';
+  const start = `gh workflow run ci.yml --ref ${branch}`;
+  const repair = `${pr.draft ? 'Fix it' : 'Back to draft (gh pr ready --undo), fix it'}, then: ${start}`;
+  // Before the merge only the ready run of the head counts. Before "ready" an earlier commit does too, back along the
+  // branch while nothing but records differs.
+  for (const commit of pr.draft ? git('rev-list', '--first-parent', head).split('\n').filter(Boolean) : [head]) {
+    if (commit !== head && differ(commit, head).some(isCode)) break;
+    const runs = askAll(`/actions/runs?head_sha=${commit}`, 'workflow_runs')
+      .filter((r) => String(r.path).split('@')[0] === CI && (pr.draft || r.event === 'pull_request'))
+      .sort((a, b) => Date.parse(b.run_started_at) - Date.parse(a.run_started_at) || b.id - a.id);
+    const said = decide(runs, short(commit), repair);
+    if (said?.ok) notes.push(said.ok);
+    if (said?.no) reasons.push(said.no);
+    if (said) return;
+  }
+  reasons.push(pr.draft ? `no complete green run of ${short(head)}: ${start}, then watch it`
+    : `no green ready run of ${short(head)} yet: wait for it; if it was cancelled, run it again (gh run rerun <id>)`);
+};
+
 if (mode === '--may-push') {
   const dir = path.resolve(value);
   if (!existsSync(dir) || !statSync(dir).isDirectory()) fail2(`"${dir}" is not a directory`);
@@ -265,18 +336,25 @@ if (mode === '--may-push') {
 } else {
   const n = Number(value);
   if (!Number.isInteger(n) || n <= 0) fail2(`"${value}" is not a pull request number`);
-  const ghArgs = (a) => (given['--repo'] ? [...a, '-R', given['--repo']] : a);
-  try {
-    run('gh', ['--version']);
-  } catch {
-    fail2('the GitHub CLI (gh) is not installed or not on PATH. Install it from https://cli.github.com and run "gh auth login".');
+  const defaultBranch = envBranch() || ask('').default_branch;
+  const pr = ask(`/pulls/${n}`);
+  if (typeof defaultBranch !== 'string' || typeof pr.head?.sha !== 'string' || typeof pr.draft !== 'boolean') fail2(`gh gave no usable answer about pull request #${n}`);
+  if (pr.state !== 'open') reasons.push(`pull request #${n} is ${pr.merged ? 'merged' : pr.state}, not open`);
+  for (const p of askAll('/pulls?state=open')) {
+    if (p.number !== n && !p.draft) reasons.push(`pull request #${p.number} ("${p.title}") is already ready (non-draft): only one pull request is ready at a time`);
   }
-  try {
-    run('gh', ['auth', 'status']);
-  } catch {
-    fail2('gh is not signed in. Run "gh auth login" (or set GH_TOKEN), then try again.');
+  const compared = ask(`/compare/${encodeURIComponent(defaultBranch)}...${pr.head.sha}?per_page=1`);
+  if (!Number.isInteger(compared.behind_by) || typeof compared.base_commit?.sha !== 'string') fail2(`gh gave no usable answer about how far #${n} is behind "${defaultBranch}"`);
+  if (compared.behind_by > 0) reasons.push(`the head of #${n} is ${compared.behind_by} commit(s) behind "${defaultBranch}": bring the branch up to date (while it is still a draft) first`);
+  const head = commitOf(pr.head.sha);
+  const base = commitOf(compared.base_commit.sha);
+  const fork = pr.head.repo?.full_name !== pr.base?.repo?.full_name;
+  if (!base) reasons.push(`${compared.base_commit.sha} is not in this repository: git fetch origin`);
+  if (!head) reasons.push(`${pr.head.sha} is not in this repository: git fetch origin${fork ? ` pull/${n}/head` : ''}`);
+  if (head && base) {
+    planClosed(head, base, String(pr.head.ref));
+    greenRun(head, base, pr);
   }
-  const gh = (...a) => run('gh', a);
 }
 
 if (reasons.length > 0) {

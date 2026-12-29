@@ -404,7 +404,7 @@ test('ci: another ready pull request, a branch behind, a commit that is not here
   // The Codex guard asks for the default branch in the same way and passes the call on.
   const p=active(t);
   git(p,'add','-A');git(p,'commit','-qm','fixture');
-  const top=git(p,'rev-parse','HEAD'), codex=branch=>start(p,process.execPath,['.codex/guard.mjs','--may-ready-or-merge','7'],{...gh.env({branch,base:top,behind:1,pulls:[pull(top,true)]}),ENG_DEFAULT_BRANCH:undefined});
+  const top=git(p,'rev-parse','HEAD'), codex=branch=>start(p,process.execPath,['.codex/guard.mjs','--may-ready-or-merge','7'],{...gh.env({branch,base:top,behind:1,pulls:[pull(top,true)],runs:{[top]:[green()]}}),ENG_DEFAULT_BRANCH:undefined});
   refused(await codex('trunk'),'the head of #7 is 1 commit(s) behind "trunk": bring the branch up to date (while it is still a draft) first');
   const wrong=await codex('main');
   assert.deepEqual([wrong.status,wrong.stdout],[2,'']);
