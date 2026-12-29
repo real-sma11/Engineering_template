@@ -9,7 +9,8 @@
 // .proposed/ holds each file under its own path, with dot-claude/ and dot-codex/ for .claude/ and .codex/. The code is
 // made of the project's path and, for each file, its path, its bytes of today, its new bytes and the bytes of the
 // <file>.new that will be removed. So it fits only what was shown. A set with one unfit file is refused whole. Links are
-// never followed. Nothing is deleted but the prepared files and a <file>.new beside a file that was written.
+// never followed. Nothing is deleted but the prepared files and a <file>.new beside a file that was written. After a
+// change of a script in .claude/hooks/ the guard has to pass its own test, or the whole set is put back.
 //
 // A backstop, not a lock: a program that writes the files itself, or that works out a code, gets past it.
 // Exit codes: 0 = shown or changed, 1 = refused or stopped; the text says what was changed.
@@ -159,21 +160,41 @@ const lookText = (root, files, code) => {
   ].join('\n');
 };
 
+// Does the guard on the disk start and pass its own test? A guard that does not load could not be repaired in this way.
+const guardWorks = () => {
+  const guard = path.join(import.meta.dirname, 'guard-bash.mjs');
+  const out = spawnSync(process.execPath, [guard, '--self-test'], { encoding: 'utf8', timeout: 60000, windowsHide: true, maxBuffer: 2 ** 28 });
+  return out.status === 0 && out.stdout.includes('guard-bash self-test:');
+};
+
 // Every new text is written beside its file first, then all are renamed. `same` are prepared files equal to today's.
 const apply = (top, files, same) => {
   const beside = (f) => `${f.to}.approve-tmp`;
+  const place = (f, bytes) => {
+    fs.rmSync(beside(f), { force: true });
+    fs.writeFileSync(beside(f), bytes, { flag: 'wx' });
+    if (f.now) fs.chmodSync(beside(f), fs.statSync(f.to).mode);
+  };
   const changed = [];
   const names = (list) => list.map((f) => visible(f.rel)).join(', ') || 'nothing';
   try {
     for (const f of files) {
       fs.mkdirSync(path.dirname(f.to), { recursive: true });
-      fs.rmSync(beside(f), { force: true });
-      fs.writeFileSync(beside(f), f.next, { flag: 'wx' });
-      if (f.now) fs.chmodSync(beside(f), fs.statSync(f.to).mode);
+      place(f, f.next);
     }
     for (const f of files) {
       fs.renameSync(beside(f), f.to);
       changed.push(f);
+    }
+    if (files.some((f) => /^\.claude\/hooks\/[^/]+\.mjs$/i.test(f.rel)) && !guardWorks()) {
+      for (const f of files) {
+        if (f.now) {
+          place(f, f.now);
+          fs.renameSync(beside(f), f.to);
+        } else fs.rmSync(f.to);
+        changed.shift();
+      }
+      refuse('With this change the guard fails its own test, so the old files were put back. What was prepared is still in .proposed.');
     }
     for (const f of files) if (f.old) fs.rmSync(`${f.to}.new`);
     for (const f of [...files, ...same]) {
@@ -181,8 +202,9 @@ const apply = (top, files, same) => {
       for (let dir = path.dirname(f.from); dir.startsWith(top) && !fs.readdirSync(dir).length; dir = path.dirname(dir)) fs.rmdirSync(dir);
     }
   } catch (e) {
+    if (e instanceof Refusal) throw e;
     const rest = files.filter((f) => !changed.includes(f));
-    for (const f of rest) {
+    for (const f of files) {
       try {
         fs.rmSync(beside(f), { force: true });
       } catch {

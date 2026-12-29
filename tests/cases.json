@@ -7,6 +7,7 @@
     "apply: two files are written, .proposed is emptied and a .new beside them is removed",
     "apply: a prepared text, a file of today or a set that changed after the look is refused, and so is any other code",
     "apply: a stop between two renames names what is changed, and the next look shows only the rest",
+    "apply: a changed guard that does not load or fails its own test is put back with the whole set",
     "apply: a worktree, a kept folder, broken settings, a path with a space and é, and the printed line run by a shell",
     "guard: the script and the typed line are refused to the AI in both shells and both clients; reading, committing and testing pass"
   ],

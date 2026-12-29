@@ -94,8 +94,11 @@ test('look: a file that is not protected, is a link, is no text, does not parse 
   const g=start(t),outside=path.join(path.dirname(g.r),'outside'),at=p=>path.join(g.r,p);
   fs.mkdirSync(outside);fs.writeFileSync(path.join(outside,'z.md'),'z\n');
   const GOOD=['docs/authority/a.md','changed\n'];
-  // [what, prepare the unfit file, the file and the reason, tidy up]
-  for(const [what,make,message,undo] of [
+  // a git that stops halfway: the start of a difference on its output, and exit code 2
+  const halfway=path.join(path.dirname(g.r),'halfway.mjs');
+  fs.writeFileSync(halfway,"import cp from 'node:child_process';import {syncBuiltinESMExports} from 'node:module';const run=cp.spawnSync;cp.spawnSync=(c,a,o)=>{const x=run(c,a,o);return c==='git'&&a.includes('--no-index')?{...x,status:2}:x};syncBuiltinESMExports();");
+  // [what, prepare the unfit file, the file and the reason, tidy up, how the script is started]
+  for(const [what,make,message,undo,options] of [
     ['not protected',()=>g.prepare('src/a.ts','x\n'),/^- src\/a\.ts: it is not a protected file$/m],
     ['a skill',()=>g.prepare('dot-claude/skills/plan/SKILL.md','x\n'),/^- \.claude\/skills\/plan\/SKILL\.md: it is not a protected file$/m],
     ['a linked folder in .proposed',()=>{fs.mkdirSync(at('.proposed/docs/authority'),{recursive:true});link(outside,at('.proposed/docs/authority/far'))},/^- docs\/authority\/far: it goes through a link$/m],
@@ -107,12 +110,13 @@ test('look: a file that is not protected, is a link, is no text, does not parse 
     ['no text today',()=>{write(g.r,'docs/authority/old.md',Buffer.from([0xe9,0x0a]));g.prepare('docs/authority/old.md','é\n')},/^- docs\/authority\/old\.md: it is not UTF-8 text$/m,()=>fs.unlinkSync(at('docs/authority/old.md'))],
     ['broken JSON',()=>g.prepare('dot-claude/settings.json','{"env":{},}\n'),/^- \.claude\/settings\.json: it is not valid JSON$/m],
     ['a broken script',()=>g.prepare('dot-claude/hooks/x.mjs','import fs from "node:fs";\nconst = 1;\n'),/^- \.claude\/hooks\/x\.mjs: Node cannot read it$/m],
+    ['a git that stops halfway',()=>{},/^- docs\/authority\/a\.md: the difference could not be shown$/m,undefined,{node:['--import',pathToFileURL(halfway).href]}],
     ['an empty new file',()=>g.prepare('docs/authority/e.md',''),/^- docs\/authority\/e\.md: the difference could not be shown$/m],
     ['a folder of that name',()=>{fs.mkdirSync(at('docs/authority/d.md'));g.prepare('docs/authority/d.md','x\n')},/^- docs\/authority\/d\.md: a folder has this name$/m,()=>fs.rmdirSync(at('docs/authority/d.md'))],
     ['prepared under both names',()=>{g.prepare('dot-claude/hooks/x.mjs','let x\n');g.prepare('.claude/hooks/x.mjs','let y\n')},/^- \.claude\/hooks\/x\.mjs: it is prepared twice$/m],
   ]){
     g.clear();g.prepare(...GOOD);make();
-    const text=refused(g,[],message,what);
+    const text=refused(g,[],message,what,options);
     assert.equal(text.match(/^- /gm).length,1,what+': only the unfit file is named\n'+text);
     g.clear();undo?.();
   }
@@ -266,6 +270,38 @@ test('apply: a stop between two renames names what is changed, and the next look
   assert.doesNotMatch(rest.text,/a\.md/);
   approve(g,rest.code);
   assert.deepEqual([read(g.r,'docs/authority/b.md'),read(g.r,'docs/authority/c.md'),fs.existsSync(path.join(g.r,'.proposed'))],['B\n','C\n',false]);
+});
+
+test('apply: a changed guard that does not load or fails its own test is put back with the whole set',t=>{
+  const g=start(t),file='.claude/hooks/guard-bash.mjs',source=read(g.r,file),nl=source.includes('\r\n')?'\r\n':'\n';
+  if(!WIN)fs.chmodSync(path.join(g.r,file),0o755);
+  write(g.r,'docs/authority/a.md.new','stays\n');
+  g.prepare('docs/authority/a.md','A\n');g.prepare('docs/authority/n.md','new\n');g.prepare('dot-claude/hooks/new.mjs','let x;\n');
+  const BACK='approve-change: nothing was changed. With this change the guard fails its own test, so the old files were put back. What was prepared is still in .proposed.\n';
+  for(const [what,text] of [
+    ['an import of a file that is not there',source.replace(/^import /m,"import './not-there.mjs';"+nl+'import ')],
+    ['a rule that is gone',source.replace("const COMMIT_LIKE = new Set(['commit', ","const COMMIT_LIKE = new Set([")],
+    ['a guard that ends at once and says nothing',source.replace(/^import /m,'process.exit(0);'+nl+'import ')],
+  ]){
+    assert.notEqual(text,source,what);
+    g.prepare('dot-claude/hooks/guard-bash.mjs',text);
+    const {code}=look(g),before=bytes(g.r),x=g.go([code]);
+    assert.deepEqual([x.status,x.stdout,x.stderr],[1,BACK,''],what);
+    assert.deepEqual(bytes(g.r),before,what);
+    if(!WIN)assert.equal(fs.statSync(path.join(g.r,file)).mode&0o777,0o755,what);
+    assert.equal(look(g).code,code,what+': the same can be looked at again');
+  }
+  // the put-back itself is held up: the text says what still stands changed. Four renames make the set, the sixth puts back a.md
+  const preload=path.join(path.dirname(g.r),'held.mjs'),{code}=look(g),before=bytes(g.r);
+  fs.writeFileSync(preload,"import fs from 'node:fs';const rename=fs.renameSync;let n=0;fs.renameSync=(...a)=>{if(++n===6)throw Object.assign(Error('held'),{code:'EPERM'});return rename(...a)};");
+  const x=g.go([code],{node:['--import',pathToFileURL(preload).href]});
+  assert.deepEqual([x.status,x.stdout],[1,'approve-change: stopped (EPERM).\nChanged: docs/authority/a.md, docs/authority/n.md\nNot changed: .claude/hooks/guard-bash.mjs, .claude/hooks/new.mjs\nType the first line again to see what is left.\n']);
+  assert.deepEqual(bytes(g.r),{...before,'docs/authority/a.md':'A\n','docs/authority/n.md':'new\n'});
+  g.prepare('docs/authority/a.md','A2\n');g.prepare('docs/authority/n.md','new2\n');
+  // control: a guard that works is written with the rest of the set
+  g.prepare('dot-claude/hooks/guard-bash.mjs',source+'// one more line'+nl);
+  assert.equal(approve(g,look(g).code),'approve-change: changed .claude/hooks/guard-bash.mjs, .claude/hooks/new.mjs, docs/authority/a.md, docs/authority/n.md\n');
+  assert.equal(read(g.r,file),source+'// one more line'+nl);
 });
 
 test('apply: a worktree, a kept folder, broken settings, a path with a space and é, and the printed line run by a shell',t=>{
