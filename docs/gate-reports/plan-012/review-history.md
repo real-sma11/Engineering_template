@@ -108,3 +108,12 @@ One agent that built nothing, on `ecad04c`. It returned FAIL: 0 blockers, 0 majo
 - N7: a JSON file with a byte order mark is refused as "not valid JSON".
 - N8: only the guard is tested after a change. An `approve-change.mjs` or `.codex/guard.mjs` that parses but does not load is written.
 - N9: the parts of the rule for `xargs`, for a line inside one word and for a variable can be taken out without a row turning red. The check found no command that needs them, so no row holds them.
+
+## Narrow re-check of the last fixes
+
+FAIL at `5ee499a` with two minor findings, both fixed with the words given and a row each, red first:
+
+| Id | Severity | Finding | Done |
+|---|---|---|---|
+| R1 | minor | `node --test --test-isolation=none <pattern> <code>` passes, and applies a change on Node 24 | Refused when a code stands beside the pattern |
+| R2 | minor | `node scripts/a*.mjs` is refused in every project | A pattern shorter than `appr` counts only in a command that names `hooks` |

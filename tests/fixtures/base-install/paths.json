@@ -8,7 +8,7 @@
   ".claude/agents/project-map.md": "5ceffb28a6b11756d899fe2c95bb0514d099a31185c860e19daa5f6098a42a57",
   ".claude/agents/reviewer.md": "fdd79dfd93c4b7dc2af6d685db7af65b8abe862e187df5190608e49f359c77f8",
   ".claude/hooks/approve-change.mjs": "ea84c677a3f8e7cd3b8241231c4aea9d1fdd4a2b9d146286fced542b2689cd2e",
-  ".claude/hooks/guard-bash.mjs": "6a8ac60635114a9544571dd1b7e150bf5a1879713433139dfd034e47a383f4a5",
+  ".claude/hooks/guard-bash.mjs": "f7ecfddac4d44312cc237110e6057d593c26fb470e6afbbd876c2aa4846840e2",
   ".claude/hooks/session-start.mjs": "0f8c8c763beb353adf0b3b14d8045a7eee3777ab28780958b22d242a3f3dac24",
   ".claude/settings.json": "de39fa5169caffa57e03436950862a9dbba97cae18ee31ee37d95342cd11d06c",
   ".claude/skills/README.md": "4b8a95c8e60e64a78746664283bd194a77d14fb2b74cd5c6d157e9133996f119",
