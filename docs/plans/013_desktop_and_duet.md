@@ -1,6 +1,6 @@
 # Plan 013: The kit says what runs in Claude Desktop and in cloud sessions such as Claude Duet, and what the AI does there instead
 
-**Status:** PROPOSED — awaiting owner decision on §4.0
+**Status:** BLOCKED on the start the owner chose — approved to build with 1a and 2a (§4.0, 2026-12-29), and to start only when their usage credit has renewed
 **Created:** 2026-12-29
 **Risk class:** Class A — loosens one hard rule of every installed project (cloud agents, by ruling 1) and says how an AI works where the command guard does not run. Texts only: no script and no product code changes.
 **Branch:** plan/013_desktop_and_duet, off `main` 8408e25. `next-plan-number` prints 014 because this branch already holds 013; Plan 012 is approved for building, in its own worktree. Both add an installed file and touch `CLAUDE.md` and the guides: the one that merges second brings `main` in first and writes the recorded numbers and the goldens again.
@@ -88,6 +88,8 @@ The owner gets one page that says this, one sentence to start a cloud task with,
 
 ## 4. Design Detail
 ### 4.0 Rulings for the owner
+
+**Ruled on 2026-12-29: "1a; 2A".** Asked when to build, the owner said: "Wait for the renewal". The choices as they were put:
 
 1. **May an AI work on your projects in the cloud?** The kit's rule says no today. Work on your own computer is not affected. In the threads of a project the command guard does not run, by the documentation; in a Duet task it is probably missing too (not tried).
    - **1a (my pick):** yes, when you ask for it. It builds only when GitHub protects `main` and your account cannot skip that rule; otherwise it only plans and reviews. So a private project on GitHub Free is never built in the cloud. **What you give up:** on 28 December you ruled that you are asked before each change of the guard and of the authority docs. Where the guard is missing, no question appears on your screen. For the authority docs the AI asks in the chat instead, and you click the merge. The guard's files it leaves alone there. **What stays open:** only its instructions hold it to that. The session has your own rights on GitHub: it could switch the protection off, overwrite a pushed plan branch, or start a workflow that can read the secrets stored in that GitHub project. $18 to $32.
