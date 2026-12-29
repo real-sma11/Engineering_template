@@ -79,7 +79,7 @@ jobs:
   windows:
     if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 40 # the job took 21.5 minutes on 2026-12-29, without its last step
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
