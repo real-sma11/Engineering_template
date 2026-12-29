@@ -396,7 +396,8 @@ switch no mode and open no terminal. A line that starts with `!` runs as your ow
    `! node C:/shop/.claude/hooks/approve-change.mjs`. It only shows you the change; nothing is written yet.
 2. **Read what appears.** In Codex press Ctrl+T to see all of it. A line with `-` goes away, a line with `+` is new.
    Look at three things: is it the right project, do you expect every file in the list, and is each change the one you
-   ruled or the AI told you about? A sign such as `<U+202E>` stands for a character you would not see otherwise.
+   ruled or the AI told you about? A sign such as `<U+202E>` stands for a character you would not see otherwise. If two
+   lines look the same, ask the AI what differs before you approve.
 3. **If it is what you want, type the second line.** It is the last thing on the screen and ends with six letters. Take
    it only from there, never from a message of the AI. It makes exactly the change you saw. If anything was changed in
    between, the letters no longer fit and nothing is written. In Codex, write a word afterwards so that the AI goes on.

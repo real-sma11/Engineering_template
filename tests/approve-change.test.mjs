@@ -176,6 +176,8 @@ test('look: line endings follow the file of today, a changed ending and every hi
     ['a bare CR at the end','one\r\ntwo','one\r\ntwo\r',['-two','+two<U+000D>'],'one\r\ntwo\r'],
     ['a doubled CR','one\r\ntwo\r\n','one\r\ntwo\r\r\n',['-two','+two<U+000D>'],'one\r\ntwo\r\r\n'],
     ['a byte order mark','one\n','\uFEFFone\n',['-one','+<U+FEFF>one'],'\uFEFFone\n'],
+    ['blanks at the end of a line','one\ntwo\n','one  \ntwo\t \n \n x y\n',['-one','-two','+one<U+0020><U+0020>','+two<U+0009><U+0020>','+<U+0020>','+ x y'],'one  \ntwo\t \n \n x y\n'],
+    ['blanks at the end, CRLF today','one \r\ntwo\r\n','one\ntwo\n',['-one<U+0020>','+one'],'one\r\ntwo\r\n'],
     // control, format, private use, unassigned, line and paragraph separator, ignorable, other spaces, the empty braille cell
     ['hidden characters','one\n','\t é a\u001b[1mb\u0085c\u00add\u202ee\u200bf\ue000g\u0378h\u2028i\u2029j\u3164k\ufe0fl\u00a0m\u2003n\u3000o\u2800p\u{e0041}q\n',
       ['-one','+\t é a<U+001B>[1mb<U+0085>c<U+00AD>d<U+202E>e<U+200B>f<U+E000>g<U+0378>h<U+2028>i<U+2029>j<U+3164>k<U+FE0F>l<U+00A0>m<U+2003>n<U+3000>o<U+2800>p<U+E0041>q'],null],

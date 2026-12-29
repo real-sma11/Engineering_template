@@ -32,9 +32,15 @@ const isLink = (p) => !!fs.lstatSync(p, { throwIfNoEntry: false })?.isSymbolicLi
 const sha = (bytes) => (bytes === null ? 'none' : crypto.createHash('sha256').update(bytes).digest('hex'));
 
 // Every character that a screen does not show, or shows as a plain space, as <U+202E>. Only tab and space stay.
+const sign = (c) => `<U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}>`;
 const visible = (text) =>
-  text.replace(/[\p{C}\p{Zl}\p{Zp}\p{Zs}\p{Default_Ignorable_Code_Point}\u2800]/gu, (c) =>
-    c === ' ' || c === '\t' ? c : `<U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}>`);
+  text.replace(/[\p{C}\p{Zl}\p{Zp}\p{Zs}\p{Default_Ignorable_Code_Point}\u2800]/gu, (c) => (c === ' ' || c === '\t' ? c : sign(c)));
+// A line of the difference. At the end of a changed line tab and space are shown too.
+const visibleLine = (raw) => {
+  const line = visible(raw);
+  const end = /^[-+]/.test(line) ? line.trimEnd().length : line.length;
+  return line.slice(0, end) + [...line.slice(end)].map(sign).join('');
+};
 
 // The text of a file with its byte order mark, or null when it is not UTF-8 text.
 const textOf = (bytes) => {
@@ -116,7 +122,7 @@ const examine = (root, top, name, groupOf) => {
   const lines = difference(now && to, next);
   if (!lines) return { rel, why: 'the difference could not be shown' };
   // where the whole file has CRLF, a line's own CR is no change; before "\ No newline" the CR belongs to the text
-  file.lines = lines.map((line, i) => visible(ending === '\r\n' && !lines[i + 1]?.startsWith('\\') ? line.replace(/\r$/, '') : line));
+  file.lines = lines.map((line, i) => visibleLine(ending === '\r\n' && !lines[i + 1]?.startsWith('\\') ? line.replace(/\r$/, '') : line));
   return file;
 };
 
