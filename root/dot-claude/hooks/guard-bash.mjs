@@ -3515,7 +3515,10 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
         if (array || it.t === 'op') continue;
       }
       if (it.t === 'op') {
-        if (it.v === '\n' && items[i - 1]?.v === '|') continue; // ls x |<newline> xargs rm
+        if (it.v === '\n' && items[i - 1]?.v === '|') {
+          items[i] = items[i - 1]; // ls x |<newline> xargs rm, also over an empty line
+          continue;
+        }
         if (!ps && it.v === '(') outer.push(dirs);
         else if (!ps && it.v === ')') dirs = outer.pop() ?? dirs;
         fed = it.v === '|' ? last : /[(){}]/.test(it.v) && !(ps && it.v === '{') ? fed : []; // in % { … } they are $_
@@ -3579,11 +3582,6 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
       }
       if (ps && (m = /^(?:\$(\w+))?(?:\.\w+)+\$\(/.exec(w[0]))) add(m[1] ? (vars.get(key(m[1])) ?? []).flatMap((x) => P.word(x, dirs)) : last); // $f.Delete()
       if (ps && /^(\.\w+)+$/.test(w[0])) continue; // (Get-Item x).FullName: the names go on
-      // $_ -notlike 'docs/authority/*' only compares; with a pipe behind it, it hands on the names that fit
-      if (ps && /^\$/.test(w[0]) && /^-[ci]?(not)?(like|match|contains|in|eq|ne)$/i.test(w[1] ?? '') && items[i + 1]?.v !== '|') {
-        last = [];
-        continue;
-      }
       last = [];
       const [h, args] = [headOf(w[0]), w.slice(1).flatMap(expand)];
       if (/^(cd|chdir|pushd|set-location|push-location|sl)$/.test(h)) {

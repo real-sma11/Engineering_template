@@ -165,7 +165,7 @@ test('own: reading, testing and committing are left alone',t=>{
   assert.ok(free.length>=243&&limit.length>=32&&hour.length>=55);
   assert.deepEqual(wrong(place,free.filter(shell)),[]);
   // what §4.7 of the plan says stays open: when one of these is caught, that text is no longer true
-  assert.deepEqual(wrong(place,limit,()=>'free'),[]);
+  assert.deepEqual(wrong(place,limit,r=>WIN&&r.windows||'free'),[]); // Windows drops a space at the end of a name
   const needless=hour.filter(r=>ownRow(place,r)!=='free');
   assert.ok(needless.length<=5,'needless questions in the ordinary hour: '+needless.map(r=>r.input.command).join(' | '));
   assert.deepEqual(needless.filter(r=>r.expect!=='needless'),[]);

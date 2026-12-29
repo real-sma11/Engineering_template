@@ -8,7 +8,7 @@ The case counts come from one run of `node --test --test-reporter=tap tests/guar
 | Task | Command | Result |
 |---|---|---|
 | GRD-001 | `node --test --test-reporter=tap tests/guard-files.test.mjs` before the guard changed (`e41ad8b`, by its builder) | `# tests 22`, `# fail 20`, `# skipped 0` |
-| GRD-001 | `grep -c '"tool"' tests/fixtures/guard-files.json` | 746 (573 at `e41ad8b`, 591 at `3112134`, 650 at `f22ddba`, 721 at `01b82e3`) |
+| GRD-001 | `grep -c '"tool"' tests/fixtures/guard-files.json` | 754 (573 at `e41ad8b`, 591 at `3112134`, 650 at `f22ddba`, 721 at `01b82e3`) |
 | GRD-002 | 5 cases `event: (?!an injected)`; guard self-test | 5; `663/663 passed` |
 | GRD-004 | 9 cases `own:`; `grep -c 'every tool other than Bash and PowerShell'` on the guard | 9; 0 |
 | GRD-005 | 4 cases `law:`; 9 cases `own:`; 6 cases `event:`; guard self-test | 4; 9; 6; `663/663 passed` |
@@ -19,7 +19,7 @@ The case counts come from one run of `node --test --test-reporter=tap tests/guar
 | GRD-010 | Its three searches; the components test | 2, 2 and 0; 68 passed |
 | GRD-011 | The searches of its acceptance | Exit 0 |
 | GRD-012 | The searches of its acceptance | Exit 0 |
-| GRD-013 | `grep -cE '^\| B[0-9]+ .*\| red \|' docs/gate-reports/plan-007/breaks.md` | 146: B1 to B80 by an agent that built nothing, B81 to B145 by the fixer. No row without `red` |
+| GRD-013 | `grep -cE '^\| B[0-9]+ .*\| red \|' docs/gate-reports/plan-007/breaks.md` | 145: B1 to B80 by an agent that built nothing, B81 to B143 by the fixer, B146 and B147 by the main session. B144 and B145 went with their rule. No row without `red` |
 | GRD-013 | The ordinary hour, 66 commands, at `84e88f7` and again at `f22ddba` | 3 needless questions in Claude Code, 3 and 3 in Codex's two parsers, both times |
 | GRD-013 | The 45 calls of "Ways tried", at `84e88f7` and again at `f22ddba` | All asked about or refused, both times |
 | GRD-013 | Setup walk, phases 3 to 8 | Authority docs: 0 questions in a new project, 1 in an existing one, as §4.8 says |
@@ -106,12 +106,12 @@ The fixes go further than the reviewer's patch in these points, each with a row:
 | 4.7 | Nothing on `$script:f` and `$h.f` in PowerShell | Named, with two `limit` rows |
 | 4.1 | Nothing on functions that call each other many times | More than 5,000 texts of functions or aliases in one call: refused as "nested this deep" |
 | 4.2 | Nothing on which names `$( )` hands on | Rule 4: those of every command in it, not only of the last. `rm $(ls <doc>; echo x)` needs it; it costs the needless question named below |
-| 4.2 | Nothing on PowerShell comparisons, and on a comma at the end of a line | Rules 2 and 4 say how each is judged |
+| 4.2 | Nothing on a comma or a pipe at the end of a line | Rule 4 says how each is judged |
 | 4.2 | A new file with a space in its full path counts only with an extension and a folder that exists | Also when the space stands before the protected part and the folder there exists |
 | 4.7 | Nothing on `-Path @( … )` over several lines, and on a space at an end of an MCP path | Named, with three `limit` rows |
 
 - **Size.** §4.2 says about 230 lines. The builder's `ownFiles` had about 287; the extra lines catch ordinary writes (ruled: accepted). With the helpers and the fixes above, the whole section then had 372, 39 more than before the fixes. Those of the pre-merge check add 25, those of the re-check 20, 9 of them in `tokenize`.
-- **Fixture.** Five of the 521 rows changed after the check against §4: four stood in a folder that did not exist, and an MCP path that ends in `::$DATA` is a protected path on Windows. The builder added 67 rows of its own in GRD-001 to GRD-005, the fixer 59 for GRD-013 71 for the pre-merge check and 25 for the re-check.
+- **Fixture.** Five of the 521 rows changed after the check against §4: four stood in a folder that did not exist, and an MCP path that ends in `::$DATA` is a protected path on Windows. The builder added 67 rows of its own in GRD-001 to GRD-005, the fixer 59 for GRD-013, 71 for the pre-merge check and 25 for the re-check; the main session 3 and 5 for the two last points.
 - **`components.json`** names the guard among the programs that read the rules folder (`8e49ae1`); the plan had only the marker of GRD-007 there.
 - **`tokenize` fixed at the cause** (`bccc643`). A word of 1 MB of backslashes took about 40 s, and twice that with the second reading. It looked at the growing word at each backslash; now once per word, 0.1 s. The plan would have left this to the hook's time limit.
 - **The guard was silently off in a project reached through a link** or a short name: the script compared its real path with the typed one and did nothing. It was so before this plan. Fixed in `8baed6b`, first `event:` case.
@@ -126,7 +126,7 @@ The fixes go further than the reviewer's patch in these points, each with a row:
 - a PowerShell text list that names one and is written elsewhere: `$body = @(…'<doc>'…) -join …; Set-Content pr.md $body`;
 - `rg -l -t md <doc> docs/plans | xargs sed …`: the value of `-t` is taken for the text that `rg` looks for;
 - a variable filled by `$( )` whose first command names one: `V=$(grep -l x docs/authority/*.md >/dev/null && echo yes || echo no); npm run gen -- "$V"`;
-- a PowerShell comparison that does not start with a variable, or whose result goes on: `(git diff --name-only) -notlike 'docs/authority/*'`; `$rest = $files -notlike 'docs/authority/*'; $rest | % { npx prettier --write $_ }`.
+- a PowerShell comparison with such a path: `if ($f -like 'docs/authority/*') { exit 1 }`; `git diff --name-only | ? { $_ -notlike 'docs/authority/*' } | % { npx prettier --write $_ }`. A rule that let these pass was built and taken out again (F-4-1).
 
 And a needless refusal: `git(){ git --no-pager "$@"; }` followed by any git command. An older rule refuses `git $@`, because it cannot read which git command that runs.
 
@@ -165,7 +165,7 @@ An agent that wrote none of it checked `69ca526`. **Verdict: FAIL**, 1 major and
 | F-3-2, minor | Four functions that call each other 20 times took 17 s | `50abdf0` | `event: a command nested deeper than five levels …` |
 | F-3-3, minor | A list of 200,000 names was refused as an error (`ls`, `Set-Content`) | `50abdf0` | `own: a write behind a very long word …` |
 | F-3-4, minor | An MCP write into a new folder passed in a project whose path has a space | `50abdf0` | `own: file tools and MCP tools`, `law: changes are caught` (rows `F-3-4`) |
-| F-3-5, minor | PowerShell comparisons counted as writers | `50abdf0` | `own: reading`, `law: the kit's own folder` (rows `F-3-5`) |
+| F-3-5, minor | PowerShell comparisons counted as writers | Built in `50abdf0`, taken out again after F-4-1; now a known needless question | None |
 | F-3-6, minor | That `$( )` hands on every name was not written down | `50abdf0` (§4.2) and this record | None: no behaviour changed |
 | F-3-7, minor | Needless questions missing from this record | This record | None |
 | W-2 | The run at `69ca526` was red on Windows | `50abdf0` | The case itself, on Windows only |
@@ -176,7 +176,21 @@ An agent that wrote none of it checked `69ca526`. **Verdict: FAIL**, 1 major and
 
 **A pipe at the end of a line**, found while fixing. `ls docs/authority/*.md |` with `xargs rm` on the next line passed without a question, in Bash and in PowerShell; on one line it was asked about. The main session closed it with one line in `judgeShell` and three rows (`pipe-line`), two of them red first (B146).
 
-**Still owed:** the last re-check, by an agent that wrote none of these fixes, and the final workflow run.
+## Second re-check
+
+An agent that wrote none of it checked `3c584c0`. **Verdict: FAIL**, 1 major and 2 minors. F-3-1 to F-3-7 are closed.
+
+| Id | Finding | What was done | Case that was red first |
+|---|---|---|---|
+| F-4-1, major | The new rule on comparisons (F-3-5) let through what `69ca526` asked about: `git ls-files \| ? { $_ -like 'docs/authority/*' } \| Remove-Item` | The rule is out again. It saved a question and opened a gap; asking is the safe side | rows `F-4-1` |
+| F-4-2, minor | A pipe at a line end followed by an empty or a comment line | One line in `judgeShell` | rows `F-4-2` |
+| F-4-3, minor | Counts in this record | Corrected | None |
+
+**W-3.** The run at `3c584c0` was red on Windows in one row: a path with a space at its end, given to an MCP tool, stands in §4.7 as not seen. Windows drops that space, so there the path is the document and the guard does ask. The row now says so for Windows.
+
+**Notes for the follow-ups:** in PowerShell 7 a line that starts with `| Remove-Item`; `-match '^docs/authority/'` as a filter; three functions with 200 calls each are refused only after 11 s; on Windows the case of a path on another host proves less than on Linux.
+
+**Still owed:** a last look at the lines changed since `3c584c0`, by an agent that did not write them, and the final workflow run.
 
 ## Repeated mistakes
 

@@ -185,9 +185,8 @@ inside a line that ends. The fixture got such a row, and B135 was made again.
 | B141 | a new file below a project with a space in its path is a sentence (F-3-4) | own: file tools and MCP tools: nested input, keys, file addresses, a path from the top, a folder below it, a mere mention; law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
 | B142 | the folder before the protected part need not exist (F-3-4) | own: file tools and MCP tools: nested input, keys, file addresses, a path from the top, a folder below it, a mere mention; law: the kit's own folder, a clone of the kit, other folders, look-alike names, copying out and a generator are left alone | red |
 | B143 | a space behind the folder name counts too (F-3-4) | own: reading, testing and committing are left alone; own: file tools and MCP tools: nested input, keys, file addresses, a path from the top, a folder below it, a mere mention; law: the kit's own folder, a clone of the kit, other folders, look-alike names, copying out and a generator are left alone | red |
-| B144 | a PowerShell comparison counts as a writer (F-3-5) | own: reading, testing and committing are left alone; law: the kit's own folder, a clone of the kit, other folders, look-alike names, copying out and a generator are left alone | red |
-| B145 | what a comparison hands on through a pipe is lost (F-3-5) | law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
 | B146 | a pipe at the end of a line feeds nothing | own: shell writes are caught, in Bash and in PowerShell; law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
+| B147 | a pipe at the end of a line is lost over an empty line | own: shell writes are caught, in Bash and in PowerShell; law: changes are caught, in the project and in a worktree, for a document, a registry, the README and a .new | red |
 
 ## Ways tried
 
