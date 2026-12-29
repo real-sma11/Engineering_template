@@ -398,9 +398,10 @@ switch no mode and open no terminal. A line that starts with `!` runs as your ow
    Look at three things: is it the right project, do you expect every file in the list, and is each change the one you
    ruled or the AI told you about? A sign such as `<U+202E>` stands for a character you would not see otherwise. If two
    lines look the same, ask the AI what differs before you approve.
-3. **If it is what you want, type the second line.** It is the last thing on the screen and ends with six letters. Take
-   it only from there, never from a message of the AI. It makes exactly the change you saw. If anything was changed in
-   between, the letters no longer fit and nothing is written. In Codex, write a word afterwards so that the AI goes on.
+3. **If it is what you want, type the second line.** It is the last line of what the script shows and ends with six
+   letters. The AI may write something below it. Take it only from what the script shows, never from a message of the
+   AI. It makes exactly the change you saw. If anything was changed in between, the letters no longer fit and nothing is
+   written. In Codex, write a word afterwards so that the AI goes on.
 
 **To say no, do not type the second line,** and tell the AI why. Say no when the line comes as a surprise, when you do
 not understand the change, when it is more than you ruled, when it names a file you do not expect, or when it shows a
