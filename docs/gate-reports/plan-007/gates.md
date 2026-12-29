@@ -1,7 +1,7 @@
 # Plan 007 · Gate record
 
 [Plan](../../plans/007_guard_fixes.md) · **Branch:** `plan/007_guard_fixes`
-**Final code commit:** open. The code of this record is `50abdf0`. GRD-014 fills this line after the last re-check.
+**Final code commit:** open. The code of this record is the commit that names B146. GRD-014 fills this line after the last re-check.
 
 The case counts come from one run of `node --test --test-reporter=tap tests/guard-files.test.mjs` at `f22ddba` (Linux, Node 22): 22 passed, 0 failed, 0 skipped; at `01b82e3` and `50abdf0` the same. Each is the number the task's acceptance command counts.
 
@@ -19,7 +19,7 @@ The case counts come from one run of `node --test --test-reporter=tap tests/guar
 | GRD-010 | Its three searches; the components test | 2, 2 and 0; 68 passed |
 | GRD-011 | The searches of its acceptance | Exit 0 |
 | GRD-012 | The searches of its acceptance | Exit 0 |
-| GRD-013 | `grep -cE '^\| B[0-9]+ .*\| red \|' docs/gate-reports/plan-007/breaks.md` | 145: B1 to B80 by an agent that built nothing, B81 to B145 by the fixer. No row without `red` |
+| GRD-013 | `grep -cE '^\| B[0-9]+ .*\| red \|' docs/gate-reports/plan-007/breaks.md` | 146: B1 to B80 by an agent that built nothing, B81 to B145 by the fixer. No row without `red` |
 | GRD-013 | The ordinary hour, 66 commands, at `84e88f7` and again at `f22ddba` | 3 needless questions in Claude Code, 3 and 3 in Codex's two parsers, both times |
 | GRD-013 | The 45 calls of "Ways tried", at `84e88f7` and again at `f22ddba` | All asked about or refused, both times |
 | GRD-013 | Setup walk, phases 3 to 8 | Authority docs: 0 questions in a new project, 1 in an existing one, as §4.8 says |
@@ -174,7 +174,7 @@ An agent that wrote none of it checked `69ca526`. **Verdict: FAIL**, 1 major and
 
 **The reviewer's patch** was taken over in part. Three of its parts were changed, each with a row: a comment that ends in a comma hid the command below it (`# tidy the list,`); `$files -like 'docs/authority/*' | Remove-Item` passed; the sentence `/init merges ~/.claude/settings.json` was asked about.
 
-**Open, found while fixing and not fixed:** a pipe at the end of a line. `ls docs/authority/*.md |` with `xargs rm` on the next line passes without a question, in Bash and in PowerShell; on one line it is asked about. This is an ordinary way to write a pipe, so §4.7 does not list it as a limit. It lay outside the order for these fixes. One line in `judgeShell` closes it; tried in a clone, all 22 cases stay green. The main session decides.
+**A pipe at the end of a line**, found while fixing. `ls docs/authority/*.md |` with `xargs rm` on the next line passed without a question, in Bash and in PowerShell; on one line it was asked about. The main session closed it with one line in `judgeShell` and three rows (`pipe-line`), two of them red first (B146).
 
 **Still owed:** the last re-check, by an agent that wrote none of these fixes, and the final workflow run.
 

@@ -3515,6 +3515,7 @@ const judgeShell = (command, first, P, ctx, cwd, hits) => {
         if (array || it.t === 'op') continue;
       }
       if (it.t === 'op') {
+        if (it.v === '\n' && items[i - 1]?.v === '|') continue; // ls x |<newline> xargs rm
         if (!ps && it.v === '(') outer.push(dirs);
         else if (!ps && it.v === ')') dirs = outer.pop() ?? dirs;
         fed = it.v === '|' ? last : /[(){}]/.test(it.v) && !(ps && it.v === '{') ? fed : []; // in % { … } they are $_

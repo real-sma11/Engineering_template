@@ -744,5 +744,8 @@
 {"set":"F-3-5","tool":"PowerShell","input":{"command":"if ($files -contains '.claude/settings.json') { exit 1 }"},"cwd":"{top}","expect":"free"},
 {"set":"F-3-5","tool":"PowerShell","input":{"command":"$files -like 'docs/authority/*' | Remove-Item"},"cwd":"{top}","expect":"law"},
 {"set":"F-3-5","tool":"PowerShell","input":{"command":"if ($f -like 'docs/authority/*') { Remove-Item docs\\authority\\glossary.md }"},"cwd":"{top}","expect":"law"},
-{"set":"F-3-5","tool":"PowerShell","input":{"command":"gci docs\\authority | ? { $_.Name -ne 'README.md' } | % { Set-Content $_.FullName x }"},"cwd":"{top}","expect":"law"}
+{"set":"F-3-5","tool":"PowerShell","input":{"command":"gci docs\\authority | ? { $_.Name -ne 'README.md' } | % { Set-Content $_.FullName x }"},"cwd":"{top}","expect":"law"},
+{"set":"pipe-line","tool":"Bash","input":{"command":"ls docs/authority/*.md |\n  xargs rm"},"cwd":"{top}","expect":"law"},
+{"set":"pipe-line","tool":"PowerShell","input":{"command":"Get-ChildItem .claude\\hooks |\n  Remove-Item"},"cwd":"{top}","expect":"guard"},
+{"set":"pipe-line","tool":"Bash","input":{"command":"ls docs/authority/*.md |\n  sort\nrm notes.txt"},"cwd":"{top}","expect":"free"}
 ]
