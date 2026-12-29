@@ -229,7 +229,7 @@ test('plan: which plan is judged on a plan branch, on another branch, with recor
   for(const [before,after] of [[building,null],[proposed,building],[null,proposed]])assert.ok(!(await go(before,after)).lines.includes(kept));
   // The way out is walked as printed, for a plan that was there before and for one that came with the pull request: the
   // kit's own command guard lets each command run, and the result is accepted.
-  const gate=read(kit,'root/dot-claude/skills/milestone-gate/SKILL.md'), source=read(kit,'root/scripts/eng/closeout-guard.mjs').split('\n').filter(l=>!/^\s*\/\//.test(l)).join('\n');
+  const gate=read(kit,'root/dot-claude/skills/milestone-gate/SKILL.md').replaceAll('\r\n','\n'), source=read(kit,'root/scripts/eng/closeout-guard.mjs').split('\n').filter(l=>!/^\s*\/\//.test(l)).join('\n');
   for(const before of [{[P]:proposed},{}]){
     const w=project(t), start=commit(w,{...base,...before}), merged=commit(w,{...base,'src/b.mjs':'new\n',[P]:done,[G]:header(last(start))},start);
     const allowed=command=>{for(const tool_name of ['Bash','PowerShell']){
