@@ -158,7 +158,7 @@ nothing next to it. Before touching any of these, stop and send a decision brief
 | Deleting or rewriting live data (drops, backfills, corrections) | Irreversible; the owner runs or approves it |
 | Deprecations | A deprecation means full removal; scope and timing are the owner's |
 | Reversing an earlier plan's decision to make a fix fit | Escalate the conflict instead |
-| Weakening a security property (a permission check, secret handling, fail-closed behaviour, an audit record, the guard's own files: its script, its entries in `.claude/settings.json`, `.codex/`) | Never traded for convenience |
+| Weakening a security property (a permission check, secret handling, fail-closed behaviour, an audit record, the guard's own files: its script, its entries in `.claude/settings.json`, `.codex/`; a new entry in `scripts/eng/allowed_keys.json`, which lets a text pass that the check for well-known key formats takes for a leaked key: `drift-check` §6) | Never traded for convenience |
 
 **A ruled change of the authority docs, in few questions.** The guard asks once per call. For one or two places edit the
 file directly: the owner sees the change in the question. For more, make one call:

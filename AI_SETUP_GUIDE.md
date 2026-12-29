@@ -727,6 +727,13 @@ answer with No (step 12). Before each one, say what the call does.
      and PreSkillShellCommand with `"matcher": "Bash|PowerShell"`. Each has `"timeout": 60` and `"onFailure": "block"`,
      which blocks the call when the guard cannot run. SessionStart has no matcher. Keep that form.
 10. Run `node scripts/eng/drift-check.mjs --strict` and `node scripts/eng/plan-lint.mjs`. Fix every FAIL.
+    **A FAIL of `leaked-keys` in an existing project** means that a file of the project holds a key. Follow the
+    `drift-check` skill, §6, and never repeat the key. It counts as leaked when it was ever pushed: the owner revokes it at
+    its provider. Tell them first that a product which uses the key stops working until it has the new one, so that they
+    choose the moment. Taking the key out changes product code: do it in its own commit on the setup branch when the
+    change is small. Otherwise the owner may allow the revoked key with an entry in `scripts/eng/allowed_keys.json`, and
+    the fix goes into an early plan (phase 8). The check finds only well-known key formats, and it does not read the
+    commits the default branch already has. So tell the owner that a pass does not prove that no key ever leaked.
 11. Save the setup log, then ask the owner to **restart the session**: close Claude Code, open it again in the project
     root, paste the resume prompt from `START_PROMPT.md`. `CLAUDE.md` is read at session start, and the session-start
     hook runs only then. The command guard needs no restart: it has been live since the installation.
