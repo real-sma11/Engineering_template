@@ -53,5 +53,5 @@ Only a person can check these, on Windows and with a real account; `node tests/c
 
 Only a person can check these; nothing here blocks a merge.
 
-- [ ] **First real `/update-ekit`** (Claude Code, a project on GitHub that is already set up and has the command). Expect: it names the kit's address before it runs anything; it asks only about changed rules documents, new standing rules and, when the kit names a newer model, whether `/model` lists it; a pull request with green checks that waits for your yes. Type it again after the merge, in a new session: it says that the kit is current and makes no plan.
+- [ ] **First real `/update-ekit`** (Claude Code, a project on GitHub that is already set up and has the command). Expect: it names the kit's address before it runs anything; it asks only about changed rules documents, new standing rules and, when the kit names a newer model, whether `/model` lists it; a pull request with green checks that waits for your yes. With the question about the merge it says whether GitHub requires `CI gate` and `Drift Check`, and walks you through a missing one. Type it again after the merge, in a new session: it says that the kit is current and makes no plan.
 - [ ] **`$update-ekit` in a live Codex client** (after `enable-codex.mjs --upgrade --apply`). Expect: the skill is listed under `/skills`, and `$update-ekit` starts it.
