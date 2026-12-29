@@ -78,3 +78,10 @@ The owner chose 1b (the script), 2a and 3a: plan §4.0. The two rounds above spe
 | The removal of a `.new` was not shown | A line in the look |
 | A code such as `123e45` may be read as a number in PowerShell (from memory) | Six consonants |
 | A set with both groups went through | Kept: the owner ruled one approval for files that belong together (3a); each file is shown with its group |
+
+**Plan corrected to what was built** (stage 2):
+
+| Found | Now |
+|---|---|
+| A `.new` that appeared or changed after the look was removed unseen | The code covers its bytes too; tested in the second `apply:` case, red first |
+| §4.3 said about 130 lines, and did not name some refusals or that git attributes and `GIT_*` variables are left out; §7 counted six recorded numbers | About 230 lines; both named; seven numbers |
