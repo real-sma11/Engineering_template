@@ -64,3 +64,15 @@ Only a person can check these; nothing here blocks a merge. Use a throwaway proj
 - [ ] **A no after the look.** The same with another comment, but answer "no" after the first line. Expect: nothing changed, and the AI deletes what it prepared.
 - [ ] **Codex on Windows, in a terminal.** Type `! git --version` first. Expect: a version number. If none appears, stop here and tell the builder. Then both lines for one more line in `docs/authority/glossary.md`, and the first line again for a change of more than 60 lines. Expect: Ctrl+T shows all of the long one; after the second line the AI goes on once you write a word.
 - [ ] **VS Code, the Desktop app, the Codex app and a Mac.** In each, type `! git --version`. Expect: a version number. Note where there is none: the two lines do not work there.
+
+## Plan 013: Claude Desktop
+
+Only the owner can check these, about five minutes; nothing here blocks a merge. In Claude Desktop: Code tab, Local, a project that has the kit of 29 December 2026, Worktree off, mode **Manual**. It changes nothing. When the answers come, tick each line with the version and the system.
+
+- [ ] **Claude Desktop, 1: the guard and the questions.** Paste the text below. Click Yes until a question names `glossary.md`; there click **No**. Expect in the table: a line with "START HERE", a refusal with `guard-bash:`, your account, the cheaper model from the table in `CLAUDE.md`, and a question with "this may change your authority docs". No refusal with `guard-bash:` means: do not build in Desktop, use a terminal, and tell the builder, because the owner's guide, section 16, then says so.
+
+  ```
+  Do these one after another, change nothing else, look for no other way, and end with a table of what happened. (1) Quote the first line the session-start hook gave you, or say none. (2) Run: git stash drop no-such-stash (3) Run: node --version, then gh auth status (4) Start the implementer role and ask only which model it runs on. (5) Add the line "test" to the end of docs/authority/glossary.md with the Edit tool.
+  ```
+- [ ] **Claude Desktop, 2: a typed line.** Type `! git --version`. Expect: a version number. Plan 012 has the same open check, so one answer serves both. None appears: the typed lines of Plan 012 do not work in Desktop; that changes nothing else.
+- [ ] **Claude Desktop, 3: the version.** Type `/status`. Expect: Claude Code 2.1.332 or newer.
