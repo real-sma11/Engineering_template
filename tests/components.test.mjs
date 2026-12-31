@@ -1506,6 +1506,29 @@ test('what an installed update skill looks for is in this kit',()=>{
   for(const p of rules)assert.equal(index.split('- ['+p+']('+p+')').length,2,p+' has one line in the index');
 });
 
+test('the page for cloud sessions is installed and named, and every text checks the protection the same way',()=>{
+  const page=p=>read(kit,p).replaceAll('\r\n','\n'), name='docs/operations/cloud_sessions.md', rules=page('root/CLAUDE.template.md');
+  assert.ok(partFiles('claude').includes(name),name+' is installed with the Claude Code kit');
+  assert.equal(rules.split('`'+name+'`').length-1,2,'CLAUDE.md names it at the start of a session and beside the GitHub credential');
+  assert.ok(page('MANIFEST.md').includes('\n| `root/'+name+'` | `'+name+'` | '),'MANIFEST.md has its row');
+  // The test for a missing guard, and the text it looks for, are the same in both and in the guard itself.
+  const cloud=page('root/'+name), canary='`git stash drop no-such-stash`';
+  for(const text of [rules,cloud])assert.ok(text.includes(canary)&&text.includes('`guard-bash:`'));
+  assert.match(read(kit,'root/dot-claude/hooks/guard-bash.mjs'),/guard-bash: /);
+  assert.ok(cloud.trimEnd().split('\n').length<=60,'at most 60 lines');
+  // The two filters for the protection of the default branch: one for each kind of rule, one spelling in all three texts.
+  const filters=text=>['.ruleset_id','.enforce_admins'].map(part=>{
+    const found=[...text.matchAll(/ --jq '([^'\n]+)'/g)].map(m=>m[1]).filter(f=>f.includes(part));
+    assert.equal(found.length,1,'one filter with '+part);return found[0];
+  });
+  const expected=filters(cloud);
+  for(const p of ['AI_SETUP_GUIDE.md','global/GLOBAL_SETUP.md']){
+    assert.deepEqual(filters(page(p)),expected,p);
+    assert.ok(page(p).includes(' --jq .current_user_can_bypass`'),p);
+  }
+  assert.ok(cloud.includes(' --jq .current_user_can_bypass`'));
+});
+
 test('the digest command of the filling protocol gives the digests the installer checks',t=>{
   const text=read(kit,'authority_interview/FILLING_PROTOCOL.md').replaceAll('\r\n','\n'), found=/^node -e "(const c=.+)" docs\/rules\/PRD\.md$/m.exec(text);
   assert.ok(found,'FILLING_PROTOCOL.md has the command');

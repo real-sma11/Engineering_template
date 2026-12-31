@@ -114,9 +114,10 @@ it with its first update. The plan says that its merge waits for the owner's yes
 and checks the AI itself works by. Ask when the checks are green and the verifier has passed, while the pull request is
 still a draft.
 
-**First, the version and the mode.** `claude --version` must print 2.1.332 or later. If it is older, ask the owner to
-update Claude Code, and wait. Then ask the owner to use the default mode for steps 3 to 5: the command guard may ask them
-about step 3, and in auto mode it refuses that step instead (step 3 has a second way).
+**First, the version and the mode.** `claude --version` must print 2.1.332 or later. In Claude Desktop ask the owner
+to type `/status` instead: the app brings its own Claude Code. If it is older, ask the owner to update Claude Code,
+and wait. Then ask the owner to use the default mode for steps 3 to 5: the command guard may ask them about step 3,
+and in auto mode it refuses that step instead (step 3 has a second way).
 
 1. **Get the kit.** `git clone <address>` into a scratch folder outside the project: this is `<kit>` below. The address
    stands in the setup log's Decisions, or is what `git -C <main checkout>/engineering_template remote get-url origin`
@@ -293,9 +294,10 @@ For Codex use Node 24 and the selected local client checks in CODEX_SETUP.md. No
 
 1. Read `engineering_template/global/GLOBAL_SETUP.md` whole. Run its phase 1 checks (Git Bash on Windows):
    `git --version`, `gh --version`, `gh auth status`, `node --version`, `claude --version`. Claude Code must be
-   2.1.332 or later: an older one does not know all the settings that start the command guard. The package manager's
-   version, `gh repo view` and the git identity wait until phase 2, which finds out which apply. Nothing in this
-   phase reads `CLAUDE.md` or the agent files: they are installed in phase 5.
+   2.1.332 or later: an older one does not know all the settings that start the command guard. In Claude Desktop ask
+   the owner to type `/status` instead: the app brings its own Claude Code, so `claude --version` may be missing or
+   name another copy. The package manager's version, `gh repo view` and the git identity wait until phase 2, which
+   finds out which apply. Nothing in this phase reads `CLAUDE.md` or the agent files: they are installed in phase 5.
 2. **Repository and token, in this order** (`HUMAN_GUIDE.md` section 3). Ask whether the project is already on
    GitHub. If not, the **owner** creates the repository on github.com, empty (no README, `.gitignore` or licence),
    after choosing public or private (branch protection is not available for private repositories on GitHub Free);
@@ -856,16 +858,25 @@ and merges it.
 7. **Branch protection (the owner's step)**, per the phase 2 choice. With (a) or (b): give the owner the click path
    from `HUMAN_GUIDE.md` ("Things only you can do"): pull request required; required checks `Drift Check` and
    `CI gate` (never `Build and Test`: a skipped job counts as passed); up to date before merging; no force push; no
-   deletion; squash merging allowed. With (c): branch protection is not available for private repositories on
-   GitHub Free; confirm the launch-list entry exists and continue.
-8. Verify: `gh api repos/<owner>/<repo>/branches/<default branch>/protection --jq '.required_status_checks.contexts'`
-   lists both names (a 403 means the token cannot read it: ask the owner to confirm what they set).
+   deletion; no bypassing, also not for the owner; squash merging allowed; head branches deleted automatically. With
+   (c): branch protection is not available for private repositories on GitHub Free; confirm the launch-list entry
+   exists and continue.
+8. Verify. The branch is protected when one of the two kinds of rule passes whole. An error, an empty answer or a missing
+   item counts as not protected.
+   - *Ruleset:* `gh api repos/<owner>/<repo>/rules/branches/<default branch> --jq '.[] | [.type, .ruleset_id, ([.parameters.required_status_checks[]?.context] | join(","))] | @tsv'`
+     lists `pull_request`, `non_fast_forward`, and `required_status_checks` with `CI gate`. For every number it shows,
+     `gh api repos/<owner>/<repo>/rulesets/<number> --jq .current_user_can_bypass` prints `never`.
+   - *Older kind (branch protection rule):* `gh api repos/<owner>/<repo>/branches/<default branch>/protection --jq '[(.required_status_checks.contexts | index("CI gate")) != null, .required_pull_request_reviews != null, .enforce_admins.enabled, .allow_force_pushes.enabled == false]'`
+     prints `[true,true,true,true]`: the check, no direct push, no bypass, no force push. A 403 here means that the
+     token cannot read it: ask the owner to confirm these four points.
+   - *Something is missing:* tell the owner which item, and walk them through that click. If only `Drift Check` is not
+     named, tell them and go on: `CI gate` is red when Drift Check is.
 
 **Ask the owner:** the interview-record choice on a public repository; set branch protection (with the click path);
 tell you when done.
 
-**Exit check:** the draft pull request is open with `Drift Check` green; the protection query lists `Drift Check` and
-`CI gate`, or choice (c) is recorded with its launch-list entry.
+**Exit check:** the draft pull request is open with `Drift Check` green; one kind of rule passed step 8 whole (or the owner
+confirmed its four points), or choice (c) is recorded with its launch-list entry.
 
 ---
 
