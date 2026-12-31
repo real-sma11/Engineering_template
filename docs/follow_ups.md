@@ -23,3 +23,11 @@ None blocks a merge. The guard is a backstop; what it does not see stands in §4
 - **PowerShell 7.** A line that starts with `| Remove-Item` is not joined to the line before it. A filter with `-match '^docs/authority/'` is not read as naming the folder.
 - **Time.** Three functions that call each other 200 times each are refused only after about 11 s.
 - **Windows test.** The case of a path on another host proves less there than on Linux.
+
+## Plan 013
+
+None blocks a merge.
+
+- **Next change of the guard.** `…/ccr/auto_merge` passes the guard, and so does the call that switches auto-merge on; `docs/operations/cloud_sessions.md` forbids both by words. The refusal of the merge line names a command that does not work in a cloud session.
+- **Test.** No case holds the fetch and "An error or an empty list: the owner clicks" in `cloud_sessions.md`. Its words stand in the [review history](gate-reports/plan-013/review-history.md) (R-4).
+- **Mac (owner).** One case of `components.test.mjs` takes every system but Windows as one that tells letter case apart. If Mac is to be supported: correct it, then add a Mac job.

@@ -59,8 +59,25 @@ FAIL at `d57e322`, by an agent that built, drafted and reviewed nothing: one maj
 
 | Id | Severity | Finding | Done |
 |---|---|---|---|
-| M-1 | major | Who merges was read from `HEAD`. In the main checkout, where the main session sits, that list is empty, so the AI would merge a change of `CLAUDE.md` or `.github/` itself | Read from the pull request's head commit, after a fetch; an error or an empty list: the owner clicks. Held by the case for this page |
+| M-1 | major | Who merges was read from `HEAD`. In the main checkout, where the main session sits, that list is empty, so the AI would merge a change of `CLAUDE.md` or `.github/` itself | Read from the pull request's head commit, after a fetch; an error or an empty list: the owner clicks. The commit it reads is held by the case for this page; the fetch and the empty list are not |
 | m-2 | minor | "unless the owner asked for it" could be read with the whole list of forbidden credentials | A sentence of its own for the cloud agent |
 | m-3 | minor | The filter for the older kind of rule passed when a list lets the owner skip the pull request | The second item also asks that this list is empty; tried on four answers |
 | m-4 | minor | Two sentences could change without a red test | Both are asserted in all three texts; each break is red |
 | m-5 | minor | Two changed places of the plan are not listed as deviations | In `gates.md` |
+
+## Narrow re-check (2026-12-31)
+
+PASS at `f2a2d08`, by an agent that built, drafted and graded nothing. M-1 and m-2 to m-4 are closed in every text, with no new hole. It tried the who-merges lines on a pull request that changes `CLAUDE.md`, one that changes only `src/`, a protected file that was moved away and a bad commit, and the filter on ten answers. It judged the five runs from the logs: five PASS. Four minor findings:
+
+| Id | Finding | Done |
+|---|---|---|
+| R-1 | The rows of `trial.md` do not match the acceptance search of CLD-006 | Written in its form |
+| R-2 | `trial.md` said two things that the logs do not show | Corrected with its words |
+| R-3 | The list of deviations was not complete | All in `gates.md` |
+| R-4 | No test holds the fetch and "An error or an empty list: the owner clicks" | Open, in `docs/follow_ups.md`; not needed for this merge |
+
+The words for R-4, after the last assert of the case in `tests/components.test.mjs`:
+
+```js
+assert.match(cloud.replace(/\s+/g, ' '), /from any folder: `git fetch origin`, then `git diff .* An error or an empty list: the owner clicks\./);
+```
