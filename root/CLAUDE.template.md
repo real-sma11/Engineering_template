@@ -429,8 +429,10 @@ Which skills each role loads first is listed in `.claude/skills/README.md`; the 
   - In plan, don't-ask and bypass permissions mode, and in Codex, it refuses both.
   - It always refuses a call that names both groups (make two calls), a command that a skill runs while it loads, and
     every such call while a skill, agent or command file holds a `PermissionRequest` hook.
-  - After a refusal, ask the owner to switch to the default mode or to make the change by hand. Never look for another
-    way, and never use a script file to get around the question.
+  - After a refusal of a ruled change because no question can be shown, prepare it in `.proposed/` and give the owner
+    the line that starts `approve-change.mjs` (`change-control` §4), or ask them to switch to the default mode or to
+    make the change by hand. Only the owner types that line: never run or send it, and never repeat or work out its
+    code. Never look for another way, and never use a script file to get around the question.
   - Read these files with Read, `cat`, `grep`, `jq` or a script file. `node -e`, `python3 -c`, a checker such as
     `prettier --check` and an MCP tool count as a change, even when they only read.
   - **Not noticed:** a script or program that writes the file; a rename or a formatter run over all of `docs/`; a whole

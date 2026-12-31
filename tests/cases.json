@@ -1,4 +1,16 @@
 {
+  "approve-change.test.mjs": [
+    "look: a change and a new file are shown whole, nothing is written, and the code comes last",
+    "look: a file that is not protected, is a link, is no text, does not parse or cannot be compared refuses the whole set; both groups together pass",
+    "look: up to 20,000 characters get a code, one more or one line of 21,000 gets none",
+    "look: line endings follow the file of today, a changed ending and every hidden character are shown",
+    "apply: two files are written, .proposed is emptied and a .new beside them is removed",
+    "apply: a prepared text, a file of today or a set that changed after the look is refused, and so is any other code",
+    "apply: a stop between two renames names what is changed, and the next look shows only the rest",
+    "apply: a changed guard that does not load or fails its own test is put back with the whole set",
+    "apply: a worktree, a kept folder, broken settings, a path with a space and é, and the printed line run by a shell",
+    "guard: the script and the typed line are refused to the AI in both shells and both clients; reading, committing and testing pass"
+  ],
   "context.test.mjs": [
     "default kit versus opt-in capability contract",
     "role routing preserves effort, limits, role source and parent-only decisions",

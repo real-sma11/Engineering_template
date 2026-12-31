@@ -116,7 +116,7 @@ still a draft.
 
 **First, the version and the mode.** `claude --version` must print 2.1.332 or later. If it is older, ask the owner to
 update Claude Code, and wait. Then ask the owner to use the default mode for steps 3 to 5: the command guard may ask them
-about step 3, and in auto mode it refuses that step instead.
+about step 3, and in auto mode it refuses that step instead (step 3 has a second way).
 
 1. **Get the kit.** `git clone <address>` into a scratch folder outside the project: this is `<kit>` below. The address
    stands in the setup log's Decisions, or is what `git -C <main checkout>/engineering_template remote get-url origin`
@@ -128,10 +128,10 @@ about step 3, and in auto mode it refuses that step instead.
 2. **Look, then update.** `node <kit>/install.mjs --update --dry-run` prints what would happen and writes nothing. Run
    it first in the main checkout, on the default branch, clean and pulled, before there is a plan. Where
    Codex is active and that pull would change `.codex/`, `.claude/`, `scripts/eng/` or `CLAUDE.md`, do not pull: give the
-   owner the order of step 9 first. The project is current when it says `update: nothing to do`, or says
+   owner the order of step 10 first. The project is current when it says `update: nothing to do`, or says
    `update: only the record differs` and gives no list but `deleted by the project, left out`. Where Codex is active, `node <kit>/enable-codex.mjs --upgrade --dry-run` must
    also print `0 change(s)`: the first command does not compare Codex's own files. If the project is current, make no
-   plan and do only steps 8 and 9. Otherwise read the list, make the plan and, in its worktree, run
+   plan and do only steps 8 to 10. Otherwise read the list, make the plan and, in its worktree, run
    `node <kit>/install.mjs --update`. If the run is stopped, or says "the update stopped at" a file, put right what it
    names and run the same command again. If it refuses, nothing was written; the message says what to do.
 3. **Settle each `.new`,** `scripts/eng/drift-check.mjs.new` first. The list gives the reason beside each one. Choose the
@@ -143,6 +143,11 @@ about step 3, and in auto mode it refuses that step instead.
    owner what the command changes and that a question about the guard's own files will appear. Then run, for example,
    `cp <scratch>/guard-bash.mjs .claude/hooks/guard-bash.mjs && rm .claude/hooks/guard-bash.mjs.new && mv
    .claude/settings.json.new .claude/settings.json`. That is one question. Leave out the part that has no `.new`.
+   *The second way,* for auto mode and Codex, if the project had `.claude/hooks/approve-change.mjs` before this update:
+   put the settled files in `.proposed/dot-claude/hooks/` and at `.proposed/dot-claude/settings.json` and give the owner
+   the line to type (`change-control` §4). It also removes each `.new` beside a file it writes. If it says that the
+   change is too long to show, use the default mode (Codex: the owner does it by hand, with the clients closed). The
+   kit's files in `.codex/` do not go this way: step 7.
 4. **Read `git diff`** of each replaced or merged file, look for text the project had removed on purpose (it comes back
    when the kit moved it), and take it out again. Go through every other list the command printed:
    - *to fill:* fill these tokens and `SETUP` blocks, as in phase 5.
@@ -180,8 +185,28 @@ about step 3, and in auto mode it refuses that step instead.
      `MEMORY.md`. Put the ones they decline on one line at the end of the memory's `MEMORY.md`:
      `Kit rules the owner declined: <file>, <file> (<date>)`.
    - *Change nothing else there,* also when the kit has reworded a rule the memory holds.
-9. Delete the clone once the verifier has passed, or at once if there is no plan. After the merge the owner starts a new
-   session, because `CLAUDE.md` and the skills load only at its start. The new hooks are live within seconds once the
+9. **Check that GitHub stops a red pull request.** Without this, a red check does not stop a merge. Do it before you ask
+   about the merge, and put a missing check in that same message; the merge does not wait for it. In a current project
+   do it now.
+   - *Only where* a workflow in `.github/workflows/` on the default branch has jobs named `CI gate` and `Drift Check`.
+     Otherwise say so in one line and skip this step: a required check that never runs blocks every merge.
+   - *Look* at the default branch. Both commands only read:
+     `gh api repos/<owner>/<repo>/branches/<branch> --jq '.protection.required_status_checks.contexts'` (branch
+     protection) and `gh api repos/<owner>/<repo>/rules/branches/<branch> --jq '[.[] |
+     select(.type=="required_status_checks") | .parameters.required_status_checks[].context]'` (rulesets). Each of the two
+     names must stand in one of the lists. If they do, say in one line that GitHub requires both, and go on.
+   - *One is missing:* tell the owner which, and walk them through it with `<kit>/HUMAN_GUIDE.md`, "Branch protection
+     (setup step 8)". If the branch already has a rule or ruleset, they open that one and add the check to it, and take
+     nothing out. The clicks are theirs: the command guard stops you from changing this. When they say it is done, look
+     again. Still missing: a ruleset must be "Active" and cover this branch. Look once more, then say what is missing
+     and go on. GitHub's search box finds only checks that ran in the last seven days; one it does not find is there
+     after the next pull request.
+   - *GitHub does not offer it* (a private repository on GitHub Free: "Upgrade to GitHub Pro or make this repository
+     public"), *or the owner does not want it:* say in one line that a red check does not stop a merge here, and go on.
+   - *You cannot read one of the lists* (any other error): an error is not an empty list. Unless the other list holds
+     both, say that you cannot see it, ask the owner to look, and go on.
+10. Delete the clone once the verifier has passed and step 9 is done, or right after step 9 if there is no plan. After
+   the merge the owner starts a new session, because `CLAUDE.md` and the skills load only at its start. The new hooks are live within seconds once the
    merge reaches the folder a session started in: tell the owner that from then on the guard asks before a change of its
    own files and of the authority docs, or refuses where it cannot ask. Where Codex is active, leave out the
    close-out's `git pull` in the main checkout, because it would change the hooks under a running client. Give the owner
@@ -638,9 +663,9 @@ answer with No (step 12). Before each one, say what the call does.
    `PASS ci-gate` (or WARN for greenfield placeholder steps only) and `PASS db-setup-mirror` (or the WARN of an
    owner-ruled `none`).
 8. **`.gitignore`:** the installer appended the lines of `engineering_template/root/gitignore.append.txt` that were
-   missing (`.claude/settings.local.json`, `.project-map/`, `engineering_template/`). Check:
-   `grep -xF -e '.claude/settings.local.json' -e '.project-map/' -e 'engineering_template/' .gitignore` prints all
-   three lines, each once.
+   missing (`.claude/settings.local.json`, `.project-map/`, `.proposed/`, `engineering_template/`). Check: `grep -xF
+   -e '.claude/settings.local.json' -e '.project-map/' -e '.proposed/' -e 'engineering_template/' .gitignore` prints all
+   four lines, each once.
 9. **Hooks.** Explain to the owner what they do. The command guard (`.claude/hooks/guard-bash.mjs`) is a **backstop, not a
    guarantee**. For Bash and PowerShell commands: It reads options the way git does (`--har` is `--hard`) and
    applies Bash brace expansion. It blocks: `git stash` (except `list` / `show`); `git reset --hard`; `git clean -f` or
@@ -702,6 +727,11 @@ answer with No (step 12). Before each one, say what the call does.
    refused too, because it cannot ask. So is every such call while a skill, agent or command file holds a
    `PermissionRequest` hook, which would answer for the owner. After a refusal ask the owner to switch to the default mode
    or to make the change by hand. Never look for another way.
+
+   **Where no question can be shown, the owner can type two lines instead.** After their ruling the AI prepares the change
+   in `.proposed/` and gives them the first line, `! node <project>/.claude/hooks/approve-change.mjs`. That script shows
+   the change and a second line with a code, and the second line makes exactly that change (`change-control` §4;
+   `HUMAN_GUIDE.md` section 11). The guard refuses both lines to the AI. During the setup, use the default mode.
 
    **It asks too often rather than too seldom.** `node -e`, `python3 -c`, a checker such as `prettier --check` and an MCP
    tool are asked about even when they only read. Read these files with Read, `cat`, `grep`, `jq` or a script file.

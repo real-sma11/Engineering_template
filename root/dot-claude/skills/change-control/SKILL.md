@@ -132,8 +132,11 @@ gh pr create --draft --base {{DEFAULT_BRANCH}} --title "ABC-NNN: <what changes, 
   - In plan, don't-ask and bypass permissions mode, and in Codex, it refuses both.
   - It always refuses a call that names both groups (make two calls), a command that a skill runs while it loads, and
     every such call while a skill, agent or command file holds a `PermissionRequest` hook.
-  - After a refusal, ask the owner to switch to the default mode or to make the change by hand. Never look for another
-    way, and never use a script file to get around the question.
+  - After a refusal of a ruled change because no question can be shown, prepare it in `.proposed/` and give the owner
+    the line that starts `approve-change.mjs` (§4 below), or ask them to switch to the default mode or to
+    make the change by hand. Only the owner types that line: never run or send it, and never repeat or work out its
+    code; to write the line into a text, use the edit tool, not `echo`. Never look for another way, and never use a
+    script file to get around the question.
   - Read these files with Read, `cat`, `grep`, `jq` or a script file. `node -e`, `python3 -c`, a checker such as
     `prettier --check` and an MCP tool count as a change, even when they only read.
   - **Not noticed:** a script or program that writes the file; a rename or a formatter run over all of `docs/`; a whole
@@ -160,17 +163,41 @@ nothing next to it. Before touching any of these, stop and send a decision brief
 | Reversing an earlier plan's decision to make a fix fit | Escalate the conflict instead |
 | Weakening a security property (a permission check, secret handling, fail-closed behaviour, an audit record, the guard's own files: its script, its entries in `.claude/settings.json`, `.codex/`; a new entry in `scripts/eng/allowed_keys.json`, which lets a text pass that the check for well-known key formats takes for a leaked key: `drift-check` §6) | Never traded for convenience |
 
-**A ruled change of the authority docs, in few questions.** The guard asks once per call. For one or two places edit the
-file directly: the owner sees the change in the question. For more, make one call:
+**A ruled change of the authority docs or the guard's own files,** in this order:
 
-1. Copy the files to your scratch folder and edit them there, the version, change log and sign-off log included.
-2. Show the owner the difference: `git diff --no-index docs/authority/<file> <scratch>/<file>`.
-3. Copy all of them back with one command that names only authority docs:
-   `cp <scratch>/<file> <scratch>/<file> docs/authority/` (in PowerShell with a comma between the files). In a plan the
-   target is the folder in the plan's worktree.
+1. **The ruling.** For an authority doc it is the decision above. For the guard's own files, tell the owner what changes
+   and why, and wait for their yes to this change.
+2. **Make the change directly.** Where the client can ask, the owner answers with one click; in auto mode that covers
+   the authority docs. The guard asks once per call. For one or two places edit the file: the owner sees the change in
+   the question. For more, make one call:
+   - Copy the files to your scratch folder and edit them there, for an authority doc the version, change log and
+     sign-off log included.
+   - Show the owner the difference: `git diff --no-index docs/authority/<file> <scratch>/<file>`.
+   - Copy all of them back with one command that names only authority docs, or only the guard's own files:
+     `cp <scratch>/<file> <scratch>/<file> docs/authority/` (in PowerShell with a comma between the files). In a plan
+     the target is the folder in the plan's worktree. If a sub-agent's call is refused, the orchestrator runs it.
+3. **Only after a refusal because no question can be shown,** prepare the change and hand out a line. A sub-agent leaves
+   this to the main session.
+   - Copy the files to `.proposed/` at the top of the project, or of the worktree the change is for, and edit them there.
+     Each keeps its own path, with `dot-claude/` for `.claude/` and `dot-codex/` for `.codex/`, such as
+     `.proposed/dot-claude/settings.json`. Files that belong together go in one set, both groups too. In a mode in which
+     you may not write (plan, don't-ask, Codex read-only) ask for another mode.
+   - Give the owner the first line, alone in a code block of its own, to type in the chat with the `!`. The path is that
+     of the same project or worktree, absolute and with forward slashes, on Windows too, and in double quotes if it
+     holds a space:
 
-If a sub-agent's call is refused, the orchestrator runs the copy command. In Codex, give the owner that command to type
-in a terminal.
+     ```
+     ! node C:/shop/.claude/hooks/approve-change.mjs
+     ```
+4. **Then wait.** The script shows the owner the change and a second line with a code. You may be given a turn in between:
+   do not repeat the code or work it out, and do not change `.proposed/`. Never run or send either line yourself, by
+   keys or through a second client. If the owner says no, delete the prepared files.
+5. **After the second line,** check the files with `git diff` and say what you found. In Codex the owner writes a word
+   first, because the line alone starts no turn.
+
+The script gives no code for a change that is too long to show, and it never deletes or moves a protected file. That
+stays a question in the default mode, or the owner's own hand (Codex: with the clients closed). No other refusal of the
+guard leads to these lines.
 
 Escalate (never guess) when a task fails twice, a spec is ambiguous, new feature work appears, or a step would
 touch the table above. Everything else: proceed without asking.
