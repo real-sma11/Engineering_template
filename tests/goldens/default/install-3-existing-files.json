@@ -2,7 +2,7 @@
   "exit": 0,
   "stdout": [
     "install: installing into <ROOT>",
-    "created: 82",
+    "created: 83",
     "  docs/INDEX.md",
     "  docs/authority/README.md",
     "  docs/authority/build_sequence.md",
@@ -19,6 +19,7 @@
     "  docs/handoff/README.md",
     "  docs/implementation/README.md",
     "  docs/manual_smoke_check.md",
+    "  docs/operations/cloud_sessions.md",
     "  docs/operations/things_to_do_at_launch.md",
     "  docs/plan_sequence.md",
     "  docs/templates/builder_brief.md",
@@ -141,11 +142,11 @@
     "  {{TEST_CMD}}  x5 in 5 file(s)",
     "  {{TODAY}}  x4 in 4 file(s)",
     "  {{TYPECHECK_CMD}}  x4 in 4 file(s)",
-    "install: 82 created, 1 skipped-existing, 3 written-as-.new, 3 .gitignore line(s) appended",
+    "install: 83 created, 1 skipped-existing, 3 written-as-.new, 3 .gitignore line(s) appended",
     "install: merge each .new file into its original, then delete the .new file.",
     "install: wrote the kit record docs/gate-reports/authority-setup/kit_record.json",
     "install: record this exact line in docs/gate-reports/authority-setup/setup_log.md (it stops a second run):",
-    "installer-run: <UTC> files-created=82 written-as-new=3 overwritten=0",
+    "installer-run: <UTC> files-created=83 written-as-new=3 overwritten=0",
     ""
   ],
   "stderr": [
@@ -208,6 +209,7 @@
     "docs/handoff/README.md",
     "docs/implementation/README.md",
     "docs/manual_smoke_check.md",
+    "docs/operations/cloud_sessions.md",
     "docs/operations/things_to_do_at_launch.md",
     "docs/plan_sequence.md",
     "docs/plans/README.md",
