@@ -866,7 +866,7 @@ and merges it.
    - *Ruleset:* `gh api repos/<owner>/<repo>/rules/branches/<default branch> --jq '.[] | [.type, .ruleset_id, ([.parameters.required_status_checks[]?.context] | join(","))] | @tsv'`
      lists `pull_request`, `non_fast_forward`, and `required_status_checks` with `CI gate`. For every number it shows,
      `gh api repos/<owner>/<repo>/rulesets/<number> --jq .current_user_can_bypass` prints `never`.
-   - *Older kind (branch protection rule):* `gh api repos/<owner>/<repo>/branches/<default branch>/protection --jq '[(.required_status_checks.contexts | index("CI gate")) != null, .required_pull_request_reviews != null, .enforce_admins.enabled, .allow_force_pushes.enabled == false]'`
+   - *Older kind (branch protection rule):* `gh api repos/<owner>/<repo>/branches/<default branch>/protection --jq '[(.required_status_checks.contexts | index("CI gate")) != null, (.required_pull_request_reviews | . != null and ([.bypass_pull_request_allowances[]?[]?] == [])), .enforce_admins.enabled, .allow_force_pushes.enabled == false]'`
      prints `[true,true,true,true]`: the check, no direct push, no bypass, no force push. A 403 here means that the
      token cannot read it: ask the owner to confirm these four points.
    - *Something is missing:* tell the owner which item, and walk them through that click. If only `Drift Check` is not

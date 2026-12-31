@@ -97,7 +97,7 @@ item counts as not protected.
 - **Ruleset:** `gh api repos/{{REPO_OWNER}}/{{REPO_NAME}}/rules/branches/{{DEFAULT_BRANCH}} --jq '.[] | [.type, .ruleset_id, ([.parameters.required_status_checks[]?.context] | join(","))] | @tsv'`
   lists `pull_request`, `non_fast_forward`, and `required_status_checks` with `CI gate`; and for every number it shows,
   `gh api repos/{{REPO_OWNER}}/{{REPO_NAME}}/rulesets/<number> --jq .current_user_can_bypass` prints `never`.
-- **Older kind:** `gh api repos/{{REPO_OWNER}}/{{REPO_NAME}}/branches/{{DEFAULT_BRANCH}}/protection --jq '[(.required_status_checks.contexts | index("CI gate")) != null, .required_pull_request_reviews != null, .enforce_admins.enabled, .allow_force_pushes.enabled == false]'`
+- **Older kind:** `gh api repos/{{REPO_OWNER}}/{{REPO_NAME}}/branches/{{DEFAULT_BRANCH}}/protection --jq '[(.required_status_checks.contexts | index("CI gate")) != null, (.required_pull_request_reviews | . != null and ([.bypass_pull_request_allowances[]?[]?] == [])), .enforce_admins.enabled, .allow_force_pushes.enabled == false]'`
   prints `[true,true,true,true]`. A 404 means that there is no rule of this kind. A 403 means that the token cannot read
   it: then ask the owner to confirm by screenshot or description.
 

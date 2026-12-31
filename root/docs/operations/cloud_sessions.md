@@ -15,7 +15,7 @@ For the main session. `CLAUDE.md`, "Starting a Session", says when to read this.
    - Ruleset: `gh api R/rules/branches/<default> --jq '.[] | [.type, .ruleset_id, ([.parameters.required_status_checks[]?.context] | join(","))] | @tsv'`
      lists `pull_request`, `non_fast_forward`, and `required_status_checks` with `CI gate`. For every number it shows,
      `gh api R/rulesets/<number> --jq .current_user_can_bypass` prints `never`.
-   - Older kind: `gh api R/branches/<default>/protection --jq '[(.required_status_checks.contexts | index("CI gate")) != null, .required_pull_request_reviews != null, .enforce_admins.enabled, .allow_force_pushes.enabled == false]'`
+   - Older kind: `gh api R/branches/<default>/protection --jq '[(.required_status_checks.contexts | index("CI gate")) != null, (.required_pull_request_reviews | . != null and ([.bypass_pull_request_allowances[]?[]?] == [])), .enforce_admins.enabled, .allow_force_pushes.enabled == false]'`
      prints `[true,true,true,true]`: the check, no direct push, no bypass, no force-push.
 
    **Not protected:** tell the owner what is missing, and do plans and reviews only. If `Drift Check` is not named, tell
@@ -35,9 +35,11 @@ For the main session. `CLAUDE.md`, "Starting a Session", says when to read this.
      branch moved after the check.
 6. **Who merges.** `closeout-guard.mjs` runs before ready and before the merge, as everywhere. Then **the owner clicks**
    "Squash and merge", with the link and the reason from you, in two cases: the guard runs here (it refuses the merge
-   line), or `git diff --no-renames --name-only origin/<default>...HEAD` names `CLAUDE.md`,
-   `docs/operations/cloud_sessions.md`, or a file in `.github/`, `.claude/`, `.codex/`, `scripts/eng/` or the authority
-   docs. Otherwise you merge with the line above. A refusal is never a reason to look for another way.
+   line), or the pull request changes `CLAUDE.md`, `docs/operations/cloud_sessions.md`, or a file in `.github/`,
+   `.claude/`, `.codex/`, `scripts/eng/` or the authority docs. To see that, from any folder: `git fetch origin`, then
+   `git diff --no-renames --name-only origin/<default>...<head>`, where `<head>` is the commit you would give as `sha`.
+   An error or an empty list: the owner clicks. Otherwise you merge with the line above. A refusal is never a reason to
+   look for another way.
 7. **Models and roles.** A role whose model is not offered runs on the strongest model that is, never on a weaker one
    without the owner's ruling. Write role, wanted and used model into the table "Stages" of `gates.md`. If the skills or
    roles are not registered, read the skill's file `.claude/skills/<name>/SKILL.md`, and give the agent the path of its

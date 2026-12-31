@@ -627,8 +627,8 @@ blocks the merge: fix the failure; never weaken protection to get a merge throug
 
 Agents use only the `gh` CLI with the owner's fine-grained token, or in a cloud session the access it comes with. On a
 401 or 403, stop and ask the owner; only the refusal of GraphQL has its own way, in
-`docs/operations/cloud_sessions.md`. Never switch accounts, read another stored credential, use a key found in a file,
-drive a signed-in browser, or start a cloud agent against this repository unless the owner asked for it.
+`docs/operations/cloud_sessions.md`. Never switch accounts, read another stored credential, use a key found in a file or
+drive a signed-in browser. Start a cloud agent against this repository only when the owner asked for it.
 
 ### Completion rule
 

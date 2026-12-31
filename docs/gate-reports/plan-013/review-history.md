@@ -52,3 +52,15 @@ One reviewer who wrote none of the plan, both lenses, on the changes after round
 **Added with these repairs:** the owner's answer of 29 December, `! git --version` works in Claude Code in their terminal on Windows, so §4.5 asks it for Desktop only. Plan 012, now approved for building: its `!` line is not handed out in a cloud session, and the recorded numbers and the guard's row count follow `main`.
 
 **Still not run:** a real model reading the new text (CLD-006); the lines that create and merge a pull request; a repository with the older kind of rule; Desktop; Duet on a computer; an installed project in a cloud session.
+
+## Pre-merge check (2026-12-31)
+
+FAIL at `d57e322`, by an agent that built, drafted and reviewed nothing: one major and four minor findings. All were fixed with the words it gave.
+
+| Id | Severity | Finding | Done |
+|---|---|---|---|
+| M-1 | major | Who merges was read from `HEAD`. In the main checkout, where the main session sits, that list is empty, so the AI would merge a change of `CLAUDE.md` or `.github/` itself | Read from the pull request's head commit, after a fetch; an error or an empty list: the owner clicks. Held by the case for this page |
+| m-2 | minor | "unless the owner asked for it" could be read with the whole list of forbidden credentials | A sentence of its own for the cloud agent |
+| m-3 | minor | The filter for the older kind of rule passed when a list lets the owner skip the pull request | The second item also asks that this list is empty; tried on four answers |
+| m-4 | minor | Two sentences could change without a red test | Both are asserted in all three texts; each break is red |
+| m-5 | minor | Two changed places of the plan are not listed as deviations | In `gates.md` |

@@ -1527,6 +1527,12 @@ test('the page for cloud sessions is installed and named, and every text checks 
     assert.ok(page(p).includes(' --jq .current_user_can_bypass`'),p);
   }
   assert.ok(cloud.includes(' --jq .current_user_can_bypass`'));
+  for(const text of [cloud,page('AI_SETUP_GUIDE.md'),page('global/GLOBAL_SETUP.md')].map(x=>x.replace(/\s+/g,' '))){
+    assert.match(text,/current_user_can_bypass` prints `never`/);
+    assert.match(text,/An error, an empty answer or a missing item counts as not protected/);
+  }
+  // Who merges is read from the pull request's own commit: the main session often sits in another checkout.
+  assert.ok(cloud.includes('origin/<default>...<head>`')&&!cloud.includes('...HEAD'));
 });
 
 test('the digest command of the filling protocol gives the digests the installer checks',t=>{
