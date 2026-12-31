@@ -1,6 +1,6 @@
 # Plan 013: The kit says what runs in Claude Desktop and in cloud sessions such as Claude Duet, and what the AI does there instead
 
-**Status:** BLOCKED on the start the owner chose — approved to build with 1a and 2a (§4.0, 2026-12-29), and to start only when their usage credit has renewed
+**Status:** IN PROGRESS — approved to build with 1a and 2a (§4.0). The start the owner chose was reached on 2026-12-31. The merge waits for the owner's own yes.
 **Created:** 2026-12-29
 **Risk class:** Class A — loosens one hard rule of every installed project (cloud agents, by ruling 1) and says how an AI works where the command guard does not run. Texts only: no script and no product code changes.
 **Branch:** plan/013_desktop_and_duet, off `main` 8408e25. `next-plan-number` prints 014 because this branch already holds 013; Plan 012 is approved for building, in its own worktree. Both add an installed file and touch `CLAUDE.md` and the guides: the one that merges second brings `main` in first and writes the recorded numbers and the goldens again.
@@ -21,7 +21,7 @@ The kit was written for Claude Code in a terminal. Plans 006, 007 and 009 were b
 
 **A correction of what the owner was told on 28 December.** "Hooks do not run in the cloud" is too broad. By the documentation they run in a cloud session that was started with one repository, as long as none is added. They do not run in the threads of a project. For a Duet task it is not documented, and it was never really tried: the kit's own repository has no installed hooks that could have run.
 
-## 2. Confirmed Current State (verified 2026-12-29 at 8408e25)
+## 2. Confirmed Current State (verified 2026-12-29 at 8408e25; read again on 2026-12-31 at 02337b4, after Plans 012 and 014)
 
 **R** = only read, at `code.claude.com/docs/en/<page>` unless another site is named. **S** = seen in this session, a Duet cloud task with Claude Code 2.1.358.
 
@@ -50,7 +50,7 @@ The kit was written for Claude Code in a terminal. Plans 006, 007 and 009 were b
 - `closeout-guard.mjs` already asks GitHub by `gh api` only (:255), so it works in the cloud. `gh pr` is called by `dashboard/collect.mjs` (:445, :456; it then shows "not available") and otherwise stands only in texts: `CLAUDE.template.md`, `AI_SETUP_GUIDE.md` and the skills `orchestrator`, `change-control`, `pre-merge-verifier`. There is no skill `pr-open`.
 - The order that avoids a red draft gate stands since Plan 009 in `CLAUDE.template.md` "Close-out order", step 6, and `orchestrator` §5.
 - **A missing line of `session-start` proves nothing.** Sub-agents do not get it although the guard runs for them, and it stays in the context when a repository is added and the hooks stop. A harmless command does prove it: the guard refuses `git stash drop no-such-stash` with a text that begins with `guard-bash:` (tried, exit 2); without the guard git finds no such entry and drops nothing (tried in the review, with the real client in every mode).
-- **Where the guard does run in the cloud, it closes the only way to merge:** `gh api -X PUT …/pulls/5/merge` is refused, with the advice to use `gh pr merge`, which GitHub's proxy refuses (`guard-bash.mjs:2342-2343`; tried, exit 2). It lets `PUT …/ccr/auto_merge` pass, and also the call that switches auto-merge on for the repository (tried, exit 0 each).
+- **Where the guard does run in the cloud, it closes the only way to merge:** `gh api -X PUT …/pulls/5/merge` is refused, with the advice to use `gh pr merge`, which GitHub's proxy refuses (tried, exit 2). It lets `PUT …/ccr/auto_merge` pass, and also the call that switches auto-merge on for the repository (tried, exit 0 each).
 - The exact owner steps for the protection of `main` exist (`HUMAN_GUIDE.md:195-220`). "Do not allow bypassing" is only optional there. Approvals are off, because the owner is alone; and a pull request brings its own `ci.yml`, so it can weaken the check that judges it.
 
 ## 3. What This Plan Delivers
@@ -130,6 +130,8 @@ The owner gets one page that says this, one sentence to start a cloud task with,
 9. **Setup, `/update-ekit` and changes of the guard's files:** stop, and ask the owner to start it on their computer in Claude Desktop (mode Manual) or in a terminal (default mode), not from Duet or a project. Such a task runs in auto mode, and there the guard refuses.
 
 ### 4.3 The protection of `main`, checked and set
+**Beside Plan 014:** its step 9 of "Updating an older install" asks only whether GitHub requires the two checks, on the owner's computer, and stops nothing. It stays as it is. The check here asks for the whole protection, because a cloud session may build only behind it.
+
 **Check,** in `AI_SETUP_GUIDE.md` phase 7 step 8, `global/GLOBAL_SETUP.md` §6 and the new file. `main` is protected when one of the two kinds passes whole:
 
 - **Ruleset:** `gh api R/rules/branches/<default> --jq '.[] | [.type, .ruleset_id, ([.parameters.required_status_checks[]?.context] | join(","))] | @tsv'` lists `pull_request`, `non_fast_forward` and `required_status_checks` with `CI gate`; and for every number it shows, `gh api R/rulesets/<number> --jq .current_user_can_bypass` prints `never`.
@@ -183,7 +185,7 @@ With 1b, §4.2 loses the merge line, and in point 6 the owner clicks every merge
 
 ## 7. Testing
 
-**Gates:** `node tests/run.mjs`; `node root/scripts/eng/plan-lint.mjs --root . docs/plans/013_desktop_and_duet.md`; `node root/dot-claude/hooks/guard-bash.mjs --self-test` (all rows pass, as many as on `main`: 663 today, more after Plan 012); `node root/scripts/eng/drift-check.mjs --root . --only leaked-keys`; `node tests/goldens/create-goldens.mjs --check`; the full CI on Linux and Windows. No database, type check or lint lane exists.
+**Gates:** `node tests/run.mjs`; `node root/scripts/eng/plan-lint.mjs --root . docs/plans/013_desktop_and_duet.md`; `node root/dot-claude/hooks/guard-bash.mjs --self-test` (all rows pass, as many as on `main`: 715 at 02337b4); `node root/scripts/eng/drift-check.mjs --root . --only leaked-keys`; `node tests/goldens/create-goldens.mjs --check`; the full CI on Linux and Windows. No database, type check or lint lane exists.
 
 **Existing tests whose expected result changes:** the number of installed files in `components.test.mjs` and `update.test.mjs`, the goldens that list files, and `tests/fixtures/base-install`. No row of the guard changes.
 
