@@ -120,6 +120,7 @@ Copied by the setup AI (phase 6, with the owner's yes) into Claude Code's memory
 | `root/docs/handoff/README.md` | `docs/handoff/README.md` | When and how to write a handoff |
 | `root/docs/follow_ups.md` | `docs/follow_ups.md` | Decisions the owner still owes |
 | `root/docs/manual_smoke_check.md` | `docs/manual_smoke_check.md` | Checks only a human can run |
+| `root/docs/operations/cloud_sessions.md` | `docs/operations/cloud_sessions.md` | What the AI does in a cloud session or without the command guard: the protection of the default branch, pull requests with `gh api`, who merges |
 | `root/docs/operations/things_to_do_at_launch.md` | `docs/operations/things_to_do_at_launch.md` | What must happen before the first real users |
 | `root/docs/plan_sequence.md` | `docs/plan_sequence.md` | The owner-ruled order of plans |
 | `root/docs/templates/plan.md` | `docs/templates/plan.md` | Plan file template |

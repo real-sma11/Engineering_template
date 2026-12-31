@@ -2,7 +2,7 @@
   "exit": 0,
   "stdout": [
     "install: DRY RUN into <ROOT>",
-    "would be created: 86",
+    "would be created: 87",
     "  CLAUDE.md",
     "  docs/INDEX.md",
     "  docs/authority/README.md",
@@ -21,6 +21,7 @@
     "  docs/handoff/README.md",
     "  docs/implementation/README.md",
     "  docs/manual_smoke_check.md",
+    "  docs/operations/cloud_sessions.md",
     "  docs/operations/things_to_do_at_launch.md",
     "  docs/plan_sequence.md",
     "  docs/plans/README.md",
@@ -142,7 +143,7 @@
     "  {{TEST_CMD}}  x5 in 5 file(s)",
     "  {{TODAY}}  x4 in 4 file(s)",
     "  {{TYPECHECK_CMD}}  x4 in 4 file(s)",
-    "install: 86 created, 0 skipped-existing, 0 written-as-.new, 4 .gitignore line(s) to append (dry run: nothing was written)",
+    "install: 87 created, 0 skipped-existing, 0 written-as-.new, 4 .gitignore line(s) to append (dry run: nothing was written)",
     "install: would write the kit record docs/gate-reports/authority-setup/kit_record.json",
     ""
   ],

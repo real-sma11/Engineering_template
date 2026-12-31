@@ -133,7 +133,7 @@ test('every file of the kit belongs to exactly one part and the default parts ar
   for(const p of kitFiles())assert.equal(list.filter(c=>c.paths.some(x=>inside(p,x))).length,1,'root/'+p+' must belong to exactly one part');
   assert.ok(part('claude').paths.some(x=>inside('gitignore.append.txt',x)));
   const recorded=Object.keys(JSON.parse(read(kit,'tests/fixtures/base-install/paths.json')));
-  assert.equal(recorded.length,87);
+  assert.equal(recorded.length,88);
   assert.deepEqual([...partFiles('authority','claude','dashboard'),'.gitignore'].sort(),[...recorded].sort());
   // Each installed path is in one class of an update: a rules document (all of the part "authority"), a record or a kit file.
   const {records,filledInKit}=data(), law=partFiles('authority');
@@ -142,7 +142,7 @@ test('every file of the kit belongs to exactly one part and the default parts ar
   assert.ok(law.length===10&&law.every(p=>p.startsWith('docs/authority/')));
   assert.equal(recorded.filter(p=>p.startsWith('docs/authority/')).length,10,'no other part installs a rules document');
   for(const p of [...records,...filledInKit])assert.ok(partFiles('claude').includes(p),p+' is installed, and is no rules document');
-  assert.equal(recorded.filter(p=>p!=='.gitignore'&&!law.includes(p)&&!records.includes(p)).length,72,'the files an update merges');
+  assert.equal(recorded.filter(p=>p!=='.gitignore'&&!law.includes(p)&&!records.includes(p)).length,73,'the files an update merges');
   const lines=read(kit,'root/gitignore.append.txt').split(/\r?\n/).filter(Boolean).sort();
   assert.deepEqual([...new Set(list.flatMap(c=>c.gitignore))].sort(),lines,'every .gitignore line has a part');
   for(const c of list)for(const m of c.currentMarkers)if(c.id==='codex'||c.id==='dashboard'){
@@ -265,7 +265,7 @@ test('the record line names the parts, comes last and still satisfies the Codex 
   assert.match(second,/^installer-components: claude installer-run: /);
   assert.ok(accepts.test('- 2026-12-27 phase 5: '+second));
   const plain=project(t), line=lastLine(ok(install(plain)));
-  assert.match(line,/^installer-run: \S+Z files-created=86 written-as-new=0 overwritten=0$/);
+  assert.match(line,/^installer-run: \S+Z files-created=87 written-as-new=0 overwritten=0$/);
   const own=kept(t);
   const keptLine=lastLine(ok(install(own,'--keep-authority','docs/rules')));
   assert.match(keptLine,/^installer-components: claude,dashboard authority=kept:docs\/rules installer-run: \S+Z files-created=\d+ written-as-new=0 overwritten=0$/);
@@ -495,7 +495,7 @@ test('two names that lead to one place lose no text, and a link may lead to a fo
   fs.mkdirSync(path.join(r,'notes'));fs.mkdirSync(path.join(r,'docs'));
   link(path.join(r,'notes'),path.join(r,'docs/plans'));link(path.join(r,'notes'),path.join(r,'docs/epics'));
   const out=ok(install(r));
-  assert.match(lastLine(out),/files-created=85 written-as-new=1 overwritten=0$/);
+  assert.match(lastLine(out),/files-created=86 written-as-new=1 overwritten=0$/);
   assert.match(out,/docs\/plans\/README\.md\.new  \(existing docs\/plans\/README\.md kept\)/);
   const of=p=>raw(kit,'root/docs/'+p+'/README.md');
   assert.ok(raw(r,'notes/README.md').equals(of('epics')));
@@ -505,14 +505,14 @@ test('two names that lead to one place lose no text, and a link may lead to a fo
   fs.mkdirSync(path.join(dry,'notes'));fs.mkdirSync(path.join(dry,'docs'));
   link(path.join(dry,'notes'),path.join(dry,'docs/plans'));link(path.join(dry,'notes'),path.join(dry,'docs/epics'));
   const said=ok(install(dry,'--dry-run'));
-  assert.match(said,/^install: 85 created, 0 skipped-existing, 1 written-as-\.new,/m);
+  assert.match(said,/^install: 86 created, 0 skipped-existing, 1 written-as-\.new,/m);
   assert.match(said,/docs\/plans\/README\.md\.new  \(existing docs\/plans\/README\.md kept\)/);
   if(noFileLinks(t))return;
   // Where letter case does not count, two spellings are one file; where it counts, they are two.
   const spelled=project(t), oneCase=windows||process.platform==='darwin';
   fs.mkdirSync(path.join(spelled,'docs'));
   fs.symlinkSync('../claude.md',path.join(spelled,'docs/INDEX.md'),'file');
-  assert.match(lastLine(ok(install(spelled))),oneCase?/files-created=85 written-as-new=1 /:/files-created=86 written-as-new=0 /);
+  assert.match(lastLine(ok(install(spelled))),oneCase?/files-created=86 written-as-new=1 /:/files-created=87 written-as-new=0 /);
   assert.ok(raw(spelled,'CLAUDE.md').equals(raw(kit,'root/CLAUDE.template.md')));
   assert.ok(raw(spelled,oneCase?'docs/INDEX.md.new':'claude.md').equals(raw(kit,'root/docs/INDEX.md')));
   const two=project(t);
@@ -1504,6 +1504,35 @@ test('what an installed update skill looks for is in this kit',()=>{
   const index=page('memory_seed/MEMORY.md'), rules=fs.readdirSync(path.join(kit,'memory_seed')).filter(p=>p.startsWith('feedback_'));
   assert.ok(section.includes('memory_seed/')&&rules.length>0);
   for(const p of rules)assert.equal(index.split('- ['+p+']('+p+')').length,2,p+' has one line in the index');
+});
+
+test('the page for cloud sessions is installed and named, and every text checks the protection the same way',()=>{
+  const page=p=>read(kit,p).replaceAll('\r\n','\n'), name='docs/operations/cloud_sessions.md', rules=page('root/CLAUDE.template.md');
+  assert.ok(partFiles('claude').includes(name),name+' is installed with the Claude Code kit');
+  assert.equal(rules.split('`'+name+'`').length-1,2,'CLAUDE.md names it at the start of a session and beside the GitHub credential');
+  assert.ok(page('MANIFEST.md').includes('\n| `root/'+name+'` | `'+name+'` | '),'MANIFEST.md has its row');
+  // The test for a missing guard, and the text it looks for, are the same in both and in the guard itself.
+  const cloud=page('root/'+name), canary='`git stash drop no-such-stash`';
+  for(const text of [rules,cloud])assert.ok(text.includes(canary)&&text.includes('`guard-bash:`'));
+  assert.match(read(kit,'root/dot-claude/hooks/guard-bash.mjs'),/guard-bash: /);
+  assert.ok(cloud.trimEnd().split('\n').length<=60,'at most 60 lines');
+  // The two filters for the protection of the default branch: one for each kind of rule, one spelling in all three texts.
+  const filters=text=>['.ruleset_id','.enforce_admins'].map(part=>{
+    const found=[...text.matchAll(/ --jq '([^'\n]+)'/g)].map(m=>m[1]).filter(f=>f.includes(part));
+    assert.equal(found.length,1,'one filter with '+part);return found[0];
+  });
+  const expected=filters(cloud);
+  for(const p of ['AI_SETUP_GUIDE.md','global/GLOBAL_SETUP.md']){
+    assert.deepEqual(filters(page(p)),expected,p);
+    assert.ok(page(p).includes(' --jq .current_user_can_bypass`'),p);
+  }
+  assert.ok(cloud.includes(' --jq .current_user_can_bypass`'));
+  for(const text of [cloud,page('AI_SETUP_GUIDE.md'),page('global/GLOBAL_SETUP.md')].map(x=>x.replace(/\s+/g,' '))){
+    assert.match(text,/current_user_can_bypass` prints `never`/);
+    assert.match(text,/An error, an empty answer or a missing item counts as not protected/);
+  }
+  // Who merges is read from the pull request's own commit: the main session often sits in another checkout.
+  assert.ok(cloud.includes('origin/<default>...<head>`')&&!cloud.includes('...HEAD'));
 });
 
 test('the digest command of the filling protocol gives the digests the installer checks',t=>{

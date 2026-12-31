@@ -53,7 +53,8 @@ Run the checks in a terminal in the project root. On Windows, use Git Bash for t
 
 ### 4. Claude Code
 
-- **Check:** `claude --version` prints 2.1.332 or newer. Older versions do not know two of the kit's guard settings.
+- **Check:** `claude --version` prints 2.1.332 or newer. Older versions do not know two of the kit's guard settings. In
+  Claude Desktop the owner types `/status` instead: the app brings its own Claude Code.
 - **Missing:** the owner installs Claude Code per Anthropic's instructions and signs in with their own account.
 - **Models:** the owner types `/model` in a session and reads out the models listed. The setup AI picks a strong
   one and a cheaper capable one, records them in the setup log, and writes them into the agent files' `model:` lines
@@ -86,12 +87,21 @@ owner chooses to stay unprotected, with a launch-list entry and the command guar
 - Require status checks to pass: {{REQUIRED_CI_CHECKS}} (they appear in the list after CI has run once).
 - Require branches to be up to date before merging.
 - Block force pushes; block deletion.
+- No bypassing: "Do not allow bypassing the above settings" is ticked, or the ruleset's bypass list is empty.
 - Allow squash merging (Settings → General → Pull Requests); optionally disable merge commits and rebase merging.
+- "Automatically delete head branches" (same page) is ticked: a cloud session cannot delete a branch.
 
-**Check (the AI can read, not write):**
-`gh api repos/{{REPO_OWNER}}/{{REPO_NAME}}/branches/{{DEFAULT_BRANCH}}/protection --jq '.required_status_checks'`
-(a 404 means no protection yet; a 403 means the token cannot read it — then ask the owner to confirm by screenshot or
-description).
+**Check (the AI can read, not write).** One of the two kinds of rule must pass whole. An error, an empty answer or a missing
+item counts as not protected.
+
+- **Ruleset:** `gh api repos/{{REPO_OWNER}}/{{REPO_NAME}}/rules/branches/{{DEFAULT_BRANCH}} --jq '.[] | [.type, .ruleset_id, ([.parameters.required_status_checks[]?.context] | join(","))] | @tsv'`
+  lists `pull_request`, `non_fast_forward`, and `required_status_checks` with `CI gate`; and for every number it shows,
+  `gh api repos/{{REPO_OWNER}}/{{REPO_NAME}}/rulesets/<number> --jq .current_user_can_bypass` prints `never`.
+- **Older kind:** `gh api repos/{{REPO_OWNER}}/{{REPO_NAME}}/branches/{{DEFAULT_BRANCH}}/protection --jq '[(.required_status_checks.contexts | index("CI gate")) != null, (.required_pull_request_reviews | . != null and ([.bypass_pull_request_allowances[]?[]?] == [])), .enforce_admins.enabled, .allow_force_pushes.enabled == false]'`
+  prints `[true,true,true,true]`. A 404 means that there is no rule of this kind. A 403 means that the token cannot read
+  it: then ask the owner to confirm by screenshot or description.
+
+If `Drift Check` is not named, tell the owner and go on: `CI gate` is red when Drift Check is.
 
 ## Optional helpers
 

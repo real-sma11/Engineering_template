@@ -40,6 +40,10 @@ needs one sentence the first time: `HUMAN_GUIDE.md` section 15 has it. The AI fe
 changes are kept. Where your text and the kit's disagree, your file stays as it is and the AI settles the proposal, a file ending in `.new`, beside it. Your
 rules documents are never touched, and the result is a pull request that is merged only after your yes.
 
+**In Claude Desktop, or in the cloud.** The kit is written for Claude Code in a terminal. `HUMAN_GUIDE.md` section 16 says
+what changes in the Claude app and in Claude Duet. Begin a task in the cloud with this sentence (not tried yet):
+`Read CLAUDE.md and docs/operations/cloud_sessions.md in the repository first, and follow them.`
+
 ## When setup is finished
 
 The setup ends with its own pull request merged (carrying the ruled work order and the first handoff), then plan 001

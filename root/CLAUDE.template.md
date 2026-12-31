@@ -37,6 +37,11 @@ convenience.
    only on a local `plan/*` branch, with the `git show` command that prints it. How Claude Code names the memory
    folder for a session opened inside a worktree is not verified, so when resuming from a handoff, open Claude Code
    at the main checkout (the project root).
+   **Only the main session, in Claude Code, unless it plainly runs in the owner's own terminal:** before the first
+   change, and again after a repository was added, run `git stash drop no-such-stash` (the one exception to the ban on
+   `git stash`). Only a refusal that carries the text `guard-bash:` means that the command guard runs; after anything
+   else it does not, and you read `docs/operations/cloud_sessions.md` before you go on. Read it too when `gh pr` is
+   refused with "GraphQL is not available".
 2. Load the session-start skills, `orchestrator` and `change-control` (`change-control` again before starting or
    changing any plan).
 3. Check `git status` and `git worktree list`. Do not start work on a dirty main checkout (see Git Workflow).
@@ -620,9 +625,10 @@ blocks the merge: fix the failure; never weaken protection to get a merge throug
 
 ### GitHub credential (hard rule)
 
-Agents use only the `gh` CLI with the owner's fine-grained token. On a 401 or 403, stop and ask the owner. Never
-switch accounts, read another stored credential, use a key found in a file, drive a signed-in browser, or start a
-cloud agent against this repository.
+Agents use only the `gh` CLI with the owner's fine-grained token, or in a cloud session the access it comes with. On a
+401 or 403, stop and ask the owner; only the refusal of GraphQL has its own way, in
+`docs/operations/cloud_sessions.md`. Never switch accounts, read another stored credential, use a key found in a file or
+drive a signed-in browser. Start a cloud agent against this repository only when the owner asked for it.
 
 ### Completion rule
 

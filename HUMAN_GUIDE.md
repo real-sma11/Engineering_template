@@ -206,18 +206,21 @@ after that). Then:
 6. Tick **Require status checks to pass before merging**, then **Require branches to be up to date before merging**.
    In the search box type `Drift Check` and select it; type `CI gate` and select it. Do not add "Build and Test":
    GitHub counts a skipped check as passed, and the `CI gate` check exists to close that gap.
-7. Leave **Allow force pushes** and **Allow deletions** off. Optionally tick "Do not allow bypassing the above
-   settings" so the rule also holds for you.
+7. Leave **Allow force pushes** and **Allow deletions** off. Tick **Do not allow bypassing the above settings**, so that
+   the rule also holds for you. An AI in the cloud works with your own rights: what you may skip, it may skip too.
 8. Click **Create**.
 9. Back in **Settings → General**, section "Pull Requests": tick **Allow squash merging**. You may untick the other
-   two merge methods.
+   two merge methods. Tick **Automatically delete head branches**, because an AI in the cloud cannot delete a branch.
 
 Without this rule a red check does not stop a merge. That includes the check that a plan is finished and that the
 record shows a second AI's check of its latest code.
 
-Newer GitHub pages offer **Settings → Rules → Rulesets → New branch ruleset** instead; the same choices apply. Branch
-protection is not available for private repositories on GitHub Free: with choice (c) from section 3 you skip this
-step, and the AI puts "turn on branch protection" on the launch list.
+Newer GitHub pages offer **Settings → Rules → Rulesets → New branch ruleset** instead; the same choices apply, and the
+**Bypass list** stays empty. Branch protection is not available for private repositories on GitHub Free: with choice (c)
+from section 3 you skip this step, and the AI puts "turn on branch protection" on the launch list.
+
+**The way out.** If GitHub's checks cannot run and you must merge, set the rule to **Disabled** (older kind: untick the
+box from point 7), merge, and switch it back on at once. Never let an AI do this.
 
 ### What the setup records say about you
 
@@ -562,3 +565,69 @@ your project, the checks show a warning about it, not a failure: ask the AI why 
 2. For the dashboard it previews `node <kit>/install.mjs --only dashboard --dry-run`, then runs
    `node <kit>/install.mjs --only dashboard`. Files of the other parts are not touched.
 3. It adds the last line the installer prints to the setup log, and runs the steps that part needs.
+
+---
+
+## 16. In the Claude app and in Claude Duet
+
+The kit was written for Claude Code in a terminal. You can also use it in the Claude app on your computer (Claude
+Desktop) and, when you ask for it, in the cloud: in the threads of a project or in Claude Duet. There, some things are
+different.
+
+| | Claude Desktop, or Duet working on your computer | In the cloud, the guard runs | In the cloud, no guard: a thread of a project, probably a Duet task |
+|---|---|---|---|
+| The kit's rules, skills and roles | Yes | Yes | Yes, with the start sentence below (not tried) |
+| The command guard (section 11) | Yes (not tried) | Yes (not tried) | **No.** GitHub protects your main branch; nothing protects files in the session |
+| You are asked before your authority docs change | On screen (not tried) | On screen (not tried) | **In the chat only** |
+| Building | Yes | Only when GitHub protects your main branch, also against you (section 6) | Only when GitHub protects your main branch, also against you (section 6) |
+| Merging | The AI | **You click** | The AI. **You click** when the checks, the guard's files, the AI's own rules or your authority docs change |
+| Setup, kit updates, changes of the guard | Yes, in the mode Manual; not from Duet or a project | In Desktop or a terminal instead | In Desktop or a terminal instead |
+
+**Tried so far:** only GitHub, in a Duet task on the kit's own repository: reading, and marking a pull request ready.
+Everything else in this table is by the documentation and not tried: Claude Desktop, Duet working on your computer, and a
+project with the kit in the cloud.
+
+**What stays open in the cloud.** Such a session acts with your own rights on GitHub. If the AI ignored its
+instructions, it could change or switch off the protection of your main branch, overwrite a plan branch that was already
+pushed, or start a workflow from a branch, with the secrets that workflow can read. It could also delete work in the
+session that was not pushed yet. Nothing on screen would ask you first. Whether Claude's own connection to GitHub would
+stop one of these was not tried.
+
+### A task in the cloud
+
+Begin the task with this sentence, because nobody knows whether such a task loads the kit's rules by itself (not tried
+yet):
+
+```
+Read CLAUDE.md and docs/operations/cloud_sessions.md in the repository first, and follow them.
+```
+
+If GitHub does not protect your main branch, or lets you skip the rule, the AI only plans and reviews there. So a private
+project on GitHub Free is never built in the cloud. When the AI asks you to merge, open its link and click **Squash and
+merge**.
+
+### Duet or a project, working on your computer
+
+This is the way to build with the guard (not tried). Your computer must be awake.
+
+**Setup, kit updates and any change of the guard are different.** Such a task runs in auto mode, and there the guard
+refuses them. Start those yourself, in Claude Desktop in the mode Manual or in a terminal in the default mode. The lines
+that start with `!` (section 11) are for the terminal; in Duet nobody has tried them.
+
+### Claude Desktop without a terminal
+
+Not tried yet.
+
+1. Install Node.js, Git and `gh` (section 3), then restart the app.
+2. Open the **Code** tab, choose **Local** and your project folder, and leave **Worktree** off.
+3. Choose the mode **Manual**. The kit's texts call it the default mode.
+4. Paste the start prompt from `START_PROMPT.md`.
+
+Commands of your own, such as `gh auth login`, go into the app's Terminal pane. So does
+`git checkout HEAD -- .claude/hooks` if the guard is broken. The other repair, `claude --safe-mode`, needs Claude Code in
+a terminal. To see the version, type `/status` instead of `claude --version`.
+
+**Leave "Merge when ready" and "Auto-fix" off.** Both go around the kit's last checks before a merge.
+
+**The guard:** by the documentation it runs in Desktop and in Duet on your computer. Not tried yet. If the AI tells you
+that the guard does not run in Desktop, do not build there. Use a terminal.
