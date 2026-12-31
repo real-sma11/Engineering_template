@@ -1,0 +1,26 @@
+# One try of the kit's tests on a Mac (Plan 013, ruling 2a). This branch is never merged.
+name: Mac once
+on:
+  push:
+    branches: [trial/mac]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - name: The machine
+        run: sw_vers; uname -m; node --version; git --version; bash --version | head -1
+      - name: The guard's self-test
+        run: node root/dot-claude/hooks/guard-bash.mjs --self-test
+        continue-on-error: true
+      - name: Run all kit tests
+        run: node tests/run.mjs
